@@ -1,0 +1,184 @@
+/* Build: the plan of the base. */
+.on-blue {
+  --fg: var(--snow);
+  --dim: var(--cream);
+  --cost-short: var(--gold);
+}
+.plan {
+  display: grid;
+  grid-template: 'head head' auto 'wheel side' minmax(0, 1fr) / auto minmax(0, calc(172 * var(--px)));
+  gap: var(--4) var(--12);
+  max-width: 100%;
+  max-height: 100%;
+  padding: var(--10) var(--12) var(--12);
+}
+.plan > .head-row {
+  grid-area: head;
+}
+.wheel {
+  grid-area: wheel;
+  align-self: center;
+  position: relative;
+  flex: none;
+  width: calc(var(--size) * var(--px));
+  height: calc(var(--size) * var(--px));
+}
+.wheel-lines {
+  position: absolute;
+  inset: 0;
+}
+.wheel-item {
+  position: absolute;
+  left: calc((var(--x) - 11) * var(--px));
+  top: calc((var(--y) - 11) * var(--px));
+  display: grid;
+  place-items: center;
+  width: calc(22 * var(--px));
+  height: calc(22 * var(--px));
+  padding: 0;
+  border: 0;
+  background: var(--coal);
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--sky),
+    0 var(--px) 0 0 var(--sky),
+    calc(-1 * var(--px)) 0 0 0 var(--sky),
+    var(--px) 0 0 0 var(--sky);
+}
+.wheel-item:hover,
+.wheel-item.now {
+  background: var(--ink);
+  box-shadow:
+    0 0 0 var(--1) var(--gold),
+    0 0 0 var(--2) var(--ink);
+}
+/* What cannot be built is crossed out, not only dimmed. */
+.wheel-item.no {
+  background: var(--signblue);
+  box-shadow: none;
+}
+.wheel-item.no .ic {
+  opacity: 0.62;
+}
+.wheel-item.no::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: calc(7 * var(--px));
+  height: calc(7 * var(--px));
+  background: var(--cross) 0 0 / contain no-repeat;
+  image-rendering: pixelated;
+}
+.wheel-item.no.now {
+  box-shadow:
+    0 0 0 var(--1) var(--gold),
+    0 0 0 var(--2) var(--ink);
+}
+.wheel-mid {
+  position: absolute;
+  inset: calc(27 * var(--px));
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--3);
+  text-align: center;
+}
+.wheel-name {
+  max-width: calc(88 * var(--px));
+  color: var(--snow);
+}
+.plan-side {
+  grid-area: side;
+  display: grid;
+  align-content: start;
+  gap: var(--8);
+  --bar: var(--bone);
+}
+.plan-text {
+  display: grid;
+  gap: var(--4);
+}
+.plan-text .t1 {
+  color: var(--snow);
+}
+.plan-pay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--1) var(--10);
+}
+.plan-group {
+  color: var(--cream);
+}
+.plan .why {
+  color: var(--gold);
+}
+.plan-facts {
+  color: var(--cream);
+}
+.plan-near {
+  display: grid;
+  gap: var(--3);
+  padding-top: var(--6);
+  border-top: var(--1) dashed var(--sky);
+}
+.plan-near-name {
+  display: flex;
+  align-items: center;
+  gap: var(--4);
+}
+.nudge .why {
+  animation: nudge 0.24s steps(4);
+}
+@keyframes nudge {
+  25% {
+    transform: translateX(var(--3));
+  }
+  75% {
+    transform: translateX(calc(-3 * var(--px)));
+  }
+}
+/* Large letters do not fit into the wheel; beside it the name stands as well. */
+@media (min-aspect-ratio: 1/1) {
+  .zui[data-size='2'] .wheel-name {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .plan {
+    grid-template: 'head' auto 'wheel' auto 'side' minmax(0, 1fr) / minmax(0, 1fr);
+    gap: var(--2);
+    width: 100%;
+    padding: var(--8) var(--8) var(--10);
+  }
+  .wheel {
+    justify-self: center;
+    margin: 0 calc(-4 * var(--px));
+  }
+  /* The name already stands in the middle of the wheel; screen readers still get it here. */
+  .plan-text .t1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .plan-text {
+    gap: var(--2);
+  }
+  .plan-group {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .plan {
+    grid-template: 'wheel head' auto 'wheel side' minmax(0, 1fr) / auto minmax(0, calc(200 * var(--px)));
+    gap: var(--2) var(--10);
+    padding: var(--8) var(--10);
+  }
+  .plan-text {
+    gap: var(--2);
+  }
+}

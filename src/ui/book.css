@@ -1,0 +1,378 @@
+/* Notebook: lined paper, coloured dividers sticking out on the left. */
+.book {
+  display: grid;
+  grid-template: minmax(0, 1fr) / auto minmax(0, calc(330 * var(--px)));
+  max-width: 100%;
+  height: min(100%, calc(300 * var(--px)));
+}
+.book-tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--3);
+  padding-top: calc(28 * var(--px));
+}
+.book-tab {
+  --tab: var(--sand);
+  min-height: var(--tap);
+  min-width: calc(50 * var(--px));
+  padding: 0 var(--6);
+  border: 0;
+  background: var(--tab);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: right;
+  touch-action: manipulation;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 0 var(--ink);
+  outline-offset: calc(-3 * var(--px)) !important;
+}
+.tab-goal {
+  --tab: var(--rose);
+}
+.tab-notes {
+  --tab: var(--mustard);
+}
+.tab-people {
+  --tab: var(--mint);
+}
+.tab-stats {
+  --tab: var(--sky);
+}
+.book-tab[aria-selected='true'] {
+  --tab: var(--cream);
+  position: relative;
+  z-index: 1;
+  padding-left: var(--12);
+  margin-right: calc(-1 * var(--px));
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--2);
+}
+.book-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--8) var(--10) var(--10) calc(26 * var(--px));
+}
+.book-page > .head-row {
+  padding-right: var(--6);
+}
+.book-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: var(--3);
+  --bar: var(--wood);
+}
+.leafs {
+  display: grid;
+  gap: calc(7 * var(--fp));
+  padding-bottom: var(--12);
+  line-height: calc(14 * var(--fp));
+}
+.leafs p,
+.leafs li,
+.leafs dt,
+.leafs dd {
+  line-height: calc(14 * var(--fp));
+}
+/* Every paragraph stands on the lines of the paper. */
+.leafs p:not(.who-role, .who-mood, .stat-level, .why, .dim, .stat-skill) {
+  background: var(--ruled) 0 0 / calc(4 * var(--fp)) calc(14 * var(--fp));
+  image-rendering: pixelated;
+}
+.leafs b {
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--1);
+}
+.book-date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--12);
+}
+.book-red {
+  color: var(--brick2);
+}
+.book-part {
+  display: grid;
+  gap: 0;
+}
+.leafs .book-now {
+  background: none;
+  line-height: 1.3;
+  font-size: var(--mid);
+}
+.book-count {
+  color: var(--signblue);
+  white-space: nowrap;
+}
+.book-behind {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(130 * var(--px)), 1fr));
+  gap: 0 var(--8);
+  color: var(--umber);
+}
+.book-behind s {
+  text-decoration-thickness: var(--1);
+}
+.book-list {
+  display: grid;
+  gap: var(--2);
+  padding: var(--2) 0;
+}
+.book-job {
+  display: flex;
+  align-items: center;
+  gap: var(--5);
+}
+.book-job.done > .grow {
+  text-decoration: line-through;
+  text-decoration-thickness: var(--1);
+}
+.book-job.done .dim {
+  display: inline-block;
+}
+.book-link {
+  justify-self: start;
+  padding-left: 0;
+}
+.book-empty {
+  padding: calc(14 * var(--fp)) 0;
+  max-width: calc(220 * var(--px));
+}
+.note-row {
+  border-bottom: var(--1) solid var(--sand);
+}
+.note-head {
+  display: flex;
+  align-items: center;
+  gap: var(--5);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.note-body {
+  padding: 0 var(--6) calc(7 * var(--fp)) var(--12);
+  white-space: pre-line;
+}
+.who {
+  display: grid;
+  grid-template-columns: calc(68 * var(--px)) minmax(0, 1fr);
+  gap: var(--10);
+}
+.who-list {
+  display: grid;
+  align-content: start;
+  gap: var(--2);
+  padding: var(--1);
+}
+.who-row {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: var(--3) var(--1) var(--1);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1.2;
+  touch-action: manipulation;
+}
+.who-row[aria-pressed='true'] {
+  background: var(--sand);
+  box-shadow: 0 0 0 var(--1) var(--ink);
+}
+.who-short {
+  display: grid;
+  justify-items: center;
+}
+.who-signs {
+  display: flex;
+  gap: var(--2);
+  min-height: calc(9 * var(--fp));
+}
+.who-sheet {
+  display: grid;
+  align-content: start;
+  gap: calc(5 * var(--fp));
+  min-width: 0;
+}
+.who-top {
+  display: flex;
+  gap: var(--8);
+}
+.who-top .pic {
+  width: calc(var(--w) * var(--px) * 1.5);
+  height: calc(var(--h) * var(--px) * 1.5);
+}
+.who-name {
+  font-family: var(--pixel-font);
+  font-size: var(--mid);
+  line-height: 1.2;
+}
+.who-role {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--8);
+}
+.who-mood,
+.stat-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--5);
+}
+.mood {
+  position: relative;
+  flex: none;
+  width: calc(62 * var(--px));
+  height: calc(8 * var(--px));
+  background: var(--ink);
+}
+.mood::before {
+  content: '';
+  position: absolute;
+  inset: var(--1) auto var(--1) var(--1);
+  width: calc((100% - 2 * var(--px)) * var(--v));
+  background: var(--lime);
+}
+/* Below this mark somebody packs a bag. */
+.mood i {
+  position: absolute;
+  left: calc(100% * var(--at));
+  top: calc(-2 * var(--px));
+  bottom: calc(-2 * var(--px));
+  width: var(--1);
+  background: var(--brick);
+}
+.who-jobs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.who-jobs .btn {
+  flex: 1 1 auto;
+}
+.who-jobs .btn[aria-checked='true'],
+.who-where .btn[aria-pressed='true'] {
+  --bg: var(--mustard);
+  --bg2: var(--mustard);
+}
+.who-where {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(92 * var(--px)), 1fr));
+}
+.who-where > p {
+  grid-column: 1 / -1;
+}
+.who-where .btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+.who-region {
+  display: grid;
+}
+.who-ask {
+  display: grid;
+  gap: var(--3);
+  padding: var(--5);
+  background: var(--sand);
+}
+.wall-name {
+  padding-left: var(--6);
+}
+.stat-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(120 * var(--px)), 1fr));
+  gap: 0 var(--14);
+}
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--6);
+  border-bottom: var(--1) solid var(--sand);
+}
+.stat-skill {
+  display: flex;
+  align-items: center;
+  gap: var(--5);
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .book {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+  }
+  .book-tabs {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--2);
+    padding: 0 var(--3);
+  }
+  /* Four dividers have to share a narrow edge; the page repeats the word in the chosen size. */
+  .book-tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 var(--1);
+    text-align: center;
+    font-size: calc(10 * var(--px));
+  }
+  .book-tab[aria-selected='true'] {
+    padding-left: var(--1);
+    margin-right: 0;
+    margin-bottom: calc(-1 * var(--px));
+  }
+  .book-page {
+    padding: var(--5) var(--4) var(--8) calc(22 * var(--px));
+  }
+  .book-title {
+    font-size: var(--mid);
+  }
+  .who {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .who-list {
+    display: flex;
+    overflow-x: auto;
+    padding: var(--1);
+    scrollbar-width: none;
+  }
+  .who-row {
+    flex: none;
+    min-width: calc(40 * var(--px));
+  }
+  /* The strip above already shows the photograph. */
+  .who-top .face-box {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .book {
+    width: min(100%, calc(430 * var(--px) * var(--g)));
+    grid-template-columns: auto minmax(0, 1fr);
+    height: 100%;
+  }
+  .book-tabs {
+    padding-top: var(--12);
+    gap: var(--2);
+  }
+  .book-page {
+    padding: var(--4) var(--6) var(--6) calc(24 * var(--px));
+  }
+  .book-title {
+    font-size: var(--mid);
+  }
+  .who-top .pic {
+    width: calc(var(--w) * var(--px));
+    height: calc(var(--h) * var(--px));
+  }
+}

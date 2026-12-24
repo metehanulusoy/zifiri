@@ -1,0 +1,62 @@
+/*
+ * Left-handed: what the hand reaches for stands on the left, so that arm and thumb do not cover the page.
+ * Comes last, because it turns around the arrangements of the other sheets.
+ */
+.zui.left :is(.head-row, .bag-top, .form-foot, .notices-foot) {
+  flex-direction: row-reverse;
+}
+.zui.left .head-row > .grow:not(:empty) {
+  text-align: right;
+}
+.zui.left .bag {
+  grid-template:
+    '. top top' auto
+    'card bag side' minmax(0, 1fr) / calc(136 * var(--px)) calc(174 * var(--px)) calc(188 * var(--px));
+}
+.zui.left .plan {
+  grid-template: 'head head' auto 'side wheel' minmax(0, 1fr) / minmax(0, calc(172 * var(--px))) auto;
+}
+.zui.left .plan-sheet {
+  grid-template-columns: minmax(0, calc(170 * var(--px))) auto;
+}
+.zui.left .map-box {
+  order: 1;
+}
+@media (max-width: 1240px), (max-height: 480px) {
+  .zui.left .bag {
+    grid-template:
+      'top top' auto
+      'bag side' minmax(0, 1fr) / calc(174 * var(--px)) minmax(0, calc(188 * var(--px)));
+  }
+}
+@media (max-height: 480px) and (min-width: 760px) {
+  .zui.left .bag {
+    grid-template-columns: calc(240 * var(--px)) minmax(0, calc(188 * var(--px)));
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .zui.left .bag {
+    grid-template: 'top' auto 'main' minmax(0, 1fr) / calc(174 * var(--px));
+  }
+  .zui.left .plan {
+    grid-template: 'head' auto 'wheel' auto 'side' minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .zui.left .plan-sheet {
+    grid-template: minmax(0, 1.15fr) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .zui.left .map-box {
+    order: 0;
+  }
+  .zui.left .map-tools {
+    right: auto;
+    left: var(--4);
+  }
+}
+@media (max-height: 480px) {
+  .zui.left .plan {
+    grid-template: 'head wheel' auto 'side wheel' minmax(0, 1fr) / minmax(0, calc(200 * var(--px))) auto;
+  }
+  .zui.left .plan-sheet {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+}

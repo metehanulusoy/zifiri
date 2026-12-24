@@ -1,0 +1,257 @@
+/* Noticeboard: sheets pinned to cork, a long one and a few small ones. */
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--5);
+  width: min(100%, calc(600 * var(--px) * var(--g)));
+  max-height: 100%;
+  padding: var(--16) var(--16) var(--14);
+}
+.notices-title {
+  align-self: center;
+  flex: none;
+  padding: var(--2) var(--12) var(--3);
+  background: var(--umber);
+  color: var(--cream);
+  font-size: calc(10 * var(--fp));
+  letter-spacing: calc(1 * var(--fp));
+  text-align: center;
+  box-shadow:
+    0 0 0 var(--1) var(--ink),
+    inset 0 var(--1) 0 0 var(--bark);
+}
+.notices-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--8) var(--10);
+  padding: var(--2);
+  --bar: var(--umber);
+  --focus: var(--ink);
+}
+.zui[data-size='2'] .notices-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.notices-side {
+  display: grid;
+  gap: var(--8);
+}
+.pinned {
+  padding: var(--16) var(--14) var(--14) var(--12);
+}
+.sheet {
+  display: grid;
+  gap: var(--6);
+}
+.sheet .t1 {
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--3);
+}
+.after {
+  display: grid;
+  gap: var(--5);
+  padding-top: var(--4);
+  border-top: var(--1) dashed var(--oak);
+}
+.after-row {
+  display: flex;
+  align-items: center;
+  gap: var(--6);
+}
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--pixel-font);
+  font-size: calc(10 * var(--fp));
+  line-height: 1.3;
+  text-align: right;
+}
+.ledger caption {
+  text-align: left;
+  padding-bottom: var(--2);
+}
+.ledger th {
+  font-weight: inherit;
+}
+.ledger th + th,
+.ledger td {
+  padding-left: var(--4);
+}
+.ledger thead th {
+  border-bottom: var(--1) solid var(--ink);
+  color: var(--umber);
+}
+.ledger th:first-child {
+  text-align: left;
+}
+.ledger tbody tr:nth-child(2n) {
+  background: rgb(210 179 123 / 0.3);
+}
+.ledger tfoot td,
+.ledger tfoot th {
+  border-top: var(--1) solid var(--ink);
+}
+.won-tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(94 * var(--fp)), 1fr));
+  gap: var(--3) var(--5);
+  padding-top: var(--4);
+}
+.won-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--4);
+  line-height: 1.15;
+}
+.facts-sheet {
+  gap: var(--1);
+}
+.notices-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--2) var(--6);
+}
+.notices-note {
+  padding: 0 var(--4);
+  background: var(--umber);
+  color: var(--cream);
+}
+.notices-note:empty {
+  display: none;
+}
+
+/* Key cabinet: a row of hooks on green felt, a tag on each one that was earned. */
+.cabinet {
+  --dim: var(--mint);
+  display: flex;
+  flex-direction: column;
+  gap: var(--4);
+  width: min(100%, calc(520 * var(--px) * var(--g)));
+  max-height: 100%;
+  padding: var(--16) var(--20) var(--14);
+}
+.ach-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--1) var(--6);
+}
+.ach-count {
+  padding: 0 var(--5) var(--1);
+  background: var(--mustard);
+  color: var(--ink);
+}
+.ach-body {
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--4);
+  --bar: var(--mustard);
+}
+.ach-head {
+  color: var(--gold);
+  border-bottom: var(--1) solid var(--mustard);
+}
+.ach-list {
+  display: grid;
+  /* Three beside each other, or fewer once the letters are too large for that. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc((100% - 2 * var(--10)) / 3), min(100%, calc(100 * var(--fp)))), 1fr)
+  );
+  gap: var(--8) var(--10);
+  padding-bottom: var(--6);
+}
+.ach {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--5);
+  line-height: 1.25;
+}
+.ach-text,
+.ach-far {
+  color: var(--dim);
+}
+.ach.done .ach-name {
+  color: var(--cream);
+}
+.ach-far {
+  color: var(--gold);
+}
+
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .notices {
+    height: 100%;
+    padding: var(--12) var(--10) var(--10);
+  }
+  .notices-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pinned {
+    padding: var(--14) var(--10) var(--12) var(--8);
+  }
+  .notices-title {
+    font-size: min(10 * var(--fp), 10 * var(--px));
+    letter-spacing: 0;
+  }
+  /* The table has to fit the width of a phone: closer columns, and only those that tell the most. */
+  .ledger th + th,
+  .ledger td {
+    padding-left: var(--2);
+  }
+  .col-searched,
+  .zui:not([data-size='0']) .col-built {
+    display: none;
+  }
+  .pinned:has(> .ledger) {
+    padding-left: var(--6);
+    padding-right: var(--8);
+  }
+  .cabinet {
+    height: 100%;
+    padding: var(--14) var(--14) var(--12);
+  }
+  .cabinet .t1 {
+    font-size: var(--mid);
+  }
+  .ach-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 480px) {
+  .notices {
+    height: 100%;
+    gap: var(--2);
+    padding: var(--10) var(--12);
+  }
+  .cabinet {
+    height: 100%;
+    gap: var(--2);
+    padding: var(--12) var(--16) var(--10);
+  }
+  .notices-title {
+    font-size: min(10 * var(--fp), 10 * var(--px));
+    letter-spacing: 0;
+  }
+  /* The table has to fit the width of a phone: closer columns, and only those that tell the most. */
+  .ledger th + th,
+  .ledger td {
+    padding-left: var(--2);
+  }
+  .col-searched,
+  .zui:not([data-size='0']) .col-built {
+    display: none;
+  }
+  .pinned:has(> .ledger) {
+    padding-left: var(--6);
+    padding-right: var(--8);
+  }
+  .ach-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,369 @@
+/* Settings: a control desk with label tape, rockers and push buttons. */
+.desk {
+  --dim: var(--sand);
+  --rule: #1c2740;
+  display: grid;
+  grid-template:
+    'head head' auto
+    'tabs body' minmax(0, 1fr) / auto minmax(0, 1fr);
+  gap: var(--4) var(--10);
+  width: min(100%, calc(420 * var(--px) * var(--g)));
+  height: min(100%, calc(310 * var(--px)));
+  padding: var(--10) var(--14) var(--14);
+}
+.desk-head {
+  grid-area: head;
+}
+.desk-tabs {
+  grid-area: tabs;
+  display: flex;
+  flex-direction: column;
+  gap: var(--4);
+  padding-top: var(--3);
+}
+.desk-body {
+  grid-area: body;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.desk-page {
+  display: grid;
+  align-content: start;
+  gap: var(--10);
+  padding-right: var(--2);
+  --bar: var(--ash);
+}
+
+/* Label tape: white letters pressed out of a hard black strip. */
+.tape,
+.desk-tab {
+  background: var(--ink);
+  color: var(--snow);
+  font-family: var(--pixel-font);
+  letter-spacing: calc(1 * var(--fp));
+  box-shadow:
+    inset 0 var(--1) 0 0 var(--iron),
+    inset 0 calc(-1 * var(--px)) 0 0 var(--coal),
+    inset var(--1) 0 0 0 var(--ash),
+    inset calc(-1 * var(--px)) 0 0 0 var(--ash);
+}
+.tape {
+  display: inline-block;
+  justify-self: start;
+  width: fit-content;
+  padding: var(--1) var(--6) var(--2);
+  font-size: calc(10 * var(--fp));
+  line-height: 1.3;
+}
+.desk-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--5);
+  min-height: var(--tap);
+  padding: 0 var(--10) 0 var(--6);
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.desk-tab:hover {
+  background: var(--soot);
+}
+.desk-tab[aria-selected='true'] {
+  background: var(--brick);
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--2);
+}
+/* Pilot lamp beside each label: lit for the page that is open. */
+.pilot {
+  position: relative;
+  flex: none;
+  width: calc(8 * var(--px));
+  height: calc(8 * var(--px));
+  background: var(--soot);
+  box-shadow: inset 0 0 0 var(--1) var(--steel);
+}
+[aria-selected='true'] > .pilot {
+  background: var(--lamp);
+  box-shadow:
+    inset 0 0 0 var(--1) var(--ink),
+    inset 0 0 0 var(--2) var(--gold);
+}
+
+.desk-group {
+  display: grid;
+  min-width: 0;
+}
+.desk-group > .tape {
+  margin-bottom: var(--2);
+}
+.ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--3) var(--8);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--3) var(--2);
+  border: 0;
+  border-bottom: var(--1) solid var(--rule);
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  line-height: 1.25;
+}
+.ctl-text {
+  /* Buttons go below the name when they would leave it less than this. */
+  flex: 1 1 calc(74 * var(--fp));
+  min-width: 0;
+  display: grid;
+}
+.ctl-more {
+  color: var(--dim);
+}
+.flip {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.flip:hover {
+  background: rgb(20 18 30 / 0.25);
+}
+.flip-word {
+  color: var(--dim);
+}
+.flip[aria-checked='true'] .flip-word {
+  color: var(--cream);
+}
+/* Rocker: the half that is pressed in shows its line or its circle. */
+.rocker {
+  position: relative;
+  flex: none;
+  width: calc(28 * var(--px));
+  height: calc(14 * var(--px));
+  background: var(--ink);
+  box-shadow: 0 var(--1) 0 0 var(--steel);
+}
+.rocker::before {
+  content: '';
+  position: absolute;
+  top: var(--1);
+  bottom: var(--1);
+  left: var(--1);
+  width: calc(13 * var(--px));
+  background: var(--iron);
+  box-shadow:
+    inset 0 var(--1) 0 0 var(--ash),
+    inset 0 calc(-3 * var(--px)) 0 0 var(--soot);
+}
+.rocker::after {
+  content: '';
+  position: absolute;
+  top: var(--5);
+  right: var(--5);
+  width: var(--4);
+  height: var(--4);
+  box-shadow: inset 0 0 0 var(--1) var(--ash);
+}
+[aria-checked='true'] > .rocker::before {
+  left: auto;
+  right: var(--1);
+  background: var(--bone);
+  box-shadow:
+    inset 0 var(--1) 0 0 var(--snow),
+    inset 0 calc(-3 * var(--px)) 0 0 var(--ash);
+}
+[aria-checked='true'] > .rocker::after {
+  top: var(--4);
+  right: auto;
+  left: var(--6);
+  width: var(--2);
+  height: var(--6);
+  background: var(--lime);
+  box-shadow: none;
+}
+.pushes {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+  justify-content: flex-end;
+}
+.push[aria-checked='true'] {
+  --bg: var(--mustard);
+  --bg2: var(--mustard);
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--1);
+}
+.size-a {
+  font-size: calc(10 * var(--fp));
+}
+.desk .slide-row {
+  grid-template-columns: calc(112 * var(--px)) minmax(0, 1fr) auto;
+  padding: var(--3) var(--2);
+  border-bottom: var(--1) solid var(--rule);
+}
+.desk .slide {
+  grid-area: 1 / 2;
+}
+.desk .slide-out {
+  grid-area: 1 / 3;
+}
+.desk .slide::-webkit-slider-runnable-track {
+  box-shadow: 0 var(--1) 0 0 var(--steel);
+}
+
+/* Table of keys. */
+.keys {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: var(--5);
+}
+.keys-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--2) var(--4);
+  min-height: calc(var(--tap) + 8 * var(--px));
+  padding: var(--3) var(--5);
+  background: var(--ink);
+  color: var(--cream);
+  line-height: 1.25;
+}
+.keys-bar .grow {
+  flex-basis: calc(110 * var(--px));
+}
+.keys-bar b {
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--1);
+}
+.keys-table {
+  display: grid;
+  align-content: start;
+  gap: var(--10);
+  padding-right: var(--2);
+  --bar: var(--ash);
+}
+.keys-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--2);
+}
+.key-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--1);
+  min-height: calc(var(--tap) + 4 * var(--px));
+  border-bottom: var(--1) solid var(--rule);
+  line-height: 1.2;
+}
+.key-row .ctl-name {
+  display: grid;
+  flex: 1 1 calc(48 * var(--fp));
+  min-width: min-content;
+}
+.key {
+  flex: none;
+  min-width: calc(30 * var(--px));
+  padding: 0 var(--4) var(--1);
+  font-family: var(--pixel-font);
+}
+.key.btn {
+  --hi: var(--snow);
+  --lo: var(--ash);
+}
+.key.empty {
+  --bg: transparent;
+  --bg2: var(--iron);
+  --on: var(--sand);
+  --hi: transparent;
+  --lo: transparent;
+}
+.key.here {
+  --bg: var(--gold);
+  --bg2: var(--gold);
+}
+.key.fixed {
+  padding: 0 var(--4);
+  color: var(--sand);
+  text-align: center;
+}
+.pad-key,
+.key.blank {
+  margin-left: var(--6);
+}
+.keys-end {
+  padding-bottom: var(--6);
+}
+
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .desk {
+    grid-template: 'head' auto 'tabs' auto 'body' minmax(0, 1fr) / minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    padding: var(--8) var(--10) var(--10);
+    gap: var(--4);
+  }
+  .desk-tabs {
+    flex-flow: row wrap;
+    gap: var(--3);
+    padding: 0;
+  }
+  .desk-tab {
+    flex: 1 1 auto;
+    letter-spacing: 0;
+  }
+  .ctl:not(.flip) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ctl:not(.flip) .ctl-text {
+    flex: none;
+  }
+  .flip {
+    display: grid;
+    column-gap: var(--4);
+    grid-template: 'name word rocker' auto 'more more more' auto / minmax(min-content, 1fr) auto auto;
+  }
+  .flip .ctl-text {
+    display: contents;
+  }
+  .flip .ctl-more {
+    grid-area: more;
+  }
+  .pushes {
+    flex: 1 1 auto;
+    justify-content: stretch;
+  }
+  .desk .slide-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .desk .slide {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .desk .slide-out {
+    grid-area: 1 / 2;
+  }
+  .push {
+    flex: 1 1 auto;
+  }
+}
+@media (max-height: 480px) {
+  .desk {
+    width: min(100%, calc(410 * var(--px) * var(--g)));
+    height: 100%;
+    padding: var(--6) var(--12) var(--8);
+    gap: var(--2) var(--8);
+  }
+  .desk-tabs {
+    gap: var(--2);
+  }
+}

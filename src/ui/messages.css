@@ -1,0 +1,175 @@
+/*
+ * News and sounds in words over the running game. They keep clear of what other people draw there: the display on
+ * its own canvas (--hud is the size of one of its pixels) and the buttons for the thumbs (--touch is their size,
+ * --band the strip they take below the picture while the phone stands up).
+ */
+.zui {
+  --hud: calc(1.34 * var(--px));
+}
+.zui.touch {
+  --hud: calc(0.84 * var(--px));
+}
+.messages {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.toasts,
+.captions {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--px));
+  width: max-content;
+}
+.toasts {
+  left: calc(var(--safe-l) + 6 * var(--px));
+  top: calc(var(--safe-t) + 60 * var(--hud));
+  align-items: flex-start;
+  max-width: calc(190 * var(--px));
+}
+.captions {
+  left: 50%;
+  bottom: calc(var(--safe-b) + 46 * var(--hud));
+  transform: translateX(-50%);
+  align-items: center;
+  max-width: 90vw;
+}
+.toast {
+  padding: calc(2 * var(--px)) calc(5 * var(--px)) calc(3 * var(--px)) calc(7 * var(--px));
+  background: var(--coal);
+  color: var(--cream);
+  line-height: 1.3;
+  box-shadow:
+    inset calc(3 * var(--px)) 0 0 0 var(--coral),
+    0 calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+  animation: toast-in 0.16s steps(3);
+}
+.toast.going {
+  transform: translateX(calc(-6 * var(--px)));
+  opacity: 0.4;
+  transition: transform 0.3s steps(4);
+}
+@keyframes toast-in {
+  from {
+    transform: translateX(calc(-12 * var(--px)));
+  }
+}
+
+/*
+ * Fingers. The display fills the upper left, small buttons the upper right, the thumbs both lower corners.
+ * Lying down there is room between display and buttons, below the goal while one is written there.
+ */
+@media (orientation: landscape) {
+  .zui.touch :is(.toasts, .captions) {
+    top: calc(var(--safe-t) + 4 * var(--px) + var(--plate, 0) * var(--hud));
+    max-width: calc((100vw - var(--safe-l) - var(--safe-r) - 90 * var(--hud) - 216px * var(--touch, 1)) / 2);
+  }
+  .zui.touch .toasts {
+    left: calc(var(--safe-l) + 90 * var(--hud));
+  }
+  .zui.touch .captions {
+    left: auto;
+    right: calc(var(--safe-r) + 212px * var(--touch, 1));
+    bottom: auto;
+    transform: none;
+    align-items: flex-end;
+  }
+}
+/* Standing up both share one column between the feet of the player and the quick slots. */
+@media (orientation: portrait) {
+  .zui.touch:not(.open) .messages {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: calc(3 * var(--px));
+    padding: 0 calc(var(--safe-r) + 8px) calc(max(var(--safe-b), var(--band, 0px)) + 62 * var(--hud))
+      calc(var(--safe-l) + 8px);
+  }
+  .zui.touch:not(.open) .messages > * {
+    position: static;
+    transform: none;
+    align-items: center;
+    max-width: 100%;
+  }
+}
+
+/*
+ * While a panel is open the news stand at its upper rim, on a phone left of the button that closes it: a title can
+ * be missed for a moment, a button cannot. Sounds matter most just then, because nobody sees what is coming.
+ */
+.zui.open .messages {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(3 * var(--px));
+  padding: calc(var(--safe-t) + 4 * var(--px)) calc(var(--safe-r) + 48px + 12 * var(--px)) 0
+    calc(var(--safe-l) + 4 * var(--px));
+}
+.zui.open .messages > * {
+  position: static;
+  transform: none;
+  align-items: inherit;
+  max-width: min(100%, calc(210 * var(--px) * var(--g)));
+}
+@media (min-width: 1000px) {
+  .zui.open .messages {
+    align-items: center;
+    padding: calc(var(--safe-t) + 5 * var(--px)) calc(100 * var(--fp)) 0;
+  }
+  .zui.open .messages > * {
+    max-width: 100%;
+  }
+}
+/* A large screen has a corner of its own for the sounds. */
+@media (min-height: 700px) and (min-width: 1000px) {
+  .zui.open .messages > .captions {
+    position: absolute;
+    inset: calc(var(--safe-t) + 5 * var(--px)) calc(var(--safe-r) + 5 * var(--px)) auto auto;
+    align-items: flex-end;
+  }
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(4 * var(--px));
+  padding: calc(1 * var(--px)) calc(6 * var(--px)) calc(2 * var(--px));
+  background: rgb(20 18 30 / 0.8);
+  color: var(--snow);
+}
+.cap-arrow {
+  width: calc(7 * var(--fp));
+  height: calc(7 * var(--fp));
+  background: var(--cap-arrow) 0 0 / contain no-repeat;
+  image-rendering: pixelated;
+}
+/* Eight directions from two drawings; quarter turns keep every dot square. 0 is to the right, then clockwise. */
+.cap-arrow:is([data-dir='1'], [data-dir='3'], [data-dir='5'], [data-dir='7']) {
+  background-image: var(--cap-slant);
+}
+.cap-arrow:is([data-dir='0'], [data-dir='1']) {
+  transform: rotate(90deg);
+}
+.cap-arrow:is([data-dir='2'], [data-dir='3']) {
+  transform: rotate(180deg);
+}
+.cap-arrow:is([data-dir='4'], [data-dir='5']) {
+  transform: rotate(270deg);
+}
+.cap-how {
+  color: var(--sand);
+}
+.cap-how.near,
+.cap-count {
+  color: var(--gold);
+}
+.cap-count:empty {
+  display: none;
+}

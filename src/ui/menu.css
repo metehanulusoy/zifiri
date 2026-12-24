@@ -1,0 +1,175 @@
+/* Main menu: the game runs behind it, so everything hangs or stands on its own. */
+.menu {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  justify-content: start;
+  gap: calc(5 * var(--px));
+  padding: 0 calc(var(--safe-r) + 6 * var(--px)) calc(var(--safe-b) + 8 * var(--px))
+    calc(var(--safe-l) + 26 * var(--px));
+  overflow: auto;
+}
+.menu-head {
+  align-self: start;
+}
+.logo .pic {
+  margin-left: calc(-4 * var(--px));
+}
+.menu-sub {
+  margin-top: calc(2 * var(--px));
+  padding-left: calc(6 * var(--px));
+  color: var(--cream);
+  font-size: var(--big);
+  text-shadow:
+    var(--fp) 0 0 var(--ink),
+    calc(-1 * var(--fp)) 0 0 var(--ink),
+    0 var(--fp) 0 var(--ink),
+    0 calc(-1 * var(--fp)) 0 var(--ink),
+    var(--fp) var(--fp) 0 var(--ink);
+}
+.go {
+  justify-content: flex-start;
+  gap: calc(8 * var(--px));
+  min-width: calc(190 * var(--px));
+  max-width: calc(100vw - 16 * var(--px));
+  min-height: calc(48 * var(--px));
+  margin: 0;
+  padding: calc(7 * var(--px)) calc(14 * var(--px)) calc(7 * var(--px)) calc(10 * var(--px));
+  color: var(--snow);
+  text-align: left;
+  text-decoration: none;
+}
+.go-text {
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+.go-line {
+  color: var(--cream);
+}
+/* The start page rules over every canvas on the stage by its id, and only an important rule hides one of them. */
+.lever .on,
+.lit .lever .off {
+  display: none !important;
+}
+.lit .lever .on {
+  display: block !important;
+}
+.menu-note {
+  max-width: calc(210 * var(--px));
+  color: var(--cream);
+  text-shadow:
+    var(--fp) 0 0 var(--ink),
+    calc(-1 * var(--fp)) 0 0 var(--ink),
+    0 var(--fp) 0 var(--ink),
+    0 calc(-1 * var(--fp)) 0 var(--ink);
+}
+.signs {
+  display: grid;
+  justify-items: start;
+  gap: calc(2 * var(--px));
+  padding-left: calc(3 * var(--px));
+}
+.dirsign {
+  justify-content: flex-start;
+  min-width: calc(112 * var(--px));
+  min-height: max(44px, calc(21 * var(--px)));
+  margin: 0;
+  box-shadow: none;
+  padding: calc(4 * var(--px)) calc(20 * var(--px)) calc(4 * var(--px)) calc(15 * var(--px));
+  color: var(--snow);
+  text-decoration: none;
+}
+.dirsign:hover,
+.dirsign:focus-visible {
+  transform: translateX(calc(3 * var(--px)));
+}
+.dirsign:nth-child(even) {
+  margin-left: calc(6 * var(--px));
+}
+.langs {
+  position: absolute;
+  top: calc(var(--safe-t) + 4 * var(--px));
+  right: calc(var(--safe-r) + 4 * var(--px));
+  gap: calc(2 * var(--px));
+}
+.menu-foot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--px));
+  right: calc(var(--safe-r) + 6 * var(--px));
+  bottom: calc(var(--safe-b) + 4 * var(--px));
+  color: var(--ash);
+  text-shadow:
+    var(--fp) 0 0 var(--ink),
+    calc(-1 * var(--fp)) 0 0 var(--ink),
+    0 var(--fp) 0 var(--ink),
+    0 calc(-1 * var(--fp)) 0 var(--ink);
+}
+
+@media (min-aspect-ratio: 1/1) and (min-height: 481px) {
+  .twice .signs {
+    grid-template-columns: 1fr 1fr;
+    column-gap: calc(8 * var(--px));
+  }
+}
+.menu-foot .btn {
+  text-shadow: none;
+}
+.menu-fresh {
+  color: var(--cream);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .menu-fresh {
+    display: none;
+  }
+  .menu {
+    justify-content: center;
+    gap: calc(3 * var(--px));
+    /* Language and version have the lowest strip to themselves. */
+    bottom: calc(var(--safe-b) + var(--tap) + 6 * var(--px));
+    padding: 0 calc(var(--safe-r) + 5 * var(--px)) var(--2) calc(var(--safe-l) + 5 * var(--px));
+  }
+  .menu-head {
+    justify-self: center;
+  }
+  .go {
+    min-width: calc(166 * var(--px));
+  }
+  .menu-sub {
+    margin-top: 0;
+    font-size: calc(10 * var(--fp));
+  }
+  .langs {
+    top: auto;
+    bottom: calc(var(--safe-b) + 4 * var(--px));
+    right: auto;
+    left: calc(var(--safe-l) + 4 * var(--px));
+  }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .menu {
+    grid-template: 'head signs' auto 'go signs' auto 'note signs' 1fr / auto auto;
+    align-content: start;
+    column-gap: calc(18 * var(--px));
+    padding-left: calc(var(--safe-l) + 12 * var(--px));
+  }
+  .menu-head {
+    grid-area: head;
+  }
+  .menu-go {
+    grid-area: go;
+  }
+  .menu-note {
+    grid-area: note;
+  }
+  .signs {
+    grid-area: signs;
+    align-self: center;
+  }
+  .menu-sub {
+    font-size: calc(10 * var(--fp));
+  }
+}

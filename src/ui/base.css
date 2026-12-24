@@ -1,0 +1,264 @@
+@font-face {
+  font-family: 'Zifiri';
+  src: url('./font/zifiri.woff2') format('woff2');
+  font-display: block;
+}
+
+/* Lengths are counted in --px, one pixel of the drawings, and --fp, one dot of the typeface. --3 is three of them. */
+.zui {
+  --pixel-font: 'Zifiri', ui-monospace, Menlo, Consolas, monospace;
+  --font: var(--pixel-font);
+  --fs: calc(10 * var(--fp));
+  /* Titles are large enough in every text size, so they keep to the pixels of the drawings. */
+  --big: calc(20 * var(--px));
+  --mid: max(calc(10 * var(--tp)), calc(10 * var(--fp)));
+  --tap: max(44px, calc(20 * var(--px)));
+  /* Pages grow with their letters, though not as much. */
+  --g: 1;
+  --1: var(--px);
+  --2: calc(2 * var(--px));
+  --3: calc(3 * var(--px));
+  --4: calc(4 * var(--px));
+  --5: calc(5 * var(--px));
+  --6: calc(6 * var(--px));
+  --8: calc(8 * var(--px));
+  --10: calc(10 * var(--px));
+  --12: calc(12 * var(--px));
+  --14: calc(14 * var(--px));
+  --16: calc(16 * var(--px));
+  --20: calc(20 * var(--px));
+  --24: calc(24 * var(--px));
+  --gap: var(--4);
+  --focus: var(--gold);
+  --fg: var(--bone);
+  --dim: var(--ash);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--fg);
+  font: 400 var(--fs) / 1.4 var(--font);
+  font-synthesis: none;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.zui[data-size='1'] {
+  --g: 1.16;
+}
+.zui[data-size='2'] {
+  --g: 1.32;
+}
+.zui.plain {
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --fs: calc(8 * var(--fp));
+}
+.zui *,
+.zui *::before,
+.zui *::after {
+  box-sizing: border-box;
+}
+.zui [hidden] {
+  display: none !important;
+}
+/* Zero weight, so that every class may say otherwise. */
+:where(.zui) :where(p, h1, h2, h3, h4, ul, ol, dl, dt, dd, figure, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  list-style: none;
+}
+:where(.zui) :where(button, input, select) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* One screen. The world shows through a coarse dither, never through glass. */
+.scr {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  place-items: safe center;
+  overflow: hidden auto;
+  padding: calc(var(--safe-t) + 3 * var(--px)) calc(var(--safe-r) + 3 * var(--px))
+    calc(var(--safe-b) + 3 * var(--px)) calc(var(--safe-l) + 3 * var(--px));
+  pointer-events: auto;
+  background: var(--veil) 0 0 / calc(4 * var(--px)) calc(4 * var(--px));
+  image-rendering: pixelated;
+  outline: none;
+}
+.scr.running {
+  background-image: var(--veil-thin);
+}
+.scr.bare {
+  background: none;
+}
+.scr.wait {
+  pointer-events: none;
+}
+
+/* A thing made of pixels: the canvas behind it is painted to its size by art/panel.ts. */
+.has-art {
+  position: relative;
+  isolation: isolate;
+}
+.art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.pic {
+  display: block;
+  flex: none;
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  image-rendering: pixelated;
+}
+.ic {
+  display: block;
+  flex: none;
+  width: calc(16 * var(--px) * var(--k, 1));
+  height: calc(16 * var(--px) * var(--k, 1));
+  image-rendering: pixelated;
+}
+.sg {
+  display: inline-block;
+  flex: none;
+  width: calc(var(--w) * var(--fp));
+  height: calc(var(--h) * var(--fp));
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+
+/* Grounds: what text sits on decides its colours. */
+.on-paper {
+  --fg: var(--ink);
+  --dim: var(--umber);
+  --focus: var(--brick2);
+  --rule: var(--sand);
+  color: var(--fg);
+}
+.on-dark {
+  --fg: var(--bone);
+  --dim: var(--ash);
+  --focus: var(--gold);
+  --rule: var(--soot);
+  color: var(--fg);
+}
+
+.cap {
+  font-family: var(--pixel-font);
+  font-size: calc(10 * var(--fp));
+  line-height: 1.3;
+}
+.t1 {
+  font-family: var(--pixel-font);
+  font-size: var(--big);
+  line-height: 1.1;
+}
+.dim {
+  color: var(--dim);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Positioned, so that hidden labels inside do not stretch the page around it. */
+.scroll {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.scr::-webkit-scrollbar,
+.scroll::-webkit-scrollbar {
+  width: calc(5 * var(--px));
+  height: calc(5 * var(--px));
+}
+.scr::-webkit-scrollbar-track,
+.scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scr::-webkit-scrollbar-thumb,
+.scroll::-webkit-scrollbar-thumb {
+  background: var(--bar, var(--ash));
+  border: solid transparent;
+  border-width: 0 var(--px);
+  background-clip: padding-box;
+}
+.scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scr,
+  .scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--bar, var(--ash)) transparent;
+  }
+}
+
+/* The frame is drawn when a key or the pad moved the focus, and never relies on colour alone. */
+.zui :focus {
+  outline: none;
+}
+.zui :focus-visible,
+.zui.by-keys :focus {
+  outline: max(2px, var(--px)) solid var(--focus);
+  outline-offset: calc(1.5 * var(--px));
+}
+.zui .scr:focus,
+.zui.by-keys .scr:focus {
+  outline: none;
+}
+
+.zui.calm *,
+.zui.calm *::before,
+.zui.calm *::after {
+  transition: none !important;
+  animation: none !important;
+}

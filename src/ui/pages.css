@@ -1,0 +1,201 @@
+/* Pause: enamel sign on a chain. */
+.door {
+  display: grid;
+  justify-items: stretch;
+  gap: var(--5);
+  width: min(100%, calc(226 * var(--px) * var(--g)));
+  max-height: 100%;
+  padding: calc(34 * var(--px)) var(--16) var(--14);
+  text-align: center;
+  --dim: var(--cream);
+}
+.door-title {
+  color: var(--snow);
+  font-family: var(--pixel-font);
+  font-size: var(--big);
+  line-height: 1.1;
+}
+.door-day {
+  color: var(--cream);
+}
+.door-list {
+  display: grid;
+}
+.door-go {
+  min-height: calc(26 * var(--px));
+}
+.door-line {
+  text-decoration: none;
+  color: var(--snow);
+}
+.door-line:hover:not([disabled]),
+.door-line:focus-visible {
+  background: rgb(20 18 30 / 0.35);
+}
+.door-line + .door-line::before {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 0;
+  height: var(--1);
+  background: rgb(241 238 232 / 0.35);
+}
+.door-line[disabled] {
+  color: var(--ash);
+}
+.door-note:empty {
+  display: none;
+}
+.door-foot {
+  color: var(--cream);
+}
+@media (max-height: 480px) {
+  .door {
+    width: min(100%, calc(330 * var(--px) * var(--g)));
+    gap: var(--2);
+    padding: calc(28 * var(--px)) var(--14) var(--10);
+  }
+  .door-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .door-line::before {
+    display: none;
+  }
+}
+
+/* Death: a leaf of the wall calendar. */
+.leaf {
+  display: grid;
+  gap: var(--6);
+  width: min(100%, calc(214 * var(--px) * var(--g)));
+  padding: 0 var(--16) var(--16);
+}
+.leaf-head {
+  margin-top: calc(13 * var(--px));
+  height: calc(27 * var(--px));
+  display: grid;
+  place-items: center;
+  color: var(--snow);
+  font-size: var(--big);
+}
+.leaf-day {
+  display: grid;
+  justify-items: center;
+  gap: var(--4);
+}
+.leaf-side {
+  color: var(--dim);
+}
+.leaf-cause {
+  font-family: var(--pixel-font);
+  font-size: var(--big);
+  line-height: 1.15;
+  text-align: center;
+  color: var(--brick2);
+}
+.leaf-tip {
+  padding: var(--4) 0;
+  border-top: var(--1) dashed var(--ash);
+  border-bottom: var(--1) dashed var(--ash);
+}
+.leaf-acts {
+  display: grid;
+  gap: var(--2);
+}
+.leaf-acts .dim {
+  text-align: center;
+}
+.leaf-acts .why:empty {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 760px) {
+  .leaf {
+    gap: var(--3);
+  }
+  .leaf-day {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--12);
+  }
+  .leaf-cause {
+    font-size: var(--mid);
+  }
+  .zui[data-size='2'] .leaf {
+    gap: var(--1);
+    padding-bottom: var(--6);
+  }
+  .zui[data-size='2'] .leaf-cause {
+    font-size: calc(10 * var(--fp));
+  }
+}
+.leaf.broad {
+  grid-template:
+    'head head' auto
+    'day cause' auto
+    'day tip' auto
+    'acts acts' auto / auto 1fr;
+  width: min(100%, calc(360 * var(--px) * var(--g)));
+  gap: var(--3) var(--14);
+}
+.broad .leaf-head {
+  grid-area: head;
+}
+.broad .leaf-day {
+  grid-area: day;
+}
+.broad .leaf-cause {
+  grid-area: cause;
+  text-align: left;
+}
+.broad .leaf-tip {
+  grid-area: tip;
+}
+.broad .leaf-acts {
+  grid-area: acts;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.broad .leaf-acts .btn-red {
+  flex: 1 1 calc(150 * var(--px));
+}
+.broad .leaf-acts .dim {
+  order: 1;
+  flex: 1 1 100%;
+}
+
+/* Credits: white letters pressed into felt. */
+.priceboard {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, calc(360 * var(--px) * var(--g)));
+  max-height: 100%;
+  padding: var(--12) var(--14) var(--12);
+  color: var(--snow);
+}
+.priceboard .t1 {
+  color: var(--gold);
+}
+.price-body {
+  display: grid;
+  gap: var(--6);
+  padding-top: var(--5);
+  color: var(--snow);
+  --bar: var(--steel);
+}
+.tariff {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--6);
+  padding: var(--2) 0;
+}
+.tariff dt {
+  color: var(--gold);
+}
+.tariff dd {
+  text-align: right;
+}
+.price-tea {
+  color: var(--gold);
+}

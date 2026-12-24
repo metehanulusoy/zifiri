@@ -1,0 +1,61 @@
+/** The four endings. A line per survivor follows each of them; `{name}` is the survivor's name. */
+export const ends = {
+  'event.ending': 'Onuncu şafak',
+  'event.ending.d': 'Gece bitti, önünde birden fazla yol var. Hangisine yürüyeceksin?',
+
+  'ending.evacuation': 'Tahliye',
+  'ending.evacuation.d':
+    'Şafak sökerken telsiz önce cızırdadı, sonra konuştu: Kule, sizi görüyoruz. Pervane sesi vadiyi doldurduğunda kimse kaçmadı, herkes başını kaldırdı. Helikopter itfaiyenin önüne indi, toz, yaprak ve on gecenin külü havaya kalktı. Önce herkesi bindirdin, en son sen bindin. Yükselirken kasabaya bir daha baktın: barikatlar, söndürülmüş projektörler, kapısı açık bırakılmış bakkal. Kule arkanızda küçücük kaldı ama lambası yanıyordu, çünkü bu defa onu gören doğru kişilerdi. Pilot dönüp sordu: Orada başka kimse kaldı mı? Telsizi eline aldın, cevap vermeden önce uzun uzun dinledin. Ses yoktu. Döneceğiz, dedin. Işığı açık bırakın.',
+  'ending.evacuation.line': 'Kule onarıldı, telsizci üste.',
+  'ending.evacuation.cook': '{name} kampın mutfağına ilk gün girdi. Akşama sıra uzadı, kimse şikâyet etmedi.',
+  'ending.evacuation.farmer': '{name} tohum kavanozlarını kucağında taşıdı. İlk filiz baharda bir pencerede çıktı.',
+  'ending.evacuation.mechanic': '{name} uçuş boyunca motoru dinledi. İnince pilota bir ayar önerdi.',
+  'ending.evacuation.doctor': '{name} iner inmez kollarını sıvadı. Rahat bir uyku ancak bir hafta sonra geldi.',
+  'ending.evacuation.marksman': '{name} tüfeği bıraktı. Kışın yine yalnız hedef tahtasına nişan aldı.',
+  'ending.evacuation.radio': '{name} kulaklığı çıkarmadı. Üçüncü akşam tanıdık bir ses duydu.',
+  'ending.evacuation.stranger': '{name} yoluna devam etti. Bir hafta sonra bir kart geldi: İyiyim.',
+  'ending.evacuation.dead': '{name} için helikopterde bir koltuk boş bırakıldı.',
+  'ending.evacuation.dog': 'Köpek helikoptere herkesten önce atladı.',
+
+  'ending.cure': 'Panzehir',
+  'ending.cure.d':
+    'Gün ağarırken çan bir kez daha çaldı, sonra sustu. Meydanda yürüyenler oldukları yerde kaldı, kime uyacaklarını unutmuş gibi birbirlerine baktılar. Üç numune, uykusuz bir gece ve titremeyen iki el: küçük şişe işini görmüştü. Öğlene doğru ilk söz duyuldu. Biri hamurun ekşiyip ekşimediğini sordu. Akşama kadar on kişi adını hatırladı, ertesi gün elli. Çobanın kızı çanı aldı, çeşmenin başına astı, çünkü artık kimseyi çağırması gerekmiyordu. Kasabanın yaraları uzun sürer, bunu biliyorsun. Kimse geceleri sormadı, sen de anlatmadın. Ama o sabah pencereler bir bir açıldı ve ilk defa kimse ışıktan korkmadı.',
+  'ending.cure.line': 'Üç numune bir araya geldi, panzehir hazır.',
+  'ending.cure.cook': '{name} meydana bir kazan çorba kurdu. Uyananlar önce kokusuna geldi.',
+  'ending.cure.farmer': '{name} baharda çaylığa döndü. O yıl hasadı bütün kasaba birlikte yaptı.',
+  'ending.cure.mechanic': '{name} motorları bir bir çalıştırdı. En son santralinkine el sürdü.',
+  'ending.cure.doctor': '{name} notlarını on hastaneye yolladı, altına adını yazmayı unuttu.',
+  'ending.cure.marksman': '{name} son fişeğini duvara astı. Soranlara hiç atılmadı, dedi.',
+  'ending.cure.radio': '{name} bütün kanallardan aynı cümleyi okudu: Çan sustu, eve dönebilirsiniz.',
+  'ending.cure.stranger': '{name} kasabada kaldı. Artık kimse ona yolcu demiyor.',
+  'ending.cure.dead': '{name} o sabahı göremedi. Çeşmenin başındaki ilk su onun için döküldü.',
+  'ending.cure.dog': 'Köpek uyananları tek tek kokladı, hepsini affetti.',
+
+  'ending.stay': 'Kalmak',
+  'ending.stay.d':
+    'Işık ne kadar tek başınaysa o kadar tehlikeli. Bunu öğrenmek on gecenizi aldı. Sabaha karşı her sokağa biri gitti: birinin elinde anahtar, birinde kablo, birinde yalnız umut vardı. Sen göl kıyısındaki santrale girdin. Ceket hâlâ askıdaydı, şalterin kolu yağlanmıştı. İki elinle tutup kaldırdın. Önce türbin uyandı, sonra duvarlar, sonra bütün kasaba aynı anda aydınlandı: fırının tabelası, okulun koridoru, kimsenin oturmadığı evlerin mutfakları. Sürü koşacak bir yer aradı, bulamadı, her sokakta biraz daha ağırlaştı ve durdu. Direkteki hoparlör cızırdadı: Dikkat, dikkat. Kasabamıza elektrik verilmiştir. Günaydın. Telsizden yaşlı bir ses ekledi: Gördüm. Yandı.',
+  'ending.stay.line': 'Üs beşinci seviyede, altı kişisiniz. Her sokağa yetersiniz.',
+  'ending.stay.cook': '{name} lokantayı yeniden açtı. İlk gün kimseden hesap almadı.',
+  'ending.stay.farmer': '{name} sebze tarhlarını meydana kadar uzattı.',
+  'ending.stay.mechanic': '{name} türbinin sesini duyunca ağladı. Sonra yağını kontrol etti.',
+  'ending.stay.doctor': '{name} tayinini geri çevirdi. Kapısında hep bir lamba yanıyor.',
+  'ending.stay.marksman': '{name} ilk kar düşünce kayaklarını çıkardı.',
+  'ending.stay.radio': '{name} kulenin lambasını her akşam yakıyor. Artık tek ışık o değil.',
+  'ending.stay.stranger': '{name} boş evlerden birine yerleşti, kapısına adını yazdı.',
+  'ending.stay.dead': '{name} için o gece bir pencerenin ışığı hiç söndürülmedi.',
+  'ending.stay.dog': 'Köpek geceleri havlamıyor. Artık uyuyor.',
+
+  'ending.lonely': 'Yalnız Şafak',
+  'ending.lonely.d':
+    'Onuncu sabah kimse gelmedi. Ne pervane sesi, ne çan, ne de kapıyı çalan biri. Levyeyi omzuna attın, feneri cebine koydun, itfaiyenin kapısını arkandan çektin. Kilitlemedin, belki biri sığınır. Çarşıdan geçerken bakkala selam verdin, tezgâha aldıklarının listesini bıraktın. Yol kasabanın çıkış levhasına kadar boştu. Levhanın üstündeki kırmızı çizgi sabah güneşinde parlıyordu. Dönüp baktın: on gece, sayamayacağın kadar çok karanlık ve hâlâ ayakta duran bir kasaba. Şalter yerinde, kolu yağlı. Bir gün biri onu kaldıracak. Belki sen dönersin. Feneri yakmadan yürüdün, çünkü artık sabahtı.',
+  'ending.lonely.line': 'Yol açık. Yürümek kaldı.',
+  'ending.lonely.cook': '{name} yoluna ekmek sardı, kendisi kaldı.',
+  'ending.lonely.farmer': '{name} tohumlarını bırakamadı. Bahar gelince yaz, dedi.',
+  'ending.lonely.mechanic': '{name} seni levhaya kadar geçirdi. Motoru bana bırak, dedi.',
+  'ending.lonely.doctor': '{name} hastası olduğu sürece gitmeyecek. Sana bir çanta hazırladı.',
+  'ending.lonely.marksman': '{name} sen gözden kaybolana kadar damda bekledi.',
+  'ending.lonely.radio': '{name} frekansı bir kâğıda yazdı. Geceleri hâlâ seni arıyor.',
+  'ending.lonely.stranger': '{name} bir süre yanında yürüdü. Yol ikiye ayrılınca el sallayıp soldan gitti.',
+  'ending.lonely.dead': '{name} kasabada kaldı. Adını duvara sen yazmıştın.',
+  'ending.lonely.dog': 'Köpek peşinden geldi. Demek ki yalnız değildin.',
+} as const;

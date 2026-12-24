@@ -1,0 +1,396 @@
+/* The bag and its place among bench, box and label. Heights of flap and belt match art/satchel.ts. */
+.bag {
+  display: grid;
+  grid-template:
+    'top top .' auto
+    'side bag card' minmax(0, 1fr) / calc(188 * var(--px)) calc(174 * var(--px)) calc(136 * var(--px));
+  gap: var(--4) var(--6);
+  max-height: 100%;
+  min-height: 0;
+}
+.bag-top {
+  grid-area: top;
+  gap: var(--3);
+}
+.tabs {
+  gap: var(--2);
+}
+.tabs .narrow,
+.tabs.lone {
+  display: none;
+}
+.tabs .btn[aria-selected='true'] {
+  --bg: var(--oak);
+  --bg2: var(--oak);
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--3);
+}
+.satchel {
+  grid-area: bag;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(236 * var(--px));
+}
+/* Flap and lid have a drawn height, so their words keep to it. */
+.bag-head,
+.side-head {
+  display: flex;
+  align-items: center;
+  gap: var(--5);
+  flex: none;
+  font-size: calc(10 * var(--px));
+  white-space: nowrap;
+}
+.bag-head {
+  height: calc(20 * var(--px));
+  margin-top: var(--5);
+  padding: 0 var(--10) 0 var(--12);
+}
+.bag-head .btn {
+  --bg: transparent;
+  --bg2: transparent;
+  --on: var(--cream);
+  margin: 0;
+  padding: 0 var(--3);
+  box-shadow: none;
+  text-decoration: underline;
+  text-decoration-thickness: var(--1);
+  text-underline-offset: var(--2);
+}
+.bag-count {
+  color: var(--cream);
+}
+.bag-heavy {
+  color: var(--gold);
+  white-space: nowrap;
+}
+.bag-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--6) 0 var(--5) var(--10);
+  --bar: var(--ash);
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, calc(22 * var(--px)));
+}
+.bag-main .slots {
+  grid-template-columns: repeat(7, calc(22 * var(--px)));
+}
+.slot {
+  position: relative;
+  width: calc(22 * var(--px));
+  height: calc(22 * var(--px));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.slot::before {
+  content: '';
+  position: absolute;
+  inset: var(--1);
+  background: rgb(20 18 30 / 0.62);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 0 rgb(255 241 214 / 0.16),
+    calc(-1 * var(--px)) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+}
+.slot:hover::before {
+  background: rgb(20 18 30 / 0.85);
+}
+.slot .ic {
+  position: absolute;
+  left: var(--3);
+  top: var(--3);
+}
+.slot-n {
+  position: absolute;
+  right: var(--2);
+  bottom: var(--1);
+  color: var(--snow);
+  font-family: var(--pixel-font);
+  font-size: calc(10 * var(--px));
+  line-height: 1;
+  text-shadow:
+    var(--px) 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 var(--ink),
+    0 calc(-1 * var(--px)) 0 var(--ink);
+}
+.slot-key {
+  position: absolute;
+  left: var(--3);
+  top: 0;
+  z-index: 1;
+  color: var(--cream);
+  font-family: var(--pixel-font);
+  font-size: calc(10 * var(--px));
+  line-height: 1;
+  text-shadow:
+    var(--px) 0 0 var(--ink),
+    0 var(--px) 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 var(--ink);
+}
+.slot-q {
+  position: absolute;
+  left: var(--3);
+  right: var(--3);
+  bottom: var(--2);
+  height: var(--2);
+  background: var(--ink);
+}
+.slot-q::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% * var(--q));
+  background: var(--sky);
+}
+.slot-worn {
+  position: absolute;
+  right: var(--3);
+  top: var(--2);
+  --fp: var(--px);
+  line-height: 0;
+}
+.slot[aria-pressed='true']::before {
+  background: var(--ink);
+  box-shadow:
+    inset 0 0 0 var(--1) var(--cream),
+    0 0 0 var(--1) var(--ink);
+}
+.slot.target::before {
+  box-shadow: inset 0 0 0 var(--1) rgb(255 217 104 / 0.65);
+}
+.slot.over::before {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 var(--1) var(--gold);
+}
+.dragging {
+  cursor: grabbing;
+}
+.dragging .slot {
+  cursor: grabbing;
+}
+.ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.ghost .ic {
+  margin: var(--4) 0 0 var(--4);
+  opacity: 0.9;
+}
+.hot {
+  display: grid;
+  grid-template-columns: repeat(6, calc(24 * var(--px)));
+  justify-content: center;
+  flex: none;
+  height: calc(31 * var(--px));
+  padding-top: var(--4);
+}
+.hot .slot {
+  width: calc(24 * var(--px));
+}
+.hot .slot .ic {
+  left: var(--4);
+}
+
+.worn {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--3) var(--4);
+  padding: var(--6) var(--8) 0 0;
+}
+.patch {
+  display: flex;
+  align-items: center;
+  gap: var(--4);
+  min-width: 0;
+  color: var(--cream);
+}
+.patch-none {
+  width: calc(16 * var(--px));
+  height: calc(16 * var(--px));
+  flex: none;
+  background: rgb(20 18 30 / 0.4);
+}
+.patch-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.patch-text b {
+  font-weight: 400;
+  color: var(--sand);
+}
+.patch:last-child {
+  grid-column: 1 / -1;
+}
+/* Big letters need the whole width: one thing on each line, its name beside it. */
+@media (min-height: 481px) {
+  .zui[data-size='2'] .worn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zui[data-size='2'] .patch-text {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--4);
+  }
+}
+
+.bag-help {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 3 * var(--px));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96vw;
+  padding: 0 var(--5) var(--1);
+  background: var(--ink);
+  color: var(--bone);
+  text-align: center;
+}
+@media (pointer: coarse), (max-height: 900px) {
+  .bag-help {
+    display: none;
+  }
+}
+/* Work in progress, on the ground in front of the bag. */
+.scr-bag:has(.busy:not([hidden])) .bag-help {
+  display: none;
+}
+.busy {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 3 * var(--px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--6);
+  width: max-content;
+  max-width: 96vw;
+  padding: var(--2) var(--3) var(--2) var(--6);
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: 0 0 0 var(--1) var(--slate);
+}
+.busy .gauge {
+  flex: 0 0 calc(70 * var(--px));
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .busy {
+    display: grid;
+    grid-template: 'text stop' auto 'gauge stop' auto / minmax(0, 1fr) auto;
+    gap: var(--2) var(--6);
+    width: 96vw;
+  }
+  .busy .btn {
+    grid-area: stop;
+  }
+}
+/* Too low for names: the pictures of what is worn fit into what is left below the slots. */
+@media (max-height: 480px) {
+  .bag-main {
+    padding-top: var(--4);
+  }
+  .worn {
+    grid-template-columns: auto auto 1fr;
+    gap: var(--8);
+    padding-top: var(--3);
+  }
+  .patch:last-child {
+    grid-column: auto;
+  }
+  .patch-text b,
+  .patch:not(:last-child) .patch-text {
+    display: none;
+  }
+}
+
+/* Two columns: the label covers the side while something is chosen. */
+@media (max-width: 1240px), (max-height: 480px) {
+  .bag {
+    grid-template:
+      'top top' auto
+      'side bag' minmax(0, 1fr) / minmax(0, calc(188 * var(--px))) calc(174 * var(--px));
+  }
+  .itemcard {
+    grid-area: side;
+    align-self: stretch;
+  }
+  .has-card .bench,
+  .has-card .crate {
+    display: none;
+  }
+}
+/* Low but wide: one row of slots less leaves room for what is worn. */
+@media (max-height: 480px) and (min-width: 760px) {
+  .bag {
+    grid-template-columns: minmax(0, calc(188 * var(--px))) calc(240 * var(--px));
+  }
+  .bag-main .slots {
+    grid-template-columns: repeat(10, calc(22 * var(--px)));
+  }
+}
+/* One column with tabs. */
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .scr-bag {
+    padding-left: calc(var(--safe-l) + var(--3));
+    padding-right: calc(var(--safe-r) + var(--3));
+  }
+  .bag {
+    grid-template: 'top' auto 'main' minmax(0, 1fr) / calc(174 * var(--px));
+  }
+  .tabs .narrow {
+    display: inline-flex;
+  }
+  .tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .tabs .btn {
+    min-width: min-content;
+    padding: var(--1) var(--4);
+    font-size: calc(10 * var(--px));
+    line-height: 1.1;
+  }
+  .tabs.lone {
+    display: flex;
+  }
+  .satchel,
+  .bench,
+  .crate,
+  .itemcard {
+    grid-area: main;
+    max-height: 100%;
+  }
+  [data-view='bag'] .bench,
+  [data-view='bag'] .crate,
+  [data-view='side'] .satchel {
+    display: none;
+  }
+  /* The label becomes a note at the bottom, the slots above stay in reach. */
+  .itemcard {
+    align-self: end;
+    max-height: 66%;
+    z-index: 2;
+  }
+  .has-card .bench,
+  .has-card .crate {
+    display: flex;
+  }
+  .has-card[data-view='bag'] .bench,
+  .has-card[data-view='bag'] .crate {
+    display: none;
+  }
+}
