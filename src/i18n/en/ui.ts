@@ -220,6 +220,7 @@ export const ui: Record<keyof typeof reference, string> = {
   'ui.power.runs': 'Running',
   'ui.power.ready': 'Standing by',
   'ui.power.off': 'Switched off',
+  'ui.power.comes': 'They come from here',
   'ui.power.dry': 'Out of fuel',
   'ui.power.blown': 'Fuse blown',
   'ui.power.short': 'Not enough power',

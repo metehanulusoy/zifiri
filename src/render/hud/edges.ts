@@ -1,6 +1,7 @@
 import type { Sim } from '../../sim/sim.ts';
 import { ZState } from '../../sim/state.ts';
 import { DT, NIGHT_START, Part, partOf } from '../../sim/time.ts';
+import { nextWave } from '../../sim/waves.ts';
 import { TILT } from '../bake.ts';
 import type { Camera } from '../camera.ts';
 import { drawText, textWidth, type Surface } from '../font.ts';
@@ -108,15 +109,9 @@ export class Edges {
     }
   }
 
-  /**
-   * Eight seconds before a wave an arc lights up where it will come from. With somebody at the radio a thin one
-   * shows it as soon as the wave before has reached the walls.
-   */
+  /** An arc lights up where the next wave will come from, a thin one when only the radio knows of it. */
   private wave(s: Surface, v: HudView): void {
-    const { night, story } = v.sim.s;
-    const next = story.flags.radioHint ? night.waves.findIndex(q => q.state === 0) : -1;
-    const early = next >= 0 && (next === 0 || night.waves[next - 1].state === 2);
-    const w = night.waves.find(q => q.state === 1) ?? (early ? night.waves[next] : undefined);
+    const w = nextWave(v.sim.s);
     if (!w) return;
     const beat = w.state === 1 ? 0.5 + 0.5 * Math.sin(v.time * 5) : 0;
     for (const way of w.ways) {

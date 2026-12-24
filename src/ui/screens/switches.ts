@@ -1,4 +1,4 @@
-import { TAU } from '../../core/dmath.ts';
+import { angleDiff, TAU } from '../../core/dmath.ts';
 import type { Cost } from '../../data/items.ts';
 import { BUILD, STRUCTURES } from '../../data/structures.ts';
 import { t } from '../../i18n/index.ts';
@@ -7,7 +7,8 @@ import { canSwitch, LINE_ON, streetSwitch } from '../../sim/economy/devices.ts';
 import { isHome } from '../../sim/economy/places.ts';
 import { powerReport } from '../../sim/power.ts';
 import type { Sim } from '../../sim/sim.ts';
-import type { Structure } from '../../sim/state.ts';
+import type { GameState, Structure } from '../../sim/state.ts';
+import { nextWave } from '../../sim/waves.ts';
 import { eye, fuseBox, porcelain } from '../art/machines.ts';
 import { panel, picture } from '../art/panel.ts';
 import { button, fill, h, only, setText } from '../dom.ts';
@@ -19,6 +20,15 @@ import type { MakeScreen } from '../types.ts';
 const KINDS = ['generator', 'projector', 'electricFence', 'turret', 'radio'] as const;
 /** How far one press turns a floodlight. */
 const TURN = TAU / 18;
+
+/** A floodlight that looks no further aside than this shines on whoever comes from there. */
+const FACES = TAU / 9;
+
+/** True when the next wave comes from where a floodlight shines. */
+function meets(s: GameState, st: Structure): boolean {
+  if (st.kind !== 'projector') return false;
+  return nextWave(s)?.ways.some(way => Math.abs(angleDiff(st.angle, way)) < FACES) ?? false;
+}
 
 /** What the line below a switch says: the words carry it, the little lamp only repeats them. */
 function stateOf(sim: Sim, st: Structure): { key: string; lit: boolean } {
@@ -85,6 +95,7 @@ export const makeSwitches: MakeScreen = ui => {
   const row = (st: Structure, n: number, many: boolean, reach: boolean): HTMLElement => {
     const name = many ? `${t('build.' + st.kind)} ${n}` : t('build.' + st.kind);
     const { key, lit } = stateOf(sim, st);
+    const comes = meets(s, st);
     const need = STRUCTURES[st.kind].power;
     const more: (HTMLElement | null)[] = [];
     if (st.kind === 'projector') {
@@ -118,7 +129,7 @@ export const makeSwitches: MakeScreen = ui => {
           : t('ui.power.need', { n: need });
     return h(
       'div',
-      { class: 'fuse-row', at: { role: 'group', 'aria-label': name } },
+      { class: comes ? 'fuse-row comes' : 'fuse-row', at: { role: 'group', 'aria-label': name } },
       knob('knob-' + st.id, name, st.on, !reach, () => send({ type: 'toggle', id: st.id })),
       icon(st.kind),
       h(
@@ -126,7 +137,7 @@ export const makeSwitches: MakeScreen = ui => {
         'grow',
         h('p', 'cap', name),
         h('p', 'fuse-state', picture(12, 12, eye('led', lit)), t(key)),
-        h('p', 'dim', extra),
+        comes ? h('p', 'fuse-warn', sign('warn'), t('ui.power.comes')) : h('p', 'dim', extra),
       ),
       ...more,
     );
@@ -223,7 +234,9 @@ export const makeSwitches: MakeScreen = ui => {
       streetSwitch(s),
       s.base.order.join(),
       owned(s, 'fuel'),
-      ...s.structures.map(st => (st ? `${st.kind}${st.on}${st.powered}${Math.floor(st.fuel * 2)}` : '')),
+      ...s.structures.map(st =>
+        st ? `${st.kind}${st.on}${st.powered}${Math.floor(st.fuel * 2)}${meets(s, st)}` : '',
+      ),
     ].join();
     if (now === last) return;
     last = now;

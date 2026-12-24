@@ -10,7 +10,7 @@ import { glareFactor } from './glare.ts';
 import { say } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import { countAlive, hidden, spawnZombie } from './spawn.ts';
-import { createNight, ZFlag, ZState, type GameState } from './state.ts';
+import { createNight, ZFlag, ZState, type GameState, type Wave } from './state.ts';
 import { DT, isFinal, isNight, isRed, nightLength, NIGHT_START, Part } from './time.ts';
 
 const KINDS = ZOMBIE_KINDS.length;
@@ -281,6 +281,18 @@ export const waves: System = {
     },
   },
 };
+
+/**
+ * The wave everybody is waiting for: from eight seconds before it comes, and with somebody at the radio as soon as
+ * the one before has reached the walls.
+ */
+export function nextWave(s: GameState): Wave | undefined {
+  const { waves } = s.night;
+  const warned = waves.find(w => w.state === 1);
+  if (warned || !s.story.flags.radioHint) return warned;
+  const next = waves.findIndex(w => w.state === 0);
+  return next === 0 || waves[next - 1]?.state === 2 ? waves[next] : undefined;
+}
 
 /** Damage the rest of the night would have done, see death.ts. */
 export function restOfNight(s: GameState): number {

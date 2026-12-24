@@ -3,7 +3,7 @@ import { WAVES } from '../../src/data/nights.ts';
 import { LIGHT_RULE, ZOMBIE_KINDS } from '../../src/data/zombies.ts';
 import { Ev } from '../../src/sim/bus.ts';
 import { lampLight } from '../../src/sim/light.ts';
-import { nightBudget } from '../../src/sim/waves.ts';
+import { nextWave, nightBudget } from '../../src/sim/waves.ts';
 import { place, run } from '../helpers.ts';
 import { dusk, NIGHT } from './night-kit.ts';
 
@@ -24,6 +24,22 @@ describe('waves', () => {
     expect(starts).toHaveLength(5);
     expect(warns).toHaveLength(10);
     starts.forEach((t, k) => expect((t - warns[k * 2]) / 60).toBeCloseTo(WAVES.warn, 0));
+  });
+
+  it('is expected eight seconds ahead, and earlier with somebody at the radio', () => {
+    const sim = dusk(4);
+    run(sim, 60, {}, NIGHT);
+    const { night, story } = sim.s;
+    for (const w of night.waves) w.state = 0;
+    story.flags.radioHint = 0;
+    expect(nextWave(sim.s)).toBeUndefined();
+    story.flags.radioHint = 1;
+    expect(nextWave(sim.s)).toBe(night.waves[0]);
+    night.waves[0].state = 2;
+    expect(nextWave(sim.s)).toBe(night.waves[1]);
+    story.flags.radioHint = 0;
+    night.waves[1].state = 1;
+    expect(nextWave(sim.s)).toBe(night.waves[1]);
   });
 
   it('sends more when the base shines', () => {

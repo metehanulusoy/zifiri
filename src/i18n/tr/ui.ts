@@ -218,6 +218,7 @@ export const ui = {
   'ui.power.runs': 'Çalışıyor',
   'ui.power.ready': 'Hazır bekliyor',
   'ui.power.off': 'Şalter kapalı',
+  'ui.power.comes': 'Bu yandan geliyorlar',
   'ui.power.dry': 'Yakıt bitti',
   'ui.power.blown': 'Sigorta attı',
   'ui.power.short': 'Güç yetmiyor',

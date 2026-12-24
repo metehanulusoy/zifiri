@@ -18,6 +18,7 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (7) Nöbetçi ve taret karanlıktaki hedefi göremez: ışık 0,15'in altındaysa taret ateş etmez, nöbetçinin menzili 60 piksele iner. Taret kurulurken halkanın hiçbir lambanın yetişmediği yanı gri ve kesik çizilir; kör kalacağı, malzemesi harcanmadan görülür.
 - (6) Uyuyan zombiye 1,5 saniye fener tutmak onu uyandırır.
 - (4) Projektörlerin şalteri tek tuştadır (Q): jeneratörün 400 piksel çevresinde bütün projektörleri birden açar ya da kapatır. Hatlar V ile açılan panoda tek tek yönetilir; pano zamanı durdurmaz.
+- (5) Sigorta panosunda sıradaki dalganın geldiği yandaki projektörün satırı "Bu yandan geliyorlar" der ve yanıp söner. Hangi düğmenin hangi yöne baktığını karanlıkta ezberden bilmek beceri değil, işkenceydi.
 - (8) Jeneratörün yakıtı yüke bağlıdır: 10 güçte metindeki gibi gecede 3, boşta 0,9.
 
 ## Oyuncu
