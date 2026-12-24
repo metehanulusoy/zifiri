@@ -56,7 +56,6 @@ const SNOWY = 1;
 const RIM = 2;
 const DEEP = 3;
 
-/** Turns colour + height + light into the final picture. Everything visible passes through here. */
 /** From here on lit snow gets brighter much more slowly. */
 const KNEE = 196;
 /** What a puddle gives back of the lit air above it: little on the whole, much on the crests of its ripples. */
@@ -65,6 +64,7 @@ const GLEAM = Uint8Array.from({ length: 512 }, (_, v) =>
 );
 const CREST = 256;
 
+/** Turns colour + height + light into the final picture. Everything visible passes through here. */
 export class Compositor {
   private colOf = new Int32Array(0);
   private rowOf = new Int32Array(0);
