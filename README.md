@@ -21,7 +21,7 @@ Asıl mesele ışık. Zombiler ışıkta yavaşlar ve daha çok yara alır, kara
 ## Neler var
 
 - **On gün, dört son.** Her üçüncü gece gökyüzü kızarır ve sürü kalabalıklaşır. Onuncu gece Çoban gelir.
-- **Başka oyunlar.** Bitişi olmayan mod, her gün herkese aynı kasabayı veren Günün Kasabası, kurallarını kendin koyduğun mod. Dört zorluk, isteyene tek can.
+- **Başka oyunlar.** Bitişi olmayan mod, her gün herkese aynı kasabayı veren Günün Tohumu, kurallarını kendin koyduğun Özel oyun. Dört zorluk, isteyene tek can.
 - **Her oyunda başka bir kasaba.** On bir bölge, içine girip arayabildiğin binalar, sis, yağmur, kar ve fırtına. Kasaba kodunu verdiğin arkadaşın aynı sokaklarda oynar.
 - **On tür zombi.** Koşucudan kaçılmaz, Çığırtkan bütün sokağı çağırır, Patlağın dibinde durulmaz, Çoban kükreyince sigortan atar.
 - **Bir üs.** Barikat, çelik duvar, elektrikli çit, kazık çukuru, taret, projektör. Jeneratörün gücü hepsine yetmezse önce neyin söneceğine sen karar verirsin.

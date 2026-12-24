@@ -21,7 +21,7 @@ It all comes down to light. Zombies slow down in it and take more damage, and in
 ## What is in it
 
 - **Ten days, four endings.** Every third night the sky turns red and the horde grows. On the tenth night the Shepherd comes.
-- **Other ways to play.** An endless mode, a town of the day that is the same for everyone, and a mode with your own rules. Four difficulties, and a single life if you want it.
+- **Other ways to play.** An endless mode, a Daily Seed that gives everyone the same town for one day, and a Custom mode with your own rules. Four difficulties, and a single life if you want it.
 - **A new town every time.** Eleven districts, buildings you can walk into and search, fog, rain, snow and storms. Give a friend your town code and you both play the same streets.
 - **Ten kinds of zombies.** You cannot outrun a Runner, a Screamer calls the whole street, nobody should stand next to a Boomer, and the Shepherd's roar blows your fuse.
 - **A base.** Barricades, steel walls, electric fences, spike pits, turrets, floodlights. When the generator cannot feed them all, you decide what goes dark first.

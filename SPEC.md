@@ -949,9 +949,9 @@ Birden çok koşul sağlanırsa oyuncu seçer. Sonuç ekranı gün gün özet ve
 | --- | --- |
 | Hikâye | 10 gün, 4 son |
 | Sonsuz | Gün sınırı yok, kişisel rekor tutulur ◆ Olay takvimi on günde bir yeniden çekilir |
-| Günün Tohumu | Herkes o gün aynı haritayı ve olayları oynar, tek deneme hakkı vardır ◆ Zorluk Normal’dir, ölüm oyunu bitirir, gün oyuncunun kendi takvimiyle değişir. Oyunda adı “Günün kasabası”dır |
+| Günün Tohumu | Herkes o gün aynı haritayı ve olayları oynar, tek deneme hakkı vardır ◆ Zorluk Normal’dir, ölüm oyunu bitirir, gün oyuncunun kendi takvimiyle değişir. |
 | Tek Can | Ölüm kaydı siler. Hikâye ve Sonsuz ile birlikte seçilir ◆ Özel modda da seçilebilir |
-| Özel | Zombi sayısı, zombi hızı, ganimet ve gece uzunluğu ayarlanır ◆ Sınırlar: sayı ×0,4 ile 2, hız ×0,7 ile 1,3, ganimet ×0,5 ile 2, gece ×0,5 ile 1,6. Oyunda adı “Kendi kuralların”dır |
+| Özel | Zombi sayısı, zombi hızı, ganimet ve gece uzunluğu ayarlanır ◆ Sınırlar: sayı ×0,4 ile 2, hız ×0,7 ile 1,3, ganimet ×0,5 ile 2, gece ×0,5 ile 1,6. |
 
 Ayrıca 24 başarım olsun. Yarısı beceriyi, yarısı merakı ödüllendirsin.
 
