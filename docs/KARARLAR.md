@@ -30,6 +30,7 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (4) Kanama 30 saniyede kendiliğinden durur.
 - (4) Gündüz ölen oyuncu iki saat sonra uyanır. Gece ölünce kalan sürünün bütçesi 12 ile çarpılıp en zayıf duvarlara hasar olarak işlenir; ölüp geceyi atlamak bedava değildir.
 - (4) En çok üç eski beden kalır ve haritada işaretlidir.
+- (4) Oyuncu düşerken saat durur: gece de şafak da kimse ayakta değilken gelmez. Yoksa onuncu şafaktan iki saniye önce ölen, sonu olmayan bir oyunda uyanıyordu.
 - (4) Bir yuvaya 10 malzeme sığar (yakıt ve kimyasal 5). 20'lik yığınla bir günün geliri çantayı doldurmuyordu.
 
 ## Dünya

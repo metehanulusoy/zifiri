@@ -28,10 +28,20 @@ export function closeDay(s: GameState): void {
   });
 }
 
+/** Moves the clock on within the day. Whoever waits for a part of the day hears of it as if it had come by itself. */
+export function leap(sim: Sim, to: number): void {
+  const { s } = sim;
+  const from = partOf(s.t);
+  s.t = to;
+  for (let part = from + 1; part <= partOf(to); part++) sim.bus.emit(Ev.Phase, s.player.x, s.player.y, part, s.day);
+}
+
 export const clock: System = {
   name: 'clock',
   step(sim: Sim) {
     const { s } = sim;
+    // It waits while the player falls: neither the last dawn nor the last nightfall may find him half dead.
+    if (s.player.mode === 'dead') return;
     const before = partOf(s.t);
     s.t++;
     if (s.t >= dayLength(s)) {

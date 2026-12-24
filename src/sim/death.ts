@@ -5,6 +5,7 @@ import { WAKE } from '../data/player.ts';
 import { Edge, MAP, TILE } from '../world/grid.ts';
 import { makeStack } from './bag.ts';
 import { Ev } from './bus.ts';
+import { leap } from './clock.ts';
 import { isFree } from './collide.ts';
 import { layDown } from './economy/drops.ts';
 import { edgeKind, structureKey, TILES, Who } from './gridmap.ts';
@@ -137,7 +138,7 @@ function breakDoor(sim: Sim): void {
 function dayGoesOn(sim: Sim): void {
   const { s } = sim;
   const latest = DAY.dawn + DAY.day + DAY.dusk * 0.75;
-  if (s.t < latest) s.t = Math.min(latest, s.t + WAKE.daySkip * TICKS);
+  if (s.t < latest) leap(sim, Math.min(latest, s.t + WAKE.daySkip * TICKS));
 }
 
 function wake(sim: Sim): void {

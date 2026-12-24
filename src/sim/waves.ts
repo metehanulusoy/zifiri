@@ -215,7 +215,8 @@ function byNight(sim: Sim): void {
     const w = night.waves[k];
     if (w.state === 0 && now >= w.at - WAVES.warn) warn(sim, k);
     if (w.state === 1) {
-      if (now >= w.at - WAVES.quiet && now < w.at - WAVES.quiet + DT) sim.bus.emit(Ev.Hush, base.x, base.y);
+      if (p.mode !== 'dead' && now >= w.at - WAVES.quiet && now < w.at - WAVES.quiet + DT)
+        sim.bus.emit(Ev.Hush, base.x, base.y);
       if (now >= w.at) start(sim, k);
     }
   }

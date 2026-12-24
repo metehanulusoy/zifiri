@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from '../../src/data/game.ts';
 import { WAKE } from '../../src/data/player.ts';
 import { makeStack } from '../../src/sim/bag.ts';
-import { HitKind } from '../../src/sim/bus.ts';
+import { Ev, HitKind } from '../../src/sim/bus.ts';
 import { clock } from '../../src/sim/clock.ts';
 import { death } from '../../src/sim/death.ts';
 import { fields } from '../../src/sim/fields.ts';
 import { By, hurtPlayer, hurtZombie } from '../../src/sim/hurt.ts';
 import { ZFlag } from '../../src/sim/state.ts';
-import { clockMinutes, NIGHT_START, Part, partOf } from '../../src/sim/time.ts';
+import { clockMinutes, dayLength, NIGHT_START, Part, partOf } from '../../src/sim/time.ts';
 import { waves } from '../../src/sim/waves.ts';
 import type { NewGame } from '../../src/sim/create.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -91,6 +91,41 @@ describe('death', () => {
     last.s.t = NIGHT_START + 60;
     die(last);
     expect(last.s.over).toBe('dead');
+  });
+
+  it('lets the clock wait until the player lies still', () => {
+    // A moment before the tenth dawn: the night is lost, it does not dawn over somebody who is falling.
+    const dawn = game();
+    dawn.s.day = DAY.storyDays;
+    dawn.s.t = dayLength(dawn.s) - 60;
+    die(dawn);
+    expect(dawn.s.day).toBe(DAY.storyDays);
+    expect(dawn.s.over).toBe('dead');
+
+    // A moment before the last nightfall: the game is saved there, and must not be saved with a dead player.
+    const dusk = game();
+    dusk.s.day = DAY.storyDays;
+    dusk.s.t = NIGHT_START - 60;
+    die(dusk);
+    expect(partOf(dusk.s.t)).toBe(Part.Dusk);
+    expect(dusk.s.dialog?.kind).toBe('death');
+    order(dusk, { type: 'wake' }, ONLY);
+    run(dusk, 90, {}, ONLY);
+    expect(partOf(dusk.s.t)).toBe(Part.Night);
+    expect(dusk.s.player.mode).toBe('free');
+  });
+
+  it('lets everybody know that it became evening while the player lay unconscious', () => {
+    const sim = game();
+    sim.s.t = DAY.dawn + DAY.day - 60;
+    die(sim);
+    sim.bus.clear();
+    order(sim, { type: 'wake' }, ONLY);
+    const { bus } = sim;
+    const parts: number[] = [];
+    for (let e = 0; e < bus.n; e++) if (bus.type[e] === Ev.Phase) parts.push(bus.a(e));
+    expect(parts).toEqual([Part.Dusk]);
+    expect(sim.s.night.waves.length, 'the night is planned at dusk').toBeGreaterThan(0);
   });
 
   it('remembers three bodies at most', () => {
