@@ -22,7 +22,9 @@ export function texts(): Plugin {
       if (!lang) return null;
       const all = (await import(pathToFileURL(id).href)) as Record<string, unknown>;
       const ref = this.emitFile({ type: 'asset', name: `${lang}.json`, source: JSON.stringify(all[lang]) });
-      return `export const ${lang} = await (await fetch(import.meta.ROLLUP_FILE_URL_${ref})).json();`;
+      // In the mode of the links below, or Safari would load the file a second time instead of taking theirs.
+      const how = `{ mode: 'no-cors', credentials: 'include' }`;
+      return `export const ${lang} = await (await fetch(import.meta.ROLLUP_FILE_URL_${ref}, ${how})).json();`;
     },
     // Without these links the second one would only be asked for after the first has arrived.
     transformIndexHtml: {
@@ -32,7 +34,7 @@ export function texts(): Plugin {
           .filter(name => FILE.test(name))
           .map(name => ({
             tag: 'link',
-            attrs: { rel: 'preload', as: 'fetch', type: 'application/json', crossorigin: true, href: base + name },
+            attrs: { rel: 'preload', as: 'fetch', type: 'application/json', href: base + name },
             injectTo: 'head' as const,
           })),
     },
