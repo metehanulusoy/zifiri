@@ -23,12 +23,12 @@ Elektriği kesilmiş bir dağ kasabasında gündüz yağmalar, gece ışığın�
 | Konu | İlk metin | Bu sürüm | Neden |
 | --- | --- | --- | --- |
 | **IŞIK VE GECE** | | | |
-| Işığın bedeli | Üssün ısısı bütçeyi en çok yüzde 10 artırır | Parıltı: yanan dış ışıklar sonraki dalgayı büyütür, en çok ×1,5 | Bütün ışıkları yakmak her zaman doğru cevaptı |
+| Işığın bedeli | Üssün ısısı bütçeyi en çok yüzde 10 artırır | Parıltı: boş avluda yanan ışık sonraki dalgayı saniye saniye büyütür, en çok ×1,5 | Bütün ışıkları yakmak her zaman doğru cevaptı |
 | Üste yanan ışığın ısısı | Isıya yazılır | Yalnız parıltıya yazılır | Aynı lambanın bedeli iki kez alınmasın |
 | Işık seviyesi | Formülü yoktu | Tepe ve uzaklıkla hesaplanır, kaynaklar toplanır | 0,5 sınırı ölçülebilir ve gözle seçilir olsun |
 | Ateşin ışığı | Elektrikten ayrılmıyordu | Tepesi daha düşük | Sürüyü asıl elektrik yavaşlatsın |
 | Projektörün yanması | Süresi yoktu | 1,2 saniyede parlar, 0,3 saniyede söner | Sürü kapıya dayanınca yakan geç kalsın |
-| Projektör şalteri | Yoktu | Q hepsini birden açar ya da kapatır, V panoyu açar | Işığı zamanında yakmak tek dokunuş olsun |
+| Projektör şalteri | Yoktu | Q hepsini birden açar ya da kapatır, V panoyu açar; Kolay’da kendiliğinden iner kalkar | Işığı zamanında yakmak tek dokunuş olsun |
 | Nöbetçi ve taret | Karanlıkta da görür | Karanlıkta taret susar, nöbetçi 60 piksel görür | Işıksız savunma en kolay yol olmasın |
 | Uyuyan zombi | Sesle uyanır | 1,5 saniye tutulan fenerle de uyanır | Işığın gündüz de bedeli olsun |
 | Kısık fener | Yoktu | Basılı tutunca 85 piksele iner, kimseyi uyandırmaz | Uyuyanların arasından geçilebilsin |
@@ -323,8 +323,8 @@ Hedef: eğik kuşbakışı bakılan, düşük çözünürlüklü, nesneleri her 
 | Kamerayı 45 derece çevir | Z ve X | LB ve RB | İki parmakla çevir ◆ ya da kamera düğmesi: dokununca bir yana, basılı tutunca öbür yana |
 | Hızlı yuvalar | 1 ile 6 ◆ ya da tekerlek | Sağ ve sol yön tuşu | Yuvaya dokun |
 | Çanta, inşa, harita, defter | Tab, B, M, J ◆ Çanta I ile de açılır | ◆ Görünüm düğmesi çantayı açar, sayfalar LB ve RB ile çevrilir (ilk metin: Menü düğmesi, sekmeler) | Üst köşedeki düğmeler |
-| ◆ Bütün projektörleri birden aç ya da kapat | Q | Aşağı yön tuşu | Üst köşedeki düğme |
-| ◆ Sigorta panosu | V | Çantadan sonraki sayfalarda | Üst köşedeki düğme |
+| ◆ Bütün projektörleri birden aç ya da kapat | Q | Aşağı yön tuşu | Üst köşedeki sigorta düğmesine dokun |
+| ◆ Sigorta panosu | V | Çantadan sonraki sayfalarda | Sigorta düğmesini basılı tut |
 | ◆ Bandaj sar | G | Hızlı yuvadan | Hızlı yuvadan |
 | ◆ Korna | H | Araçta Y | Araçta silah simgesi |
 | ◆ Duraklat | Esc ya da P | Menü düğmesi | Üst köşedeki düğme |
@@ -411,26 +411,28 @@ Bina içleri gündüz de karanlıktır, yalnız pencere önü aydınlanır. Zomb
 | --- | --- | --- | --- | --- | --- |
 | Mum | 36 | 5 dakika | 0,05 | 0,4 | 0,2 |
 | El feneri | 170, 45 derece koni | Pil başına 4 dakika | 0,1 | 0,95 | 0,3 |
-| Meşale | 70 | 5 dakika | 0,1 | 0,6 | 0,3 |
-| Kamp ateşi | 90 | Odun başına 45 saniye | 0,2 | 0,65 | 0,7 |
+| Meşale | 70 | 5 dakika | 0,1 | 0,45 | 0,3 |
+| Kamp ateşi | 90 | Odun başına 45 saniye | 0,2 | 0,45 | 0,7 |
 | İşaret fişeği | 140 | 30 saniye | Tek seferde 15 | 1 | 2 |
 | Projektör | 240, 50 derece koni | 2 güç harcar | 0,3 | 1 | 1 |
 | Araç farı | 220, 55 derece koni | Akü bitene kadar | 0,3 | 1 | 1 |
 | Sokak lambası hattı | Lamba başına 110 | 4 güç harcar | 0,4 | 0,75 | Hattın tamamı 2 |
 
-- ◆ Ateşin tepesi elektrikten düşüktür: yakınında zombiyi yavaşlatır, uzağında yalnız karanlığın verdiği hızı geri alır.
+- ◆ Ateş zombinin karanlıkta kazandığı hızı geri alır, onu yavaşlatmaz; bunu yalnız elektrik yapar. Kaç ateş yanarsa yansın, yalnız ateşin aydınlattığı kare 0,45’i geçmez.
 - ◆ Projektör 1,2 saniyede tam parlar, 0,3 saniyede söner. Sürü kapıya dayandıktan sonra yakan geç kalır.
 - ◆ Akü motor kapalıyken farları 6 dakika besler.
 
 ### ◆ Parıltı
 
-◆ Işığın bedeli parıltı ile ödenir; bütün ışıkları yakmak her zaman doğru cevap olmasın.
+◆ Işığın tek bedeli parıltıdır ve tek cümledir: **boş avluda yanan ışık sıradaki dalgayı büyütür.** Sürü kapıdayken ışık bedavadır.
 
-- ◆ Üssün 640 piksel çevresinde yanan dış ışıkların puanı toplanır. İçerideki her ışık 0,2 puandır, içeridekilerin hepsi birlikte 1 puanı geçmez.
-- ◆ Bir dalganın uyarısından öbürüne kadar bu toplamın ortalaması alınır ve sıradaki dalganın bütçesi büyür: `carpan = 1 + 0,1 * (ortalama - 1)`, en az 1, en çok 1,5. İlk dalga alacakaranlıkta yanan ışıklara bakar.
-- ◆ Sönen ışık birkaç saniye daha sayılır; şalteri son anda indirmek bir şey kazandırmaz.
+- ◆ Üssün 640 piksel çevresinde yanan dış ışıkların puanı toplanır. İçerideki her ışık 0,2 puandır, içeridekilerin hepsi birlikte 1 puanı geçmez. Toplamın ilk yarım puanı göze batmaz.
+- ◆ Avlu, uyarısı yapılmış bir dalga toplanmıyorsa ve sürüden kimse üsse 330 pikselden yakın değilse boştur. Sayım avlu boşaldıktan 5 saniye sonra başlar; şaltere yetişmeye pay kalır.
+- ◆ Boş avluda her saniye, yarım puanın üstündeki her puan sıradaki dalganın bütçesini binde 12 büyütür; artış ×1,5’i geçmez. Her dalganın uyarısında ve alacakaranlığın başında sayaç sıfırlanır. Gündüz yanan lambayı kimse görmez.
 - ◆ Karanlıkta kalmanın dalgaya indirimi yoktur ve parıltı sürünün geliş yönünü değiştirmez.
-- ◆ Alacakaranlıkta ve gece bu artış, dalga sayısının altında yüzde olarak görünür.
+- ◆ Alacakaranlıkta ve gece bu artış, dalga sayısının altında yüzde olarak görünür; büyürken kırmızıdır.
+- ◆ İlk kez boş avluda ışık bırakılınca oyun bir kez uyarır: “Avlu boş. Şalteri indir, ışık sürüyü çağırır.”
+- ◆ Otomatik şalter uyarıdan 3 saniye sonra projektörleri yakar, avlu boşaldıktan 4 saniye sonra söndürür. Kolay’da açık gelir, ayarlardan her zorlukta açılır ya da kapanır.
 
 ### Gürültü
 

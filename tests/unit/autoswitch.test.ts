@@ -8,9 +8,9 @@ import { power } from '../../src/sim/power.ts';
 import { HOUSE, order, place, run, testSim } from '../helpers.ts';
 
 /** A yard with a running generator and one dark floodlight. */
-function yard(): { sim: Sim; lit: () => boolean; pass: (seconds: number) => void; auto: AutoSwitch } {
+function yard(): { sim: Sim; lit: () => boolean; pass: (seconds: number) => void; horde: (on: boolean) => void } {
   const sim = testSim({}, [power]);
-  const { base, player: p } = sim.s;
+  const { base, player: p, zombies: z } = sim.s;
   Object.assign(base, { x: (HOUSE.x + 2) * 16, y: (HOUSE.y + 2) * 16 });
   Object.assign(p, { x: base.x, y: base.y });
   place(sim, 'generator', HOUSE.x + 1, HOUSE.y + 9, 0, { fuel: 20, on: true });
@@ -22,50 +22,51 @@ function yard(): { sim: Sim; lit: () => boolean; pass: (seconds: number) => void
       run(sim, 1, press ? { cmds: [press] } : {}, [power]);
     }
   };
-  pass(0.5);
-  return { sim, lit: () => lamp.on, pass, auto };
+  let one = -1;
+  const horde = (on: boolean): void => {
+    if (on) one = spawnZombie(sim, base.x + 200, base.y, 'walker', ZState.Wander, ZFlag.Wave);
+    else z.alive[one] = 0;
+  };
+  pass(1);
+  return { sim, lit: () => lamp.on, pass, horde };
 }
 
 describe('the automatic switch', () => {
-  it('lights the lamps after the horn, keeps them while the wave is there and puts them out afterwards', () => {
-    const { sim, lit, pass } = yard();
-    const { night, zombies: z, base } = sim.s;
+  it('lights the lamps for a wave, keeps them while it is there and puts them out afterwards', () => {
+    const { lit, pass, horde } = yard();
     expect(lit()).toBe(false);
-    night.warned = 1;
+    horde(true);
     pass(AUTO_SWITCH.on - 1);
     expect(lit()).toBe(false);
     pass(1.5);
     expect(lit()).toBe(true);
-    const i = spawnZombie(sim, base.x + 200, base.y, 'walker', ZState.Wander, ZFlag.Wave);
-    pass(AUTO_SWITCH.wait + 10);
+    pass(30);
     expect(lit()).toBe(true);
-    z.alive[i] = 0;
+    horde(false);
     pass(AUTO_SWITCH.off + 1);
     expect(lit()).toBe(false);
   });
 
-  it('lights them again when a slow wave arrives after all', () => {
-    const { sim, lit, pass } = yard();
-    sim.s.night.warned = 1;
-    pass(AUTO_SWITCH.wait + AUTO_SWITCH.off + 1);
+  it('leaves the switch to the player who touches it, until the yard changes', () => {
+    const { sim, lit, pass, horde } = yard();
+    horde(true);
+    pass(AUTO_SWITCH.on + 1);
+    order(sim, { type: 'master' }, [power]);
+    pass(10);
     expect(lit()).toBe(false);
-    spawnZombie(sim, sim.s.base.x + 200, sim.s.base.y, 'walker', ZState.Wander, ZFlag.Wave);
+    horde(false);
+    pass(AUTO_SWITCH.off + 1);
+    expect(lit()).toBe(false);
+    horde(true);
     pass(AUTO_SWITCH.on + 1);
     expect(lit()).toBe(true);
   });
 
-  it('leaves the switch to the player who touches it, until the next horn', () => {
-    const { sim, lit, pass } = yard();
-    sim.s.night.warned = 1;
-    pass(AUTO_SWITCH.on + 1);
-    expect(lit()).toBe(true);
+  it('does nothing twice when the player was faster', () => {
+    const { sim, lit, pass, horde } = yard();
+    horde(true);
     order(sim, { type: 'master' }, [power]);
-    expect(lit()).toBe(false);
-    spawnZombie(sim, sim.s.base.x + 200, sim.s.base.y, 'walker', ZState.Wander, ZFlag.Wave);
-    pass(10);
-    expect(lit()).toBe(false);
-    sim.s.night.warned = 2;
-    pass(AUTO_SWITCH.on + 1);
+    pass(AUTO_SWITCH.on + 2);
     expect(lit()).toBe(true);
   });
 });

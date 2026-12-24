@@ -1,5 +1,5 @@
 import { clamp, dcos, dsin, PI } from '../core/dmath.ts';
-import { DIMMED, LIGHTS, type LightKind } from '../data/player.ts';
+import { DIMMED, FIRELIGHT, LIGHTS, type LightKind } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
 import { LIGHT_RULE } from '../data/zombies.ts';
 import { castRay } from '../world/cast.ts';
@@ -148,18 +148,16 @@ export function lampLight(sim: Sim, x: number, y: number): number {
   const cx = tx * TILE + TILE / 2;
   const cy = ty * TILE + TILE / 2;
   let sum = 0;
+  let fire = 0;
   const { list, n } = lampsNow(sim, now);
   for (let k = 0; k < n && sum < 1; k++) {
     const l = list[k];
     const v = strength(l, cx, cy);
-    if (v <= 0) continue;
-    const ex = cx - l.x;
-    const ey = cy - l.y;
-    const d = Math.sqrt(ex * ex + ey * ey);
-    if (d > 10 && castRay(sim.world, l.x, l.y, ex / d, ey / d, d, EDGE_OPAQUE) < d - 5) continue;
-    sum += v;
+    if (v <= 0 || isShaded(sim, l, cx, cy)) continue;
+    if (FIRELIGHT.kinds.includes(l.kind)) fire += v;
+    else sum += v;
   }
-  return (level[i] = Math.min(1, sum));
+  return (level[i] = Math.min(1, sum + Math.min(FIRELIGHT.most, fire)));
 }
 
 let lampStamp = -1;

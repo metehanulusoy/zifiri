@@ -1,15 +1,32 @@
-import { clamp } from '../core/dmath.ts';
 import { TICKS } from '../data/game.ts';
 import { GLARE, LIGHTS } from '../data/player.ts';
 import { collectLamps, isIndoors } from './light.ts';
 import { addHeat } from './noise.ts';
 import type { Sim, System } from './sim.ts';
-import type { GameState } from './state.ts';
+import { ZFlag, type GameState } from './state.ts';
+import { daylight } from './time.ts';
 
 /**
- * Glare: how brightly the base shines into the valley right now, and its average since the last wave.
- * A lamp that was just switched off lingers for some seconds, so flicking switches at the right instant gains nothing.
- * Light at home is paid for here and nowhere else; a lamp further out leaves heat where it stands instead.
+ * True while no wave has been announced and nobody of the horde is near the walls: light serves no one then, it only
+ * tells the valley where somebody lives.
+ */
+export function yardIsEmpty(s: GameState): boolean {
+  const { night, zombies: z, base } = s;
+  if (night.queue.length > 0) return false;
+  for (const w of night.waves) if (w.state === 1) return false;
+  for (let i = 0; i < z.n; i++) {
+    if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Wave) === 0) continue;
+    const dx = z.x[i] - base.x;
+    const dy = z.y[i] - base.y;
+    if (dx * dx + dy * dy < GLARE.near * GLARE.near) return false;
+  }
+  return true;
+}
+
+/**
+ * Glare: every lamp that burns over an empty yard in the dark makes the next wave bigger, second by second. With the
+ * horde at the wall light is free. Light at home is paid for here and nowhere else; a lamp further out leaves heat
+ * where it stands instead.
  */
 function shine(sim: Sim): void {
   const { s } = sim;
@@ -34,15 +51,19 @@ function shine(sim: Sim): void {
     } else if (isIndoors(sim, l.x, l.y)) inside += GLARE.indoors;
     else now += GLARE.points[l.kind];
   }
-  now += Math.min(1, inside);
-  base.glow = now >= base.glow ? now : Math.max(now, base.glow - Math.max(0.35, (base.glow - now) / GLARE.linger));
-  base.traceT++;
-  base.trace += (base.glow - base.trace) / base.traceT;
+  base.glow = now + Math.min(1, inside);
+  base.traceT = yardIsEmpty(s) ? base.traceT + 1 : 0;
+  if (isWasted(s)) base.trace += (base.glow - GLARE.free) * (1 - daylight(s));
 }
 
-/** What the average glare does to the next wave: 1 is no change. */
+/** True while light is being wasted: the next wave grows with every second of it. By day nobody sees a lamp. */
+export function isWasted(s: GameState): boolean {
+  return s.base.traceT > GLARE.grace && s.base.glow > GLARE.free && daylight(s) < 1;
+}
+
+/** What the wasted light does to the next wave: 1 is no change. */
 export function glareFactor(s: GameState): number {
-  return clamp(1 + (s.base.trace - GLARE.free) * GLARE.share, 1, GLARE.cap);
+  return Math.min(GLARE.cap, 1 + s.base.trace * GLARE.share);
 }
 
 export const glare: System = { name: 'glare', step: shine };

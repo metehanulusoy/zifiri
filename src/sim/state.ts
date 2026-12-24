@@ -442,7 +442,7 @@ export interface GameState {
     bed: number;
     level: number;
     moved: number;
-    /** Glare of the lights burning now, and its average since the last wave with the seconds it covers. */
+    /** Points of the lights burning now, what they have wasted since the last wave, seconds the yard has been empty. */
     glow: number;
     trace: number;
     traceT: number;

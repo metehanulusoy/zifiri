@@ -7,7 +7,7 @@ import { glare, glareFactor } from '../../src/sim/glare.ts';
 import { addHeat, heatCell } from '../../src/sim/noise.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZFlag, ZState } from '../../src/sim/state.ts';
-import { dayLength } from '../../src/sim/time.ts';
+import { dayLength, NIGHT_START } from '../../src/sim/time.ts';
 import { nightBudget, planNight } from '../../src/sim/waves.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { TILE } from '../../src/world/grid.ts';
@@ -81,18 +81,34 @@ describe('dawn', () => {
 });
 
 describe('glare', () => {
-  it('is free for one lamp, grows with more and has a ceiling', () => {
-    const factor = (n: number): number => {
-      const sim = dusk(5);
-      for (let k = 0; k < n; k++)
-        place(sim, 'projector', 90 + (k % 9) * 3, 112 + 3 * Math.floor(k / 9), 0, { powered: true, on: true });
-      run(sim, 20 * 60, {}, [glare]);
-      return glareFactor(sim.s);
+  /** So much bigger is the next wave after so many lamps have burned for so many seconds of the night. */
+  const factor = (lamps: number, seconds: number, prepare?: (sim: Sim) => void): number => {
+    const sim = dusk(5);
+    sim.s.t = NIGHT_START;
+    for (let k = 0; k < lamps; k++)
+      place(sim, 'projector', 90 + (k % 9) * 3, 112 + 3 * Math.floor(k / 9), 0, { powered: true, on: true });
+    prepare?.(sim);
+    run(sim, seconds * 60, {}, [glare]);
+    return glareFactor(sim.s);
+  };
+
+  it('grows with every lamp and second over an empty yard, up to a ceiling', () => {
+    const { grace, free, share, cap } = GLARE;
+    expect(factor(0, 30)).toBe(1);
+    expect(factor(3, grace)).toBe(1);
+    expect(factor(1, grace + 10)).toBeCloseTo(1 + 10 * (1 - free) * share, 5);
+    expect(factor(3, grace + 10)).toBeCloseTo(1 + 10 * (3 - free) * share, 5);
+    expect(factor(9, 60)).toBe(cap);
+  });
+
+  it('asks nothing while a wave is announced or at the walls, and nothing by day', () => {
+    const horde = (away: number) => (sim: Sim) => {
+      spawnZombie(sim, sim.s.base.x + away, sim.s.base.y, 'walker', ZState.Wander, ZFlag.Wave);
     };
-    expect(factor(0)).toBe(1);
-    expect(factor(1)).toBe(1);
-    expect(factor(4)).toBeCloseTo(1 + 3 * GLARE.share, 1);
-    expect(factor(20)).toBe(GLARE.cap);
+    expect(factor(4, 30, horde(GLARE.near - 20))).toBe(1);
+    expect(factor(4, 30, horde(GLARE.near + 60))).toBeGreaterThan(1.1);
+    expect(factor(4, 30, sim => sim.s.night.waves.push({ budget: 1, ways: [0], state: 1, at: 0 }))).toBe(1);
+    expect(factor(4, 30, sim => (sim.s.t = DAY.dawn + 60))).toBe(1);
   });
 
   it('makes nobody pay twice: a lamp at home is not noise as well, one further out is', () => {

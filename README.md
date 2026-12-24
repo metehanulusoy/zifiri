@@ -50,11 +50,12 @@ Kan, parlama ve ekran sarsıntısı ayarlardan kapanır. Ses altyazıları, büy
 | Elindekini değiştir | 1 ile 6, tekerlek | Yön tuşları sol, sağ |
 | Kamerayı çevir | Z, X | LB, RB |
 | Çanta, inşa, harita, defter | Tab, B, M, J | View, sonra LB ve RB |
-| Sigorta panosu | Q | Yön tuşu aşağı |
+| Bütün projektörleri aç, kapat | Q | Yön tuşu aşağı |
+| Sigorta panosu | V | Çantadan sonra LB ve RB |
 | Korna | H | Y, direksiyondayken |
 | Duraklat | Esc | Menu |
 
-Telefonda sol başparmak yürütür, sağ başparmak nişan alır. Çubuğu halkanın dışına itince koşar ve ateş edersin, iki parmağını çevirince kamera döner. Kalan işlerin düğmesi ekrandadır.
+Telefonda sol başparmak yürütür, sağ başparmak nişan alır. Çubuğu halkanın dışına itince koşar ve ateş edersin, iki parmağını çevirince kamera döner. Sigorta düğmesine dokununca bütün projektörler yanar ya da söner, basılı tutunca pano açılır. Kalan işlerin düğmesi ekrandadır.
 
 ## Bilgisayarında çalıştır
 

@@ -73,6 +73,8 @@ export class Thumbs implements TouchListener {
         return mode === 'drive' ? 'horn' : mode === 'place' || gun ? 'reload' : 'alt';
       case 'roll':
         return mode === 'place' ? 'pause' : 'roll';
+      case 'switches':
+        return 'master';
       default:
         return id;
     }
@@ -122,6 +124,16 @@ export class Thumbs implements TouchListener {
 
   twist(by: 1 | -1): void {
     this.host.actions.forUi(by > 0 ? 'turnRight' : 'turnLeft');
+  }
+
+  /** The camera turns one way or the other; the fuse works all lamps at once or opens its box. */
+  twoWay(id: ButtonId, held: boolean): void {
+    if (id === 'camera') this.twist(held ? -1 : 1);
+    else if (held) this.host.actions.forUi('switches');
+    else {
+      this.host.rumble(0, 0.25, 12);
+      this.poke('master');
+    }
   }
 
   felt(what: 'run' | 'fire' | 'turn'): void {

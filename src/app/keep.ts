@@ -49,6 +49,12 @@ function lists<T extends Partial<Record<ActionId, unknown[]>>>(
     const v = (raw as Record<string, unknown>)[a];
     if (Array.isArray(v) && v.length <= 4 && v.every(ok)) Object.assign(out, { [a]: v });
   }
+  // An action that is younger than the stored text takes its key, and whoever had it goes back to his default.
+  for (const a of ACTIONS) {
+    if (a in raw || !out[a]) continue;
+    for (const b of ACTIONS)
+      if (b in raw && out[b]?.some(k => out[a]!.includes(k))) Object.assign(out, { [b]: structuredClone(base[b]) });
+  }
   return out;
 }
 

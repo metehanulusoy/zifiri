@@ -1,12 +1,9 @@
 import type { Rng } from '../../src/core/rng.ts';
 import { TICKS } from '../../src/data/game.ts';
+import { yardIsEmpty } from '../../src/sim/glare.ts';
 import { Btn, type InputFrame } from '../../src/sim/input.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import { ZFlag } from '../../src/sim/state.ts';
 import { LAG, type Level, type LightHabit } from './skill.ts';
-
-/** A wave closer to the bed than this keeps the lamps burning. */
-const NEAR = 330;
 
 /** The hand on the master switch: burns the lamps while a wave is there, always, or never. */
 export class Lamps {
@@ -15,9 +12,8 @@ export class Lamps {
   private readonly habit: LightHabit;
   private readonly rng: Rng;
   private wanted: boolean;
-  private warned = 0;
-  private lampsAt = -1;
-  private danger = 0;
+  private empty = true;
+  private turnAt = 0;
 
   constructor(sim: Sim, level: Level, habit: LightHabit, rng: Rng) {
     this.sim = sim;
@@ -40,27 +36,15 @@ export class Lamps {
     if (tick % 30 === 0 && near !== p.light.on && p.light.charge > 0) f.buttons |= Btn.Light;
   }
 
-  /**
-   * Lamps on at the horn of a wave and whenever it is close, off when the yard is empty. An old hand does not trust
-   * the horn and waits for the first shapes.
-   */
+  /** Lamps on at the horn of a wave, off when the yard is empty: as fast as this player is. */
   private watch(): void {
-    const { night, zombies: z, base, tick } = this.sim.s;
-    const soon = (): number => tick + Math.round(this.rng.range(...LAG[this.level]) * TICKS);
-    if (night.warned > this.warned) {
-      this.warned = night.warned;
-      if (this.level !== 'expert') this.lampsAt = soon();
+    const { s } = this.sim;
+    if (s.tick % 10 !== 0) return;
+    const empty = yardIsEmpty(s);
+    if (empty !== this.empty) {
+      this.empty = empty;
+      this.turnAt = s.tick + Math.round((this.rng.range(...LAG[this.level]) + (empty ? 1 : 0)) * TICKS);
     }
-    if (tick % 15 !== 0) return;
-    for (let i = 0; i < z.n; i++) {
-      if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Wave) === 0) continue;
-      if ((z.x[i] - base.x) ** 2 + (z.y[i] - base.y) ** 2 < NEAR * NEAR) this.danger = tick;
-    }
-    if (!this.wanted && this.danger === tick && this.lampsAt < 0) this.lampsAt = soon();
-    if (this.lampsAt >= 0 && tick >= this.lampsAt) {
-      this.wanted = true;
-      this.danger = Math.max(this.danger, tick + 9 * TICKS);
-      this.lampsAt = -1;
-    } else if (this.wanted && tick - this.danger > 4 * TICKS) this.wanted = false;
+    if (s.tick >= this.turnAt) this.wanted = !this.empty;
   }
 }

@@ -29,6 +29,7 @@ export const ACTIONS = [
   'pause',
   'horn',
   'bandage',
+  'master',
   'switches',
 ] as const;
 export type ActionId = (typeof ACTIONS)[number];
@@ -119,7 +120,8 @@ export function defaultSettings(lang: 'tr' | 'en' = 'tr', calm = false, small = 
       pause: ['Escape', 'KeyP'],
       horn: ['KeyH'],
       bandage: ['KeyG'],
-      switches: ['KeyQ'],
+      master: ['KeyQ'],
+      switches: ['KeyV'],
     },
     pad: {
       roll: [0],
@@ -134,7 +136,7 @@ export function defaultSettings(lang: 'tr' | 'en' = 'tr', calm = false, small = 
       pause: [9],
       run: [10],
       light: [12],
-      switches: [13],
+      master: [13],
       prev: [14],
       next: [15],
     },

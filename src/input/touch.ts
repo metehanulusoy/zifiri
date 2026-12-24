@@ -14,6 +14,8 @@ export interface TouchListener {
   strikeAt(x: number, y: number, sure: boolean): void;
   /** The right stick was flicked: one blow in the direction it still has. */
   flick(x: number, y: number): void;
+  /** A button with two meanings has been tapped, or held. */
+  twoWay(id: ButtonId, held: boolean): void;
   /** Two fingers have turned the picture by one step, 1 with the clock. */
   twist(by: 1 | -1): void;
   /** A stick has crossed its ring, or the picture has turned: worth a tiny shake. */
@@ -37,6 +39,8 @@ interface Finger {
 
 const FINGERS = 5;
 const ALL: readonly ButtonId[] = [...FIGHT, ...CORNER];
+/** A tap does one thing, holding does the other. */
+const TWO_WAY: ReadonlySet<ButtonId> = new Set<ButtonId>(['camera', 'switches']);
 
 /** Sorts the fingers into sticks, buttons, taps and turns. Knows nothing of the page, only of numbers. */
 export class Touch {
@@ -60,7 +64,9 @@ export class Touch {
   private b: Finger | null = null;
   private angle = 0;
   private need = 0;
-  private cameraAt = -1;
+  /** The button with two meanings under a finger, and since when. */
+  private two: ButtonId | null = null;
+  private twoAt = 0;
 
   constructor(layout: TouchLayout, to: TouchListener) {
     this.layout = layout;
@@ -86,8 +92,10 @@ export class Touch {
     if (button) {
       f.role = 'button';
       f.button = button;
-      if (button === 'camera') this.cameraAt = now;
-      else this.to.pressButton(button);
+      if (TWO_WAY.has(button)) {
+        this.two = button;
+        this.twoAt = now;
+      } else this.to.pressButton(button);
       return;
     }
     if (inside(this.layout.slots, x, y)) {
@@ -141,7 +149,7 @@ export class Touch {
       const { x: dx, y: dy } = this.aim;
       if (this.aim.lift() && !lost) this.to.flick(dx, dy);
     }
-    if (button === 'camera' && this.cameraAt >= 0 && !lost) this.to.twist(1);
+    if (button && button === this.two && !lost) this.to.twoWay(button, false);
     this.drop(f);
     if (!short || role === 'button' || role === 'spent' || role === 'twist') return;
     if (this.to.tapped(x, y)) return;
@@ -153,13 +161,14 @@ export class Touch {
       this.to.strikeAt(x, y, !portrait);
   }
 
-  /** Time passes for the rings and for the camera button. */
+  /** Time passes for the rings and for the buttons with two meanings. */
   tick(now: number): void {
     if (this.move.tick(now)) this.to.felt('run');
     if (this.aim.tick(now)) this.to.felt('fire');
-    if (this.cameraAt >= 0 && now - this.cameraAt >= HOLD_MS) {
-      this.cameraAt = -1;
-      this.to.twist(-1);
+    if (this.two && now - this.twoAt >= HOLD_MS) {
+      const id = this.two;
+      this.two = null;
+      this.to.twoWay(id, true);
       this.to.felt('turn');
     }
   }
@@ -173,7 +182,7 @@ export class Touch {
     if (f.id < 0) return;
     if (f.role === 'move') this.move.lift();
     else if (f.role === 'aim') this.aim.lift();
-    if (f.button === 'camera') this.cameraAt = -1;
+    if (f.button && f.button === this.two) this.two = null;
     else if (f.button) this.to.releaseButton(f.button);
     if (f === this.a || f === this.b) this.unpair(f);
     f.id = -1;

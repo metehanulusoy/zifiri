@@ -1,4 +1,4 @@
-import { LIGHTS } from '../data/player.ts';
+import { FIRELIGHT, LIGHTS } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
 import { ZOMBIE_KINDS } from '../data/zombies.ts';
 import { castRay } from '../world/cast.ts';
@@ -192,7 +192,7 @@ export class Lights {
     for (let k = 0; k < n; k++) {
       const lamp = list[k];
       const def = LIGHTS[lamp.kind];
-      const fire = lamp.kind === 'torch' || lamp.kind === 'campfire' || lamp.kind === 'candle';
+      const fire = FIRELIGHT.kinds.includes(lamp.kind);
       const beat = calm ? 0 : Math.sin(time * 11 + k * 7) * 0.5 + Math.sin(time * 17.3 + k * 3) * 0.5;
       // Before the fuse goes the lamps dip about three times in two seconds, no faster.
       const dip = s.story.flags.flicker === 1 && !fire && !calm && (time * 1.5) % 1 < 0.2;
@@ -202,7 +202,8 @@ export class Lights {
       // Exactly the reach and the fading of the rule, so that what looks bright is bright.
       l.radius = lamp.range * (fire ? 1 + beat * 0.02 : 1);
       l.fall = ruleFall(def.peak);
-      const power = (fire ? 1 + beat * 0.06 : 1) * weak * lamp.glow * (1 - day * 0.55);
+      // Fire is warm to look at, but stays below the brightness of anything that slows the dead down.
+      const power = (fire ? 1.32 + beat * 0.06 : 1) * weak * lamp.glow * (1 - day * 0.55);
       l.r = def.color[0] * power;
       l.g = def.color[1] * power;
       l.b = def.color[2] * power;

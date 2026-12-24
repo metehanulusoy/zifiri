@@ -1,6 +1,8 @@
 import { QUEST_IDS, QUESTS, STEP, type QuestDef, type QuestId } from '../../data/quests.ts';
+import { isWasted } from '../glare.ts';
 import type { Sim } from '../sim.ts';
 import type { GameState } from '../state.ts';
+import { isNight } from '../time.ts';
 import { STEPS } from './steps.ts';
 
 /** Seconds the player has been looking at the current step without having done it. */
@@ -41,6 +43,11 @@ export const currentQuest = (s: GameState): QuestId => QUEST_IDS[Math.min(s.stor
 
 export const tipKey = (id: QuestId): string => 'tip.' + id;
 
+/** The one rule of light that nobody guesses. It is said over the first empty yard and never again after that. */
+export const LAMPS_TIP = 'tip.lampsOut';
+export const teachesLamps = (s: GameState): boolean =>
+  s.night.warned > 0 && isNight(s) && isWasted(s) && !s.story.seen.includes(LAMPS_TIP);
+
 /** Is the hint of the current step on the screen? */
 export function showsTip(s: GameState, id: QuestId): boolean {
   const t = s.story.flags[WAITED] ?? 0;
@@ -59,8 +66,9 @@ export function questView(sim: Sim): QuestView {
   view.id = id;
   view.part = def.part;
   view.key = 'quest.' + id;
-  view.tip = showsTip(s, id) ? tipKey(id) : '';
-  view.action = def.key;
+  const lamps = teachesLamps(s);
+  view.tip = lamps ? LAMPS_TIP : showsTip(s, id) ? tipKey(id) : '';
+  view.action = lamps ? 'master' : def.key;
   view.x = at ? at.x : NaN;
   view.y = at ? at.y : NaN;
   view.have = count ? count[0] : 0;

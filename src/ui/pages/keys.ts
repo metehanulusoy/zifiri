@@ -26,7 +26,7 @@ export const KEY_GROUPS: readonly { id: string; list: readonly ActionId[] }[] = 
       'slot6',
     ],
   },
-  { id: 'hand', list: ['interact', 'light', 'horn', 'turnLeft', 'turnRight'] },
+  { id: 'hand', list: ['interact', 'light', 'master', 'horn', 'turnLeft', 'turnRight'] },
   { id: 'panel', list: ['bag', 'build', 'switches', 'map', 'notebook', 'pause'] },
 ];
 

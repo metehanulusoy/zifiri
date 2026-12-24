@@ -24,6 +24,7 @@ const ORDERS: Partial<Record<ActionId, Command>> = {
   next: { type: 'cycle', by: 1 },
   prev: { type: 'cycle', by: -1 },
   horn: { type: 'horn' },
+  master: { type: 'master' },
 };
 const MOST_ORDERS = 6;
 /** So long a switched-on hand waits for its work to begin, milliseconds. */

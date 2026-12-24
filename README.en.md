@@ -50,11 +50,12 @@ No cookies, no tracking. The game never contacts any address but its own, and yo
 | Change what you hold | 1 to 6, wheel | D-pad left, right |
 | Turn the camera | Z, X | LB, RB |
 | Bag, build, map, notebook | Tab, B, M, J | View, then LB and RB |
-| Fuse box | Q | D-pad down |
+| All floodlights on, off | Q | D-pad down |
+| Fuse box | V | From the bag with LB and RB |
 | Horn | H | Y, at the wheel |
 | Pause | Esc | Menu |
 
-On a phone the left thumb walks and the right thumb aims. Push a stick past its ring to run or to fire, and twist two fingers to turn the camera. Everything else has a button on the screen.
+On a phone the left thumb walks and the right thumb aims. Push a stick past its ring to run or to fire, and twist two fingers to turn the camera. Tap the fuse button to switch all floodlights, hold it for the fuse box. Everything else has a button on the screen.
 
 ## Run it yourself
 

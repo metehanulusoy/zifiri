@@ -33,9 +33,10 @@ describe('waves', () => {
       run(sim, 200 * 60, {}, NIGHT);
       return sim.s.night.waves.reduce((a, w) => a + w.budget, 0) / nightBudget(sim.s);
     };
-    expect(size(0)).toBeCloseTo(1, 2);
-    expect(size(1)).toBeLessThan(1 + WAVES.heatShare);
-    expect(size(5)).toBeGreaterThan(1.3);
+    const [none, one, five] = [0, 1, 5].map(size);
+    expect(none).toBeCloseTo(1, 2);
+    expect(one).toBeLessThan(1.2);
+    expect(five).toBeGreaterThan(one + 0.1);
   });
 
   it('nobody appears on the screen or in lamplight', () => {

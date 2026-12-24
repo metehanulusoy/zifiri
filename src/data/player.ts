@@ -113,7 +113,7 @@ export const HEAT = {
   engine: 0.6,
 } as const;
 
-/** Glare: burning lights around the base make the next wave bigger. */
+/** Glare: lights that burn over an empty yard in the dark make the next wave bigger. */
 export const GLARE = {
   radius: 640,
   points: {
@@ -127,11 +127,15 @@ export const GLARE = {
     street: 2,
   },
   indoors: 0.2,
-  share: 0.1,
-  free: 1,
+  /** So much light goes unnoticed: a candle, a torch, half a floodlight. */
+  free: 0.5,
+  /** Growth of the next wave for one point that burns for one second. */
+  share: 0.012,
   cap: 1.5,
-  /** Seconds a light still counts after it was switched off. */
-  linger: 6,
+  /** Somebody of the horde closer to the bed than this: the yard is not empty. */
+  near: 330,
+  /** Seconds to reach the switch after the last one has fallen. */
+  grace: 5,
 } as const;
 
 export interface LightDef {
@@ -149,8 +153,8 @@ export interface LightDef {
 export const LIGHTS = {
   candle: { range: 36, cone: 360, heat: 0.05, life: 300, peak: 0.4, color: [255, 190, 110] },
   flashlight: { range: 170, cone: 45, heat: 0.1, life: 240, peak: 0.95, color: [255, 236, 196] },
-  torch: { range: 70, cone: 360, heat: 0.1, life: 300, peak: 0.6, color: [255, 160, 74] },
-  campfire: { range: 90, cone: 360, heat: 0.2, life: 45, peak: 0.65, color: [255, 142, 60] },
+  torch: { range: 70, cone: 360, heat: 0.1, life: 300, peak: 0.45, color: [255, 160, 74] },
+  campfire: { range: 90, cone: 360, heat: 0.2, life: 45, peak: 0.45, color: [255, 142, 60] },
   flare: { range: 140, cone: 360, heat: 15, life: 30, peak: 1, color: [255, 84, 66] },
   projector: { range: 240, cone: 50, heat: 0.3, life: 0, peak: 1, color: [255, 244, 214] },
   headlight: { range: 220, cone: 55, heat: 0.3, life: 360, peak: 1, color: [255, 240, 200] },
@@ -159,10 +163,13 @@ export const LIGHTS = {
 export type LightKind = keyof typeof LIGHTS;
 
 /**
- * The automatic hand on the master switch, on by itself on Easy: seconds until it lights the lamps, until it puts
- * them out in an empty yard, how long it waits for a wave, and how close to the bed one has to be.
+ * However many fires burn together, they never count as bright: fire takes from the dead the speed that the dark gives
+ * them, and only electricity slows them down.
  */
-export const AUTO_SWITCH = { on: 3, off: 4, wait: 20, near: 330 } as const;
+export const FIRELIGHT = { kinds: ['candle', 'torch', 'campfire'] as readonly LightKind[], most: 0.45 } as const;
+
+/** The automatic hand on the master switch, seconds after the horn and after the yard has become empty. */
+export const AUTO_SWITCH = { on: 3, off: 4 } as const;
 
 /** The flashlight turned down by holding its button: too weak to wake a sleeper, and easy on the battery. */
 export const DIMMED = { hold: 0.35, range: 85, peak: 0.45, drain: 0.5 } as const;

@@ -5,11 +5,12 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 
 ## Işık ve gürültü
 
-- (5) Işığın bedeli **parıltı** ile ödenir: üssün 640 piksel çevresinde yanan dış ışıkların puanı bir sonraki dalganın bütçesini büyütür. Metindeki "en çok %10" kuralında bütün ışıkları yakmak her zaman doğru cevaptı.
+- (5) Işığın bedeli **parıltı** ile ödenir: boş avluda yanan ışık bir sonraki dalgayı saniye saniye büyütür, sürü kapıdayken ışık bedavadır. Metindeki "en çok %10" kuralında bütün ışıkları yakmak her zaman doğru cevaptı; gecenin ortalamasını alan ilk denememizde de her zaman yakan ile zamanında yakan aynı sonucu alıyordu.
+- (5) Otomatik şalter Kolay'da açık gelir: ışığı uyarıdan 3 saniye sonra yakar, avlu boşaldıktan 4 saniye sonra söndürür. Usta oyuncunun eli ondan hızlıdır.
 - (5) Üssün 640 piksel çevresindeki ışık yalnız parıltıya, daha uzaktaki ışık yalnız ısıya yazılır; aynı lambanın bedeli iki kez alınmaz.
 - (5) Projektör 1,2 saniyede tam parlar, 0,3 saniyede söner. Sürü kapıya dayandıktan sonra yakan geç kalır.
 - (5) Karanlıkta kalmanın dalgaya indirimi yoktur ve ışık sürünün geliş yönünü değiştirmez; benzetimde ikisi de yeni bir tek doğru yol doğurdu.
-- (5) Işık seviyesi `tepe * (1 - 0,85 * (uzaklık / menzil)^2)` ile hesaplanır, kaynaklar toplanır. Ateşin tepesi elektrikten düşüktür: yakınında zombiyi yavaşlatır, uzağında yalnız karanlığın verdiği hızı geri alır.
+- (5) Işık seviyesi `tepe * (1 - 0,85 * (uzaklık / menzil)^2)` ile hesaplanır, kaynaklar toplanır. Yalnız ateşin aydınlattığı yer, kaç ateş yanarsa yansın 0,45'i geçmez: ateş zombinin karanlıkta kazandığı hızı geri alır, yavaşlatmak elektriğin işidir. Yoksa bedeli az olan ateş jeneratörün yerini tutuyordu.
 - (5) Hücrenin soğuması sabit değil, içindeki ısının 200'de biridir. Sabit soğumada mum, fener, meşale ve jeneratör hiç ısı bırakmıyordu.
 - (5) Isı 100 olunca hücre 0'a iner ve 150 saniye ısı toplamaz; yoksa çağrılan grubu vurmak yeni grup çağırıyor. Çığırtkan 3. günden önce bu yolla da gelmez.
 - (5) Isının çağırdığı grup 8–14 değil, 4 + 2 × bölge tehlikesi kadardır: itfaiyenin mahallesinde 4, laboratuvarda 14. Gürültünün bedeli bölgeyle büyür, ilk gün oyuncuyu evinin önünde öldürmez.

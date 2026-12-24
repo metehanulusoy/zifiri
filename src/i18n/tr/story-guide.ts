@@ -51,6 +51,7 @@ export const guide = {
   'tip.lab': 'Laboratuvarın kilidi 8. gün açılır.',
   'tip.home': 'Revir, çelik duvar, taret, iki sebze tarhı.',
   'tip.last': 'Çoban geliyor. Projektörleri ona çevir.',
+  'tip.lampsOut': 'Avlu boş. Şalteri indir, ışık sürüyü çağırır.',
   'tip.onward': 'Her üçüncü gece kızıl. Hazırlıklı ol.',
 
   'death.zombie': 'Kalabalık üstüne kapandı.',

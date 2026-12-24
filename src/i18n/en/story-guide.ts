@@ -51,6 +51,7 @@ export const guide: Record<keyof typeof reference, string> = {
   'tip.lab': 'The laboratory lock gives up on day 8.',
   'tip.home': 'Infirmary, steel wall, turret, two vegetable beds.',
   'tip.last': 'The Shepherd is coming. Turn every floodlight.',
+  'tip.lampsOut': 'Empty yard. Lamps out, they call the horde.',
   'tip.onward': 'Every third night is red. Be ready.',
 
   'death.zombie': 'The crowd closed over you.',

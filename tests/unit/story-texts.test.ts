@@ -15,6 +15,7 @@ import { GLYPHS } from '../../src/render/glyphs.ts';
 import { Cause, CAUSE_KIND } from '../../src/sim/bus.ts';
 import { deathKeys } from '../../src/sim/quest/death.ts';
 import { ENDING_IDS } from '../../src/sim/quest/endings.ts';
+import { LAMPS_TIP } from '../../src/sim/quest/view.ts';
 
 const LANGS: Record<string, Record<string, string>> = { tr, en };
 const keys = Object.keys(tr);
@@ -63,6 +64,7 @@ describe('texts of the story', () => {
       ...['true', 'trap'].flatMap(k => [`event.call.${k}.0`, `event.call.${k}.1`]),
       ...Array.from({ length: 20 }, (_, k) => [`note.${k + 1}`, `note.${k + 1}.d`]).flat(),
       ...QUEST_IDS.flatMap(id => [`quest.${id}`, `tip.${id}`]),
+      LAMPS_TIP,
       ...ENDING_IDS.flatMap(id =>
         ['', '.d', '.line', '.dead', '.dog', ...ROLES.map(r => '.' + r)].map(q => `ending.${id}${q}`),
       ),

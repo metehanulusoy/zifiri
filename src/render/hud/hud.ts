@@ -6,7 +6,7 @@ import { WEAPONS, type WeaponId } from '../../data/weapons.ts';
 import { t } from '../../i18n/index.ts';
 import { countIn } from '../../sim/bag.ts';
 import { isAfraid, isCold, maxHealth, maxStamina } from '../../sim/fitness.ts';
-import { glareFactor } from '../../sim/glare.ts';
+import { glareFactor, isWasted } from '../../sim/glare.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState } from '../../sim/state.ts';
 import { clockText, DT, isNight, isRed, NIGHT_START, Part, partOf } from '../../sim/time.ts';
@@ -185,10 +185,12 @@ export class Hud {
       cx += level * 3 + 5;
     }
     const share = Math.round((glareFactor(g) - 1) * 100);
-    if (share > 0 && (isNight(g) || partOf(g.t) === Part.Dusk)) {
+    // It turns red while the number is growing: that is the moment for the switch.
+    const grows = isWasted(g);
+    if ((share > 0 || grows) && (isNight(g) || partOf(g.t) === Part.Dusk)) {
       cx += this.icon('bulb', cx, y - 3) + 3;
       const text = t('hud.glare', { n: share });
-      drawText(s, text, cx, y, share >= 25 ? INK.wave : INK.text, 1, INK.dark);
+      drawText(s, text, cx, y, grows ? INK.wave : INK.text, 1, INK.dark);
       cx += textWidth(text);
     }
     return cx > x;
