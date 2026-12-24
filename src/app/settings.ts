@@ -52,7 +52,8 @@ export interface Settings {
   toggleCrouch: boolean;
   toggleHold: boolean;
   leftHanded: boolean;
-  subtitles: boolean;
+  /** Sounds in words: none, what is dangerous, or everything. */
+  subtitles: 'off' | 'danger' | 'all';
   noiseRing: boolean;
   /** Lamps switch themselves on and off with the waves: always, never, or only on Easy. */
   autoSwitch: 'easy' | 'on' | 'off';
@@ -84,7 +85,7 @@ export function defaultSettings(lang: 'tr' | 'en' = 'tr', calm = false, small = 
     toggleCrouch: true,
     toggleHold: false,
     leftHanded: false,
-    subtitles: true,
+    subtitles: 'danger',
     noiseRing: true,
     autoSwitch: 'easy',
     quality: 'auto',

@@ -20,6 +20,7 @@ export function readSettings(text: string | null, base: Settings): Settings {
   out.textSize = oneOf(raw.textSize, [0, 1, 2] as const, base.textSize);
   out.aimAssist = oneOf(raw.aimAssist, [0, 1, 2] as const, base.aimAssist);
   out.quality = oneOf(raw.quality, ['auto', 'high', 'medium', 'low'] as const, base.quality);
+  out.subtitles = oneOf(raw.subtitles, ['off', 'danger', 'all'] as const, base.subtitles);
   out.autoSwitch = oneOf(raw.autoSwitch, ['easy', 'on', 'off'] as const, base.autoSwitch);
   out.nightLight = oneOf(raw.nightLight, [0, 1, 2, 3] as const, base.nightLight);
   out.speed = inside(raw.speed, 0.7, 1, base.speed);

@@ -115,7 +115,19 @@ export const makeSettings: MakeScreen = ui => {
         }),
       ),
     ),
-    group('set.group.hearing', flag('subtitles'), flag('noiseRing')),
+    group(
+      'set.group.hearing',
+      pushRow(
+        'set.subtitles',
+        (['off', 'danger', 'all'] as const).map(id => ({ id, label: t('set.subtitles.' + id) })),
+        st.subtitles,
+        id => {
+          st.subtitles = id;
+          apply();
+        },
+      ),
+      flag('noiseRing'),
+    ),
   ];
 
   const play = (): HTMLElement[] => [

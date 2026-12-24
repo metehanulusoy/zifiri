@@ -52,6 +52,9 @@ const WORDS: Partial<Record<SoundId, Words>> = {
 
 /** From this weight on a sound may cut into the pause after a weaker one. */
 const DANGER = 80;
+/** Not loud, but whoever cannot hear them is bitten from behind or loses a wall without knowing it. */
+const TELLING = ['groan', 'spotted', 'lunge', 'pant', 'whisper', 'bang', 'bangMetal', 'glass', 'weak'];
+const TELLS: ReadonlySet<string> = new Set(TELLING.map(k => 'sub.' + k));
 /** The interface shows two lines for two seconds each. More than it can hold would only flicker. */
 const pause = (weight: number): number => (weight >= DANGER ? 0.7 : weight >= 45 ? 1.5 : 2.6);
 const MOST = 3;
@@ -59,6 +62,8 @@ const MOST = 3;
 const NOTHING: Caption[] = [];
 
 export class CaptionDesk {
+  /** False: only what is dangerous. */
+  all = true;
   private out: Caption[] = [];
   private readonly said = new Map<string, number>();
   private last = -Infinity;
@@ -113,6 +118,7 @@ export class CaptionDesk {
     behind: boolean,
     now: number,
   ): void {
+    if (!this.all && k.weight < DANGER && !TELLS.has(k.key)) return;
     const placed = range > 0 && d > 14;
     const side = placed ? sideOf(u, v) : '';
     // What needs a long pause is one thing that moves, like a helicopter, and not one on every side.

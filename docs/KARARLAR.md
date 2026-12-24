@@ -80,5 +80,6 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (10) İlk yardım işareti yeşil üstünde beyaz artıdır. Beyaz üstünde kırmızı haç uluslararası sözleşme ve 7598 sayılı Kanun ile korunur.
 - (2) Oyunda bayrak, devlet büyüğü, kurum ve marka adı, dinî metin yoktur; İTFAİYE, HASTANE, OKUL gibi düz sözcükler vardır.
 - (1) Alt başlık: **Son Şalter**. "Zifir" adında birkaç küçük oyun var, alt başlık karışmayı önler.
+- (10) Altyazının üç kademesi vardır: Kapalı, Tehlike, Hepsi. Oyun Tehlike ile başlar; kapı, adım ve kuş sesi ekranı doldurmaz. Telefonda yalnız "çok yakın" yazısı kalır, uzaklık yazılmaz.
 - (10) Yanıp sönen ışık saniyede üçten azdır. Ayarlardan bütün parlamalar ve sarsıntı ayrı ayrı kapanır.
 - (10) Başlık resminin yazı tarafı karartılır; arkada itfaiyenin gerçek avlusu, oyunun kendi çizim motoruyla canlı durur.

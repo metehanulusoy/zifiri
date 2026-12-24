@@ -25,7 +25,7 @@ const CODE = ['ui', 'input']
 /** Keys that are put together while the game runs, by what stands in front. A list may name more than the code. */
 const BUILT: Record<string, readonly (string | number)[]> = {
   'set.': [
-    ...['plainFont', 'shake', 'flash', 'blood', 'reduceMotion', 'subtitles', 'noiseRing'],
+    ...['plainFont', 'shake', 'flash', 'blood', 'reduceMotion', 'noiseRing'],
     ...['toggleRun', 'toggleCrouch', 'toggleHold', 'leftHanded', 'vibration'],
   ],
   'set.act.': ACTIONS,
@@ -36,6 +36,7 @@ const BUILT: Record<string, readonly (string | number)[]> = {
   'set.night.': [0, 1, 2, 3],
   'set.quality.': ['auto', 'high', 'medium', 'low'],
   'set.autoSwitch.': ['easy', 'on', 'off'],
+  'set.subtitles.': ['off', 'danger', 'all'],
   'set.size.': [0, 1, 2],
   'set.tab.': ['look', 'sound', 'play', 'keys'],
   'set.volume.': ['master', 'effects', 'music', 'ui'],

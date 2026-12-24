@@ -145,6 +145,18 @@ describe('captions', () => {
     expect(d.take().map(c => c.key)).toEqual(['sub.groan', 'sub.scream']);
   });
 
+  it('says only what is dangerous when asked to', () => {
+    const d = new CaptionDesk();
+    d.all = false;
+    const said = (['owl', 'generatorStart', 'doorOpen', 'walkerIdle', 'hitWood', 'glassBreak'] as const).flatMap(
+      (id, k) => {
+        say(d, id, k * 10);
+        return d.take().map(c => c.key);
+      },
+    );
+    expect(said).toEqual(['sub.groan', 'sub.bang', 'sub.glassBreak']);
+  });
+
   it('has words for every alarm, in both languages', () => {
     expect(Object.keys(tr).sort()).toEqual(Object.keys(en).sort());
     expect(Object.keys(tr).sort()).toEqual([...CAPTION_KEYS].sort());

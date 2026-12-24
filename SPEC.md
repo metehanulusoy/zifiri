@@ -78,7 +78,7 @@ Elektriği kesilmiş bir dağ kasabasında gündüz yağmalar, gece ışığın�
 | Siluet | Yüzde 30 görünür | Çerçeve ve iki pikselden biri, yüzde 38 | Piksel görünüşü bozulmadan seçilsin |
 | Renkle verilen bilgi | Kırmızı gün, kırmızı hücre, yeşil ve kırmızı önizleme | Ay simgesi, tarama ve alev, düz ya da kesik çizgi eklendi | Hiçbir bilgi yalnız renkle verilmesin |
 | Gece aydınlığı | Yoktu | Dört kademe, yalnız görüntüyü değiştirir | Telefon çoğu zaman aydınlık yerde kullanılır |
-| Altyazı | Sese eşlik eder | Açık başlar, en çok iki satırdır, tehlikeli olan öne geçer | Sesi kapalı oynayan da uyarılsın |
+| Altyazı | Sese eşlik eder | Üç kademesi var, tehlikeyi anlatanlar açık başlar; en çok iki satırdır | Sesi kapalı oynayan da uyarılsın |
 | Kenar işaretleri | Yoktu | Göz, yay, ev ve yıldız simgeleri | Ekran dışından gelen tehlike önce görünsün |
 | İhtiyaç simgeleri | “Değer kötüleşince” | 40, 20 ve 0’da | Eşik belli olsun |
 | Zamanı durdurmayan ekranlar | Yalnız inşa | Çanta, harita, defter, telsiz, takas ve sigorta panosu da | Çantaya bakmanın riski olsun |
@@ -996,7 +996,7 @@ Ayrıca 24 başarım olsun. Yarısı beceriyi, yarısı merakı ödüllendirsin.
 
 - Bütün tuşlar değişebilsin. Basılı tutma yerine aç-kapat seçilebilsin.
 - Yazı boyutu üç adımda büyüsün. En küçük yazı 14 CSS pikselinden küçük olmasın. ◆ Menülerde piksel yazı yerine cihazın düz yazı tipi seçilebilir.
-- Hiçbir bilgi yalnız renkle ya da yalnız sesle verilmesin. Renge simge, sese yönlü altyazı eşlik etsin: “çığlık, sağda”. ◆ Altyazılar açık başlar, tehlikeli sesler ötekilerin önüne geçer, ekranda en çok iki satır durur.
+- Hiçbir bilgi yalnız renkle ya da yalnız sesle verilmesin. Renge simge, sese yönlü altyazı eşlik etsin: “çığlık, sağda”. ◆ Altyazının üç kademesi vardır: Kapalı, Tehlike ve Hepsi. Oyun Tehlike ile başlar, yalnız oyuncuyu ilgilendiren tehlikenin sesi yazılır. Tehlikeli sesler ötekilerin önüne geçer, ekranda en çok iki satır durur.
 - Ekran sarsıntısı, parlama, titreşim ve kan ayrı ayrı kapansın. Tam ekran parlama saniyede 3’ten az olsun.
 - Oyun hızı yüzde 70 ile 100 arasında, nişan yardımı üç kademede ayarlansın. ◆ Kademeler: kapalı, az, çok.
 - ◆ Gece aydınlığı dört kademedir: yüzde 0, 12, 25 ve 40. Bilgisayarda kapalı, telefonda ilk kademede başlar. Yalnız görüntü değişir; ışığın kuralı ve zombinin görüşü aynı kalır.

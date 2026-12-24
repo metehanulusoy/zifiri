@@ -242,8 +242,9 @@ export class Sound {
     if (this.ctx?.state !== 'running') void this.ctx?.resume().catch(() => undefined);
   }
 
-  /** Captions since the last call. Give them to the interface, see docs in captions.ts. */
-  captions(): Caption[] {
+  /** Captions since the last call, from now on only the dangerous ones when not `all`. See captions.ts. */
+  captions(all = true): Caption[] {
+    this.words.all = all;
     return this.words.take();
   }
 

@@ -396,7 +396,7 @@ export class Game implements App {
       // Standing still is something the sound notices by itself, when nobody calls.
       if (!this.paused)
         this.sound.update(sim, dt, { x: stage.cam.midX, y: stage.cam.midY, angle: stage.cam.angle });
-      for (const c of this.sound.captions()) if (settings.subtitles) this.ui.say(c.key, caption(c));
+      for (const c of this.sound.captions(settings.subtitles === 'all')) this.ui.say(c.key, caption(c));
       this.loop.hold(stage.fx.hold);
       this.debug?.draw(this, sim, stage, dt);
     }

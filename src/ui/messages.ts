@@ -1,3 +1,4 @@
+import type { Settings } from '../app/settings.ts';
 import { t, type TextArgs } from '../i18n/index.ts';
 import { textWidth } from '../render/font.ts';
 import { questView } from '../sim/quest/view.ts';
@@ -40,9 +41,9 @@ export class Messages {
     root.append(h('div', 'messages', this.toasts.el, this.captions.el));
   }
 
-  say(key: string, args: TextArgs | undefined, subtitles: boolean): void {
+  say(key: string, args: TextArgs | undefined, subtitles: Settings['subtitles']): void {
     if (!key.startsWith('sub.')) this.toasts.say(key, args);
-    else if (subtitles) this.captions.say(key, args, this.sounds);
+    else if (subtitles !== 'off') this.captions.say(key, args, this.sounds);
   }
 
   frame(sim: Sim | null, dt: number, paused: boolean, touch: boolean): void {
