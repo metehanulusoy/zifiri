@@ -1,0 +1,55 @@
+/*
+ * The touch controls lie between the picture of the game and the menus. All places and sizes come from
+ * src/input/layout.ts; here is only what a finger must not do by accident.
+ */
+.ztouch {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ztouch,
+.ztouch * {
+  touch-action: none;
+}
+.ztouch > *,
+.ztouch canvas {
+  position: absolute;
+  margin: 0;
+}
+.ztouch canvas {
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+}
+/* The strip stays under an open menu, or the picture would jump. */
+.ztouch.strip .floor {
+  visibility: visible;
+  pointer-events: auto;
+  top: auto;
+  bottom: 0;
+}
+.ztouch.on > :not(.floor, [hidden]) {
+  visibility: visible;
+}
+.ztouch button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  outline: none;
+}
+.ztouch.on button {
+  pointer-events: auto;
+}
+/* The page has its own rules for every canvas on the stage, and they would win. */
+.ztouch [hidden] {
+  display: none !important;
+}

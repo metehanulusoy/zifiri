@@ -1,0 +1,149 @@
+import type { ActionId } from '../app/settings.ts';
+import type { Actions } from './actions.ts';
+import type { ButtonId, TouchLayout } from './layout.ts';
+import { newScene, type Mode, type Scene } from './scene.ts';
+import { Touch, type TouchListener } from './touch.ts';
+
+export interface ThumbHost {
+  readonly actions: Actions;
+  now(): number;
+  /** A short touch on the picture; true when there was something to tap. */
+  tapped(x: number, y: number): boolean;
+  rumble(strong: number, weak: number, ms: number): void;
+}
+
+/** A blow asked for by pointing at something, not by a stick that is held. */
+export interface Strike {
+  on: boolean;
+  /** Direction of a flicked stick; otherwise a point on the page. */
+  flick: boolean;
+  /** Only look there, the hands are busy with something else. */
+  only: boolean;
+  /** Only if somebody stands right there. */
+  sure: boolean;
+  x: number;
+  y: number;
+}
+
+/** Where a button can be seen. Nobody rolls behind the wheel, and a lamp has to be found first. */
+const SHOWN: Partial<Record<ButtonId, readonly Mode[]>> = {
+  roll: ['foot', 'drive', 'place'],
+  weapon: ['foot', 'drive', 'place'],
+  crouch: ['foot'],
+  light: ['foot', 'drive', 'place'],
+  context: ['foot', 'drive', 'place', 'sleep'],
+};
+
+/** What the sticks and buttons of a touch screen mean at the moment. */
+export class Thumbs implements TouchListener {
+  readonly touch: Touch;
+  readonly scene: Scene = newScene();
+  readonly strike: Strike = { on: false, flick: false, only: false, sure: false, x: 0, y: 0 };
+  private readonly host: ThumbHost;
+  /** What each button meant when it went down; it means the same when it comes up. */
+  private readonly told = new Map<ButtonId, ActionId>();
+
+  constructor(layout: TouchLayout, host: ThumbHost) {
+    this.host = host;
+    this.touch = new Touch(layout, this);
+  }
+
+  clear(): void {
+    this.strike.on = false;
+    this.touch.clear();
+    this.told.clear();
+  }
+
+  isShown(id: ButtonId): boolean {
+    const { mode, offers, hasLamp } = this.scene;
+    if (id === 'context' && !offers) return false;
+    if (id === 'light' && !hasLamp) return false;
+    return SHOWN[id]?.includes(mode) ?? true;
+  }
+
+  /** The action behind a button. */
+  meaning(id: ButtonId): ActionId | null {
+    const { mode, gun } = this.scene;
+    switch (id) {
+      case 'camera':
+        return null;
+      case 'context':
+        return mode === 'place' ? 'fire' : 'interact';
+      case 'weapon':
+        return mode === 'drive' ? 'horn' : mode === 'place' || gun ? 'reload' : 'alt';
+      case 'roll':
+        return mode === 'place' ? 'pause' : 'roll';
+      default:
+        return id;
+    }
+  }
+
+  pressButton(id: ButtonId): void {
+    const a = this.meaning(id);
+    if (!a) return;
+    const { actions } = this.host;
+    this.host.rumble(0, 0.25, 12);
+    // There is no holding and aiming with the same thumb, so on glass sneaking is always switched.
+    if (a === 'crouch') {
+      actions.press(a, 'touch', this.host.now(), true);
+      return;
+    }
+    this.told.set(id, a);
+    actions.press(a, id, this.host.now());
+  }
+
+  releaseButton(id: ButtonId): void {
+    const a = this.told.get(id);
+    if (!a) return;
+    this.told.delete(id);
+    this.host.actions.let(a, id);
+  }
+
+  tapped(x: number, y: number): boolean {
+    return this.host.tapped(x, y);
+  }
+
+  strikeAt(x: number, y: number, sure: boolean): void {
+    const { mode } = this.scene;
+    if (mode === 'sleep') this.poke('interact');
+    else this.ask(false, x, y, sure);
+  }
+
+  flick(x: number, y: number): void {
+    this.ask(true, x, y, false);
+  }
+
+  private ask(flick: boolean, x: number, y: number, sure: boolean): void {
+    const { mode } = this.scene;
+    if (mode !== 'foot' && mode !== 'place') return;
+    // With a structure in the hand a tap only shows where it goes. Building costs wood and wants a button.
+    Object.assign(this.strike, { on: true, flick, only: mode === 'place', sure, x, y });
+  }
+
+  twist(by: 1 | -1): void {
+    this.host.actions.forUi(by > 0 ? 'turnRight' : 'turnLeft');
+  }
+
+  felt(what: 'run' | 'fire' | 'turn'): void {
+    const { actions } = this.host;
+    if (what === 'fire') {
+      if (this.scene.mode !== 'foot') return;
+      // The end of it is told by the stick itself, see held().
+      actions.press('fire', 'stick', this.host.now());
+    }
+    if (what === 'run' && actions.crouches) return;
+    this.host.rumble(0, 0.4, 14);
+  }
+
+  /** Lets go of the trigger when the stick has come back inside its ring. Once per step. */
+  settle(): void {
+    if (!this.touch.aim.loud) this.host.actions.let('fire', 'stick');
+  }
+
+  /** Down and up again. */
+  poke(a: ActionId): void {
+    const { actions } = this.host;
+    actions.press(a, 'poke', this.host.now());
+    actions.let(a, 'poke');
+  }
+}
