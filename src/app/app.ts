@@ -1,0 +1,456 @@
+import { Loop } from '../core/loop.ts';
+import { GAME, type Difficulty } from '../data/game.ts';
+import type { StructureKind } from '../data/structures.ts';
+import { WEAPONS } from '../data/weapons.ts';
+import { getLang, setLang } from '../i18n/index.ts';
+import { createInput, onAway, onMenu, onTap, watchGame } from '../input/index.ts';
+import { Screen } from '../render/screen.ts';
+import { Stock, type StageView } from '../render/stage.ts';
+import { Ev } from '../sim/bus.ts';
+import { timeScale } from '../sim/clock.ts';
+import { isSteady } from '../sim/combat.ts';
+import { createState, openSim, sealState, type NewGame } from '../sim/create.ts';
+import { fireGlow } from '../sim/happenings/show.ts';
+import { step, SYSTEMS } from '../sim/index.ts';
+import { quantise, type Command, type InputFrame } from '../sim/input.ts';
+import type { Sim } from '../sim/sim.ts';
+import type { GameState } from '../sim/state.ts';
+import { isFinal, nightLength, Part } from '../sim/time.ts';
+import { Sound } from '../audio/index.ts';
+import { Interface } from '../ui/interface.ts';
+import { generateTown } from '../world/town.ts';
+import type { Address } from './address.ts';
+import { ticksAt } from './address.ts';
+import { Backdrop } from './backdrop.ts';
+import type { AimContext, App, Input, SaveStore } from './contracts.ts';
+import { DebugView } from './debug.ts';
+import { AutoSwitch } from './autoswitch.ts';
+import { shakeHands } from './feel.ts';
+import { Governor } from './governor.ts';
+import { keepSettings, loadSettings } from './keep.ts';
+import { Placer } from './placer.ts';
+import type { Settings } from './settings.ts';
+import { clearSuspend, readSuspend, writeSuspend } from './suspend.ts';
+
+/** Zombies awake at the same time. */
+const CROWD = { large: 300, small: 120 } as const;
+const PICTURE = { w: 192, h: 108 } as const;
+/** The running game is put aside this often, in case the page goes away. */
+const ASIDE_EVERY = 10;
+/** The picture leans this far towards the aim, world pixels. */
+const LEAN = { mouse: 48, touch: 26, share: 0.22 } as const;
+
+const pause = (): Promise<void> => new Promise(r => setTimeout(r, 0));
+
+/** Holds everything together: the loop, the picture, the sound, the menus and the saves. */
+export class Game implements App {
+  readonly settings: Settings = loadSettings();
+  readonly saves: SaveStore;
+  readonly screen: Screen;
+  readonly input: Input;
+  readonly sound: Sound;
+  readonly ui: Interface;
+  sim: Sim | null = null;
+  paused = false;
+  slot = 0;
+  private readonly loop: Loop;
+  private readonly small = matchMedia('(pointer: coarse)').matches;
+  private readonly governor = new Governor(this.small);
+  private readonly stock = new Stock();
+  private readonly placer = new Placer();
+  private readonly auto = new AutoSwitch();
+  private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly queue: Command[] = [];
+  private readonly aim: AimContext = { angle: 0, px: 0, py: 0, scale: 1, inVehicle: false };
+  private readonly view: StageView;
+  private backdrop: Backdrop | null = null;
+  private debug: DebugView | null = null;
+  private time = 0;
+  private aside = 0;
+  private ended = false;
+  private busy = false;
+  /** What the last ticks said, for the tests and the developer view. */
+  readonly stats = { frames: 0, steps: 0, draw: 0, step: 0 };
+
+  constructor(root: HTMLElement, saves: SaveStore) {
+    this.saves = saves;
+    setLang(this.settings.lang);
+    this.screen = new Screen(root);
+    const pick = (id: string): HTMLElement => {
+      const el = root.querySelector<HTMLElement>(`#${id}`) ?? document.createElement('div');
+      el.id = id;
+      if (!el.isConnected) root.append(el);
+      return el;
+    };
+    this.input = createInput(this.screen.surface, pick('touch'), this.settings);
+    this.sound = new Sound(this.settings);
+    this.ui = new Interface(pick('ui'), this, this.input);
+    this.sound.menus(pick('ui'));
+    this.view = {
+      settings: this.settings,
+      calm: false,
+      leadX: 0,
+      leadY: 0,
+      quality: 0,
+      plan: null,
+      key: '',
+      text: 1,
+      menu: null,
+      aim: null,
+      fire: 0,
+    };
+    onMenu((dx, dy, ok, back) => this.ui.padFocus(dx, dy, ok, back));
+    onTap((x, y) => this.tapped(x, y));
+    // A hidden page is handled below; this is for a lost window, a lost full screen or a pad without power.
+    onAway(why => {
+      if (why !== 'hidden') this.interrupt();
+    });
+    this.loop = new Loop({ step: () => this.step(), draw: (alpha, ms) => this.draw(alpha, ms) });
+    this.listen();
+    this.apply();
+  }
+
+  get placing(): { kind: StructureKind; rot: number } | null {
+    return this.placer.kind ? { kind: this.placer.kind, rot: this.placer.rot } : null;
+  }
+
+  get calm(): boolean {
+    return this.settings.reduceMotion || this.still.matches;
+  }
+
+  /** Draws all figures in small portions while the title page shows how far it is. */
+  async boot(progress: (share: number) => void): Promise<void> {
+    const { horde } = this.stock;
+    for (;;) {
+      const done = horde.warm(12);
+      progress(horde.warmth);
+      if (done) break;
+      await pause();
+    }
+  }
+
+  begin(address: Address): void {
+    if (address.debug) {
+      const debug = (this.debug = new DebugView());
+      this.screen.over = stage => debug.arrows(stage);
+      // For the tests that look inside, and for nobody else.
+      Object.assign(window, { zifiri: this });
+    }
+    if (address.jump) void this.visit(address);
+    else this.toMenu();
+    if (!address.jump) this.ui.open('menu');
+    this.loop.start();
+  }
+
+  /** The developer address: straight into a day, with what a player owns by then. */
+  private async visit(a: Address): Promise<void> {
+    const { equip } = await import('../sim/kit.ts');
+    const seed = a.seed ?? 1234;
+    const sim = this.found({ seed, mode: 'story', difficulty: 'normal', day: a.day });
+    if (a.hour !== null) sim.s.t = ticksAt(a.hour, nightLength(sim.s));
+    equip(sim, a.day);
+    this.enter(sim, 0);
+  }
+
+  send(cmd: Command): void {
+    this.queue.push(cmd);
+  }
+
+  async start(options: NewGame, slot: number): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      // One picture, so that "loading" is on the screen before the town is built.
+      await pause();
+      await pause();
+      const sim = this.found(options);
+      clearSuspend(slot);
+      this.enter(sim, slot);
+      await this.saveNow();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async resume(slot: number): Promise<boolean> {
+    if (this.busy) return false;
+    this.busy = true;
+    try {
+      const kept = await this.saves.read(slot);
+      const last = await readSuspend(slot);
+      const same = last && (!kept || follows(last.state, kept.state));
+      const state = same ? last.state : kept?.state;
+      if (!state) return false;
+      await pause();
+      state.cap = this.cap;
+      const sim = openSim(state, generateTown(state.seed), SYSTEMS, false);
+      this.enter(sim, slot);
+      if (!same && kept?.repaired) this.ui.say('say.repaired');
+      return true;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private get cap(): number {
+    return this.small ? CROWD.small : CROWD.large;
+  }
+
+  private found(o: NewGame): Sim {
+    return openSim(createState({ cap: this.cap, ...o }), generateTown(o.seed), SYSTEMS, true);
+  }
+
+  /** Puts a game on the screen. */
+  private enter(sim: Sim, slot: number): void {
+    this.sim = sim;
+    this.auto.reset();
+    this.slot = slot;
+    this.backdrop = null;
+    this.ended = sim.s.over !== '';
+    this.queue.length = 0;
+    this.aside = 0;
+    this.placer.start(null);
+    this.stock.horde.forget();
+    this.screen.attach(sim, this.stock);
+    this.setPaused(false);
+    this.sound.scene('game');
+    this.arrange();
+  }
+
+  async saveNow(): Promise<boolean> {
+    const { sim, slot } = this;
+    if (!sim || !this.saves.available || sim.s.over !== '') return false;
+    const picture = this.snapshot(PICTURE.w, PICTURE.h).toDataURL('image/png');
+    try {
+      return await this.saves.write(slot, sealState(sim), picture);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Keeps the running game as it is this moment, beside the real saves. */
+  private putAside(): void {
+    const { sim } = this;
+    this.aside = 0;
+    if (sim && sim.s.over === '' && sim.s.player.mode !== 'dead') writeSuspend(this.slot, sealState(sim));
+  }
+
+  toMenu(): void {
+    this.putAside();
+    this.sim = null;
+    this.paused = false;
+    this.placer.start(null);
+    this.backdrop = new Backdrop();
+    this.stock.horde.forget();
+    this.screen.attach(this.backdrop.sim, this.stock);
+    this.sound.scene('menu');
+    this.arrange();
+  }
+
+  setPaused(on: boolean): void {
+    this.paused = on;
+    if (on) this.putAside();
+  }
+
+  startPlacing(kind: StructureKind | null): void {
+    this.placer.start(kind);
+  }
+
+  settingsChanged(): void {
+    keepSettings(this.settings);
+    this.apply();
+  }
+
+  private apply(): void {
+    if (getLang() !== this.settings.lang) setLang(this.settings.lang);
+    document.title = `${GAME.title}: ${GAME.subtitle[this.settings.lang]}`;
+    this.input.settingsChanged(this.settings);
+    this.sound.setVolumes(this.settings);
+    this.ui.settingsChanged();
+    this.arrange();
+  }
+
+  /** Tells the picture how much room the thumbs need. */
+  private arrange(): void {
+    const touch = this.input.device === 'touch' && this.sim !== null;
+    // Read from the attribute: asking for the computed style on every frame would cost a layout.
+    const band = touch ? parseFloat(document.documentElement.style.getPropertyValue('--band')) || 0 : 0;
+    this.screen.arrange({ touch, textSize: this.settings.textSize, band });
+  }
+
+  snapshot(width: number, height: number): HTMLCanvasElement {
+    return this.screen.snapshot(width, height);
+  }
+
+  private listen(): void {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.away();
+      else {
+        this.sound.resume();
+        this.loop.start();
+      }
+    });
+    addEventListener('pagehide', () => this.away());
+    addEventListener('resize', () => this.arrange());
+    const wake = (): void => void this.sound.unlock();
+    for (const name of ['pointerup', 'touchend', 'keydown']) addEventListener(name, wake, { once: true });
+  }
+
+  private interrupt(): void {
+    if (this.sim && !this.paused && this.sim.s.over === '') this.ui.open('pause');
+  }
+
+  /** Nobody is looking: stop, keep the game, be quiet. */
+  private away(): void {
+    this.interrupt();
+    this.putAside();
+    this.sound.suspend();
+    this.loop.stop();
+  }
+
+  /** True when the finger found a quick slot; otherwise it was a blow. */
+  private tapped(x: number, y: number): boolean {
+    const slot = this.screen.slotAt(x, y);
+    if (slot < 0) return false;
+    this.send({ type: 'slot', i: slot });
+    return true;
+  }
+
+  private step(): void {
+    const { sim, queue } = this;
+    if (!sim || this.paused) return;
+    const f: InputFrame = sim.input;
+    f.cmds.length = 0;
+    this.screen.aim(this.aim);
+    this.input.sample(this.aim, f);
+    this.placer.take(sim, f);
+    for (const c of queue) f.cmds.push(c);
+    queue.length = 0;
+    const { autoSwitch } = this.settings;
+    if (autoSwitch === 'on' || (autoSwitch === 'easy' && sim.s.difficulty === 'easy')) {
+      const press = this.auto.work(sim);
+      if (press) f.cmds.push(press);
+    }
+    quantise(f);
+    const from = performance.now();
+    step(sim, SYSTEMS);
+    this.stats.step += (performance.now() - from - this.stats.step) * 0.05;
+    this.stats.steps++;
+  }
+
+  private draw(alpha: number, ms: number): void {
+    const dt = Math.min(0.1, ms / 1000);
+    this.time += dt;
+    this.stats.frames++;
+    this.actions();
+    const { sim, view, settings, screen } = this;
+    view.calm = this.calm;
+    view.text = screen.worldText;
+    view.quality = settings.quality === 'auto' ? this.governor.level : QUALITY[settings.quality];
+    const from = performance.now();
+    const live = this.paused ? 0 : dt;
+    if (sim) this.frame(sim, alpha, live);
+    else if (this.backdrop) {
+      view.menu = this.backdrop.frame(dt, view.calm);
+      view.plan = null;
+      view.fire = 0;
+      screen.draw(view, 1, dt);
+      screen.blank();
+      screen.pointer(null);
+    }
+    const used = performance.now() - from;
+    this.stats.draw += (used - this.stats.draw) * 0.05;
+    this.governor.frame(used, dt);
+    this.ui.frame(dt);
+    if (sim) {
+      this.watch(sim, dt);
+      shakeHands(sim);
+      sim.bus.clear();
+    } else this.backdrop?.sim.bus.clear();
+    this.loop.speed = this.pace();
+  }
+
+  private frame(sim: Sim, alpha: number, dt: number): void {
+    const { view, screen, input, settings } = this;
+    const { player: p } = sim.s;
+    const f = sim.input;
+    const touch = input.device === 'touch';
+    const far = Math.sqrt(f.ax * f.ax + f.ay * f.ay) || 1;
+    const lean = Math.min(touch ? LEAN.touch : LEAN.mouse, far * LEAN.share) / far;
+    if (this.ui.current === null) {
+      view.leadX = f.ax * lean;
+      view.leadY = f.ay * lean;
+    }
+    view.menu = null;
+    view.fire = fireGlow(sim.s);
+    view.key = touch ? '' : input.labelOf('interact');
+    const gun = p.slots[p.hot];
+    const armed = gun !== null && gun.id in WEAPONS && p.mode === 'free';
+    const steady = isSteady(sim);
+    view.aim = input.device === 'keyboard' || !armed ? null : { angle: p.angle, steady };
+    view.plan = this.placer.look(sim, f.ax, f.ay, input.device === 'keyboard', dt);
+    screen.draw(view, alpha, dt);
+    this.arrange();
+    screen.display(sim, dt, this.time, view.plan !== null, a => input.labelOf(a));
+    const { stage } = screen;
+    if (stage) {
+      // Standing still is something the sound notices by itself, when nobody calls.
+      if (!this.paused)
+        this.sound.update(sim, dt, { x: stage.cam.midX, y: stage.cam.midY, angle: stage.cam.angle });
+      for (const c of this.sound.captions()) if (settings.subtitles) this.ui.say(c.key, caption(c));
+      this.loop.hold(stage.fx.hold);
+      this.debug?.draw(this, sim, stage, dt);
+    }
+    const mouse = input.device === 'keyboard' && this.ui.current === null && p.mode !== 'dead';
+    const empty = p.reload > 0 || (gun?.mag !== undefined && gun.mag <= 0);
+    screen.pointer(!mouse ? null : view.plan || empty ? 'empty' : steady ? 'steady' : 'aim');
+  }
+
+  /** Buttons that belong to the picture or to the menus. */
+  private actions(): void {
+    watchGame(this.sim, this.placer.kind !== null);
+    for (const a of this.input.takeUiActions()) {
+      const by = a === 'turnLeft' ? -1 : a === 'turnRight' ? 1 : 0;
+      if (by !== 0 && this.ui.current === null) this.screen.stage?.turn(by);
+      else this.ui.onAction(a);
+    }
+  }
+
+  private pace(): number {
+    const { sim, settings } = this;
+    if (!sim || this.paused) return 0;
+    const slow = this.placer.kind && EASY.has(sim.s.difficulty) ? 0.3 : 1;
+    return settings.speed * timeScale(sim.s) * slow;
+  }
+
+  /** Saves at dawn and before the last night, and draws the line when a game is over. */
+  private watch(sim: Sim, dt: number): void {
+    const { s, bus } = sim;
+    for (let e = 0; e < bus.n; e++) {
+      if (bus.type[e] !== Ev.Phase) continue;
+      const part = bus.a(e);
+      if (part === Part.Dawn || (part === Part.Night && isFinal(s))) void this.saveNow();
+    }
+    this.aside += this.paused ? 0 : dt;
+    if (this.aside > ASIDE_EVERY) this.putAside();
+    if (s.over === '' || this.ended) return;
+    this.ended = true;
+    clearSuspend(this.slot);
+    if (s.oneLife || s.mode === 'daily') void this.saves.remove(this.slot);
+  }
+}
+
+const EASY: ReadonlySet<Difficulty> = new Set<Difficulty>(['easy']);
+const QUALITY = { high: 0, medium: 1, low: 2 } as const;
+
+/** Is `a` a later moment of the same game than `b`? */
+function follows(a: GameState, b: GameState): boolean {
+  return a.seed === b.seed && a.mode === b.mode && a.tick >= b.tick;
+}
+
+function caption(c: {
+  args: Record<string, string | number>;
+  angle: number | null;
+}): Record<string, string | number> {
+  return c.angle === null ? c.args : { ...c.args, angle: c.angle };
+}

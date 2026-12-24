@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="zifiri-build" content="__BUILD__" />
+    <title>ZİFİRİ: Son Şalter</title>
+    <meta
+      name="description"
+      content="Zifiri: göz gözü görmeyen karanlık. Işığın seni hem koruduğu hem ele verdiği, tarayıcıda oynanan piksel zombi oyunu. Ücretsiz, reklamsız, kurulum istemez."
+    />
+    <link rel="canonical" href="https://metehanulusoy.github.io/zifiri/" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#15131f" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ZİFİRİ" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ZİFİRİ" />
+    <meta property="og:title" content="ZİFİRİ: Son Şalter" />
+    <meta
+      property="og:description"
+      content="Karasis'te elektrik yok, gece yaklaşıyor. Işık seni korur, ama yerini de belli eder. Tarayıcıda oynanan piksel zombi oyunu."
+    />
+    <meta property="og:url" content="https://metehanulusoy.github.io/zifiri/" />
+    <meta property="og:image" content="https://metehanulusoy.github.io/zifiri/social.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Gece, itfaiyenin avlusu: ateş yanıyor, elinde tabancasıyla biri dikenli telin ardındaki sürüye bakıyor."
+    />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #15131f;
+        overscroll-behavior: none;
+      }
+      body {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      #stage,
+      #boot {
+        position: fixed;
+        inset: 0 0 auto;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      #stage {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #stage canvas {
+        display: block;
+        outline: none;
+      }
+      #boot {
+        --px: 2px;
+        --share: 0;
+        z-index: 20;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: calc(12 * var(--px));
+        box-sizing: border-box;
+        padding: 24px;
+        color: #b3a9c4;
+        background: #15131f;
+        font:
+          16px/1.5 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        text-align: center;
+      }
+      @media (min-width: 825px) and (min-height: 825px) {
+        #boot {
+          --px: 3px;
+        }
+      }
+      @media (min-width: 1155px) and (min-height: 1155px) {
+        #boot {
+          --px: 4px;
+        }
+      }
+      /* The name four times below each other, with 0, 1, 2 and 3 bulbs burning. */
+      #boot .name {
+        width: calc(128 * var(--px));
+        height: calc(62 * var(--px));
+        background: url('/boot.png') 0 0 / 100% 400% no-repeat;
+        image-rendering: pixelated;
+      }
+      #boot .bar {
+        width: calc(95 * var(--px));
+        height: calc(5 * var(--px));
+        padding: calc(2 * var(--px));
+        border: var(--px) solid #3a3650;
+        /* Twelve fuses, eight pixels apart. */
+        background: repeating-linear-gradient(90deg, #1f1c2c 0 calc(7 * var(--px)), #0000 0 calc(8 * var(--px)))
+          calc(2 * var(--px)) 50% / calc(95 * var(--px)) calc(5 * var(--px)) no-repeat;
+      }
+      #boot .bar i {
+        display: block;
+        width: calc(100% * var(--share));
+        height: 100%;
+        background: repeating-linear-gradient(90deg, #ffd866 0 calc(7 * var(--px)), #0000 0 calc(8 * var(--px)));
+      }
+      @supports (width: round(down, 1px, 1px)) {
+        #boot .name {
+          background-position-y: calc(-62 * var(--px) * round(down, var(--share) * 3, 1));
+        }
+        #boot .bar i {
+          width: calc(8 * var(--px) * round(down, var(--share) * 12, 1));
+          max-width: 100%;
+        }
+      }
+      #boot .late,
+      #boot .off {
+        position: absolute;
+        right: 24px;
+        bottom: 12%;
+        left: 24px;
+        max-width: 30em;
+        margin: 0 auto;
+      }
+      #boot .late {
+        opacity: 0;
+        animation: boot-late 1ms linear 12s forwards;
+      }
+      @keyframes boot-late {
+        to {
+          opacity: 1;
+        }
+      }
+      #boot.failed {
+        color: #fff1d6;
+      }
+    </style>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="game"></canvas>
+      <canvas id="hero"></canvas>
+      <canvas id="hud"></canvas>
+      <div id="touch"></div>
+      <div id="ui"></div>
+    </main>
+    <div id="boot" role="status" aria-label="ZİFİRİ yükleniyor">
+      <div class="name"></div>
+      <div class="bar"><i></i></div>
+      <p class="late">
+        Bağlantın yavaş görünüyor. Bir kez açılınca oyun internetsiz de çalışır.<br />
+        <span lang="en">Your connection seems slow. Once it has started, the game also runs offline.</span>
+      </p>
+      <noscript>
+        <style>
+          #boot .bar,
+          #boot .late {
+            display: none;
+          }
+        </style>
+        <p class="off">
+          ZİFİRİ, JavaScript ile çalışır. Tarayıcı ayarlarından açıp sayfayı yenile.<br />
+          <span lang="en">ZİFİRİ needs JavaScript. Switch it on in your browser and reload the page.</span>
+        </p>
+      </noscript>
+    </div>
+  </body>
+</html>
