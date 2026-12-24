@@ -6,6 +6,7 @@ import { canPay } from '../../sim/bag.ts';
 import { gunDef } from '../../sim/economy/ids.ts';
 import { benchLevel } from '../../sim/economy/places.ts';
 import { fits } from '../../sim/economy/smith.ts';
+import type { Command } from '../../sim/input.ts';
 import type { GameState, Stack } from '../../sim/state.ts';
 import { button, h } from '../dom.ts';
 import { num, percent } from '../format.ts';
@@ -77,7 +78,7 @@ function freeSlot(s: GameState): number {
 
 /** The label that hangs on the chosen thing: what it is, how it is, and everything one can do with it. */
 export function itemCard(ui: Ui, s: GameState, at: SlotRef, stack: Stack, host: CardHost): HTMLElement[] {
-  const { send } = ui.app;
+  const send = (cmd: Command): void => ui.app.send(cmd);
   const { id } = stack;
   const name = t('item.' + id);
   const desc = hasText(`item.${id}.d`) ? h('p', 'card-text', t(`item.${id}.d`)) : null;

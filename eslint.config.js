@@ -32,6 +32,12 @@ export default tseslint.config(
     },
   },
   {
+    // A method taken off its object still compiles, and then every button that calls it does nothing.
+    files: ['src/**/*.ts'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { '@typescript-eslint/unbound-method': 'error' },
+  },
+  {
     files: ['src/sim/**/*.ts', 'src/world/**/*.ts'],
     rules: {
       'no-restricted-properties': [

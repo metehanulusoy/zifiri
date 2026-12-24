@@ -5,6 +5,7 @@ import { t } from '../../i18n/index.ts';
 import { canPay, owned } from '../../sim/bag.ts';
 import { canSwitch, LINE_ON, streetSwitch } from '../../sim/economy/devices.ts';
 import { isHome } from '../../sim/economy/places.ts';
+import type { Command } from '../../sim/input.ts';
 import { powerReport } from '../../sim/power.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState, Structure } from '../../sim/state.ts';
@@ -48,7 +49,7 @@ export const makeSwitches: MakeScreen = ui => {
   const el = screen('switches', t('ui.power'), 'running');
   if (!sim) return { el };
   const { s } = sim;
-  const { send } = ui.app;
+  const send = (cmd: Command): void => ui.app.send(cmd);
   const list = h('div', 'knobs');
   const order = h('ol', 'order');
   const news = h('p', { class: 'fuse-note', at: { role: 'status' } });
