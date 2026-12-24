@@ -167,6 +167,7 @@ export const ui: Record<keyof typeof reference, string> = {
   'ui.pause.saved': 'Saved.',
   'ui.pause.failed': 'Could not save. The browser may be out of space.',
   'ui.pause.saveHome': 'You can only save by hand at your base.',
+  'ui.pause.saveLast': 'The start of the last night is saved. No saving by hand tonight.',
   'ui.pause.keep': 'If you leave, the game waits right here.',
   'ui.death': 'You died',
   'ui.death.head': 'Day',

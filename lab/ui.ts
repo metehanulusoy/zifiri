@@ -29,6 +29,7 @@ if (q.get('scene')) scene.src = q.get('scene')!;
 const info = (slot: number, day: number, mode: string, hours: number, more: Partial<SaveInfo> = {}): SaveInfo => ({
   slot,
   mode,
+  place: 'station',
   difficulty: 'normal',
   oneLife: false,
   day,

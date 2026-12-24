@@ -9,14 +9,13 @@ import { Stock, type StageView } from '../render/stage.ts';
 import { Ev } from '../sim/bus.ts';
 import { timeScale } from '../sim/clock.ts';
 import { isSteady } from '../sim/combat.ts';
-import { createState, openSim, sealState, type NewGame } from '../sim/create.ts';
+import { createState, openSim, type NewGame } from '../sim/create.ts';
 import { fireGlow } from '../sim/happenings/show.ts';
 import { step, SYSTEMS } from '../sim/index.ts';
 import { quantise, type Command, type InputFrame } from '../sim/input.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { GameState } from '../sim/state.ts';
 import { isFinal, nightLength, Part } from '../sim/time.ts';
-import { Sound } from '../audio/index.ts';
+import { Sound, wordsOf } from '../audio/index.ts';
 import { Interface } from '../ui/interface.ts';
 import { generateTown } from '../world/town.ts';
 import type { Address } from './address.ts';
@@ -28,15 +27,14 @@ import { AutoSwitch } from './autoswitch.ts';
 import { shakeHands } from './feel.ts';
 import { Governor } from './governor.ts';
 import { keepSettings, loadSettings } from './keep.ts';
+import { Keeper } from './keeper.ts';
 import { Placer } from './placer.ts';
 import type { Settings } from './settings.ts';
-import { clearSuspend, readSuspend, writeSuspend } from './suspend.ts';
+import { clearSuspend } from './suspend.ts';
 
 /** Zombies awake at the same time. */
 const CROWD = { large: 300, small: 120 } as const;
 const PICTURE = { w: 192, h: 108 } as const;
-/** The running game is put aside this often, in case the page goes away. */
-const ASIDE_EVERY = 10;
 /** The picture leans this far towards the aim, world pixels. */
 const LEAN = { mouse: 48, touch: 26, share: 0.22 } as const;
 
@@ -52,12 +50,12 @@ export class Game implements App {
   readonly ui: Interface;
   sim: Sim | null = null;
   paused = false;
-  slot = 0;
   private readonly loop: Loop;
   private readonly small = matchMedia('(pointer: coarse)').matches;
   private readonly governor = new Governor(this.small);
   private readonly stock = new Stock();
   private readonly placer = new Placer();
+  private readonly keeper: Keeper;
   private readonly auto = new AutoSwitch();
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly queue: Command[] = [];
@@ -66,14 +64,13 @@ export class Game implements App {
   private backdrop: Backdrop | null = null;
   private debug: DebugView | null = null;
   private time = 0;
-  private aside = 0;
-  private ended = false;
   private busy = false;
   /** What the last ticks said, for the tests and the developer view. */
   readonly stats = { frames: 0, steps: 0, draw: 0, step: 0 };
 
   constructor(root: HTMLElement, saves: SaveStore) {
     this.saves = saves;
+    this.keeper = new Keeper(saves);
     setLang(this.settings.lang);
     this.screen = new Screen(root);
     const pick = (id: string): HTMLElement => {
@@ -166,7 +163,7 @@ export class Game implements App {
       const sim = this.found(options);
       clearSuspend(slot);
       this.enter(sim, slot);
-      await this.saveNow();
+      await this.autoSave();
     } finally {
       this.busy = false;
     }
@@ -176,16 +173,14 @@ export class Game implements App {
     if (this.busy) return false;
     this.busy = true;
     try {
-      const kept = await this.saves.read(slot);
-      const last = await readSuspend(slot);
-      const same = last && (!kept || follows(last.state, kept.state));
-      const state = same ? last.state : kept?.state;
-      if (!state) return false;
+      const found = await this.saves.read(slot);
+      if (!found) return false;
       await pause();
+      const { state } = found;
       state.cap = this.cap;
       const sim = openSim(state, generateTown(state.seed), SYSTEMS, false);
       this.enter(sim, slot);
-      if (!same && kept?.repaired) this.ui.say('say.repaired');
+      if (found.repaired) this.ui.say('say.repaired');
       return true;
     } finally {
       this.busy = false;
@@ -204,11 +199,9 @@ export class Game implements App {
   private enter(sim: Sim, slot: number): void {
     this.sim = sim;
     this.auto.reset();
-    this.slot = slot;
+    this.keeper.open(sim, slot);
     this.backdrop = null;
-    this.ended = sim.s.over !== '';
     this.queue.length = 0;
-    this.aside = 0;
     this.placer.start(null);
     this.stock.horde.forget();
     this.screen.attach(sim, this.stock);
@@ -218,25 +211,17 @@ export class Game implements App {
   }
 
   async saveNow(): Promise<boolean> {
-    const { sim, slot } = this;
-    if (!sim || !this.saves.available || sim.s.over !== '') return false;
-    const picture = this.snapshot(PICTURE.w, PICTURE.h).toDataURL('image/png');
-    try {
-      return await this.saves.write(slot, sealState(sim), picture);
-    } catch {
-      return false;
-    }
+    if (!this.sim) return false;
+    return this.keeper.save(this.sim, () => this.snapshot(PICTURE.w, PICTURE.h).toDataURL('image/png'));
   }
 
-  /** Keeps the running game as it is this moment, beside the real saves. */
-  private putAside(): void {
-    const { sim } = this;
-    this.aside = 0;
-    if (sim && sim.s.over === '' && sim.s.player.mode !== 'dead') writeSuspend(this.slot, sealState(sim));
+  /** Nobody asked for this save, so nobody looks whether it worked: it has to speak up by itself. */
+  private async autoSave(): Promise<void> {
+    if (!(await this.saveNow()) && this.saves.available) this.ui.say('ui.pause.failed');
   }
 
   toMenu(): void {
-    this.putAside();
+    this.keeper.putAside(this.sim);
     this.sim = null;
     this.paused = false;
     this.placer.start(null);
@@ -249,7 +234,7 @@ export class Game implements App {
 
   setPaused(on: boolean): void {
     this.paused = on;
-    if (on) this.putAside();
+    if (on) this.keeper.putAside(this.sim);
   }
 
   startPlacing(kind: StructureKind | null): void {
@@ -302,7 +287,7 @@ export class Game implements App {
   /** Nobody is looking: stop, keep the game, be quiet. */
   private away(): void {
     this.interrupt();
-    this.putAside();
+    this.keeper.putAside(this.sim);
     this.sound.suspend();
     this.loop.stop();
   }
@@ -396,7 +381,7 @@ export class Game implements App {
       // Standing still is something the sound notices by itself, when nobody calls.
       if (!this.paused)
         this.sound.update(sim, dt, { x: stage.cam.midX, y: stage.cam.midY, angle: stage.cam.angle });
-      for (const c of this.sound.captions(settings.subtitles === 'all')) this.ui.say(c.key, caption(c));
+      for (const c of this.sound.captions(settings.subtitles === 'all')) this.ui.say(c.key, wordsOf(c));
       this.loop.hold(stage.fx.hold);
       this.debug?.draw(this, sim, stage, dt);
     }
@@ -422,34 +407,17 @@ export class Game implements App {
     return settings.speed * timeScale(sim.s) * slow;
   }
 
-  /** Saves at dawn and before the last night, and draws the line when a game is over. */
+  /** Saves at dawn and before the last night. */
   private watch(sim: Sim, dt: number): void {
     const { s, bus } = sim;
     for (let e = 0; e < bus.n; e++) {
       if (bus.type[e] !== Ev.Phase) continue;
       const part = bus.a(e);
-      if (part === Part.Dawn || (part === Part.Night && isFinal(s))) void this.saveNow();
+      if (part === Part.Dawn || (part === Part.Night && isFinal(s))) void this.autoSave();
     }
-    this.aside += this.paused ? 0 : dt;
-    if (this.aside > ASIDE_EVERY) this.putAside();
-    if (s.over === '' || this.ended) return;
-    this.ended = true;
-    clearSuspend(this.slot);
-    if (s.oneLife || s.mode === 'daily') void this.saves.remove(this.slot);
+    this.keeper.watch(sim, this.paused ? 0 : dt);
   }
 }
 
 const EASY: ReadonlySet<Difficulty> = new Set<Difficulty>(['easy']);
 const QUALITY = { high: 0, medium: 1, low: 2 } as const;
-
-/** Is `a` a later moment of the same game than `b`? */
-function follows(a: GameState, b: GameState): boolean {
-  return a.seed === b.seed && a.mode === b.mode && a.tick >= b.tick;
-}
-
-function caption(c: {
-  args: Record<string, string | number>;
-  angle: number | null;
-}): Record<string, string | number> {
-  return c.angle === null ? c.args : { ...c.args, angle: c.angle };
-}

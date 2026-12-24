@@ -12,6 +12,8 @@ export interface SaveInfo {
   difficulty: string;
   oneLife: boolean;
   day: number;
+  /** Quarter of the town the player stood in; empty in the open country. */
+  place: string;
   /** Real time of saving, milliseconds since 1970. */
   at: number;
   playSeconds: number;
@@ -24,9 +26,13 @@ export interface SaveInfo {
 export interface SaveStore {
   /** False when the browser refuses to keep data; the game then runs without saving and says so. */
   readonly available: boolean;
+  /** Every game at the moment the player left it, which may be later than its last save. */
   list(): Promise<(SaveInfo | null)[]>;
-  write(slot: number, state: GameState, picture: string): Promise<boolean>;
-  /** Falls back to an older copy when the newest one is damaged; `repaired` tells that it did. */
+  write(slot: number, state: GameState, picture: string, place: string): Promise<boolean>;
+  /**
+   * The moment the player left the game, or its last save if that is later. Falls back to an older copy when
+   * the newest one is damaged; `repaired` tells that it did.
+   */
   read(slot: number): Promise<{ state: GameState; repaired: boolean } | null>;
   remove(slot: number): Promise<void>;
   exportFile(slot: number): Promise<Blob | null>;

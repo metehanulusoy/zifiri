@@ -165,6 +165,7 @@ export const ui = {
   'ui.pause.saved': 'Kaydedildi.',
   'ui.pause.failed': 'Kaydedilemedi. Tarayıcıda yer kalmamış olabilir.',
   'ui.pause.saveHome': 'Elle kayıt yalnız üste yapılır.',
+  'ui.pause.saveLast': 'Son gecenin başı kaydedildi. Bu gece elle kayıt yok.',
   'ui.pause.keep': 'Çıkarsan oyun bıraktığın yerde bekler.',
   'ui.death': 'Öldün',
   'ui.death.head': 'Gün',

@@ -1,6 +1,6 @@
-import { POPULATION, REGION_KEYS, REGIONS } from '../data/regions.ts';
+import { POPULATION, REGION_KEYS, REGIONS, type RegionKey } from '../data/regions.ts';
 import { ZOMBIES, ZOMBIE_KINDS, type ZombieKind } from '../data/zombies.ts';
-import { TILE, type RegionArea, type Spot } from '../world/grid.ts';
+import { MAP, TILE, type RegionArea, type Spot } from '../world/grid.ts';
 import { Ev } from './bus.ts';
 import { isFree } from './collide.ts';
 import { Who } from './gridmap.ts';
@@ -13,6 +13,11 @@ let nests: Spot[][] = [];
 
 /** Phones let fewer of them live at once. */
 const isSmall = (sim: Sim): boolean => sim.s.cap < 200;
+
+/** The quarter of the town around a point; none in the open country. */
+export function regionAt(sim: Sim, x: number, y: number): RegionKey | undefined {
+  return REGION_KEYS[sim.world.region[Math.floor(y / TILE) * MAP + Math.floor(x / TILE)] - 1];
+}
 
 export function regionTotal(id: number): number {
   const key = REGION_KEYS[id - 1];

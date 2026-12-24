@@ -308,7 +308,7 @@ describe('screens the game asks for', () => {
 describe('saves and numbers', () => {
   const save = (slot: number, at: number): SaveInfo => ({
     ...{ slot, at, mode: 'story', difficulty: 'normal', oneLife: false },
-    ...{ day: 1, playSeconds: 0, seed: 1, picture: '' },
+    ...{ day: 1, place: '', playSeconds: 0, seed: 1, picture: '' },
   });
 
   it('continues with the newest game and starts in a free slot, else in the oldest', () => {

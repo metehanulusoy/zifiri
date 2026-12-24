@@ -1,12 +1,12 @@
 import { clamp, dcos, dsin, TAU } from '../core/dmath.ts';
 import { HEAT } from '../data/player.ts';
-import { REGION_KEYS, REGIONS } from '../data/regions.ts';
+import { REGIONS } from '../data/regions.ts';
 import { DIRECTOR, type ZombieKind } from '../data/zombies.ts';
-import { MAP, TILE } from '../world/grid.ts';
+import { TILE } from '../world/grid.ts';
 import { inBase, makeStack } from './bag.ts';
 import { Ev } from './bus.ts';
 import { FAR } from './flow.ts';
-import { resident } from './population.ts';
+import { regionAt, resident } from './population.ts';
 import { say } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import { countAlive, hidden, spawnZombie } from './spawn.ts';
@@ -16,7 +16,7 @@ import { DT, isNight } from './time.ts';
 export const Tempo = { Rise: 0, Peak: 1, Fade: 2, Rest: 3 } as const;
 
 export function dangerAt(sim: Sim, x: number, y: number): number {
-  const key = REGION_KEYS[sim.world.region[Math.floor(y / TILE) * MAP + Math.floor(x / TILE)] - 1];
+  const key = regionAt(sim, x, y);
   return key ? REGIONS[key].danger : 1;
 }
 

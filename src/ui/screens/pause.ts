@@ -1,19 +1,29 @@
+import type { App } from '../../app/contracts.ts';
 import { t } from '../../i18n/index.ts';
 import { inBase } from '../../sim/bag.ts';
-import { clockText } from '../../sim/time.ts';
+import { clockText, isFinal, isNight } from '../../sim/time.ts';
 import { panel } from '../art/panel.ts';
 import { doorSign } from '../art/papers.ts';
 import { button, fill, h } from '../dom.ts';
 import { caps, screen, sign } from '../parts/bits.ts';
 import type { MakeScreen } from '../types.ts';
 
+/** Why nothing can be saved by hand just now, or nothing. */
+export function refusal({ saves, sim }: Pick<App, 'saves' | 'sim'>): string {
+  if (!saves.available) return 'menu.noStorage';
+  if (!sim) return 'ui.pause.saveHome';
+  const { s } = sim;
+  // Whoever falls in the last night goes back to its beginning, so that save must stay the newest.
+  if (isFinal(s) && isNight(s)) return 'ui.pause.saveLast';
+  return s.player.mode !== 'dead' && inBase(s, s.player.x, s.player.y) ? '' : 'ui.pause.saveHome';
+}
+
 /** The sign a shopkeeper hangs on the door. */
 export const makePause: MakeScreen = ui => {
   const { app } = ui;
   const { sim } = app;
   const note = h('p', { class: 'door-note', at: { role: 'status' } });
-  const home = sim !== null && inBase(sim.s, sim.s.player.x, sim.s.player.y);
-  const can = app.saves.available && home;
+  const why = refusal(app);
   const save = button(
     [sign('save'), t('ui.pause.save')],
     () => {
@@ -24,9 +34,9 @@ export const makePause: MakeScreen = ui => {
         save.focus({ preventScroll: true });
       });
     },
-    { kind: 'plain', class: 'door-line', key: 'save', disabled: !can },
+    { kind: 'plain', class: 'door-line', key: 'save', disabled: why !== '' },
   );
-  if (!can) fill(note, t(app.saves.available ? 'ui.pause.saveHome' : 'menu.noStorage'));
+  if (why) fill(note, t(why));
   const day = sim ? h('p', 'door-day', `${t('ui.day', { n: sim.s.day })}, ${clockText(sim.s)}`) : null;
   const el = screen(
     'pause',

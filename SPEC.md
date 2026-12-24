@@ -1060,12 +1060,12 @@ TypeScript (`strict`), Vite, Canvas 2D ve WebAudio. Oyunun çalışması için d
 
 ### Kayıt
 
-- Üç kayıt yuvası olsun. Oyun her şafakta kendiliğinden, üsteyken elle de kaydetsin. Kayıtlar IndexedDB’de, ayarlar `localStorage` içinde dursun. ◆ Son gece başlarken de kendiliğinden kaydeder. Elle kayıt duraklatma ekranındadır; üssün dışında düğme kapalıdır ve nedeni yazar.
+- Üç kayıt yuvası olsun. Oyun her şafakta kendiliğinden, üsteyken elle de kaydetsin. Kayıtlar IndexedDB’de, ayarlar `localStorage` içinde dursun. ◆ Son gece başlarken de kendiliğinden kaydeder. Elle kayıt duraklatma ekranındadır; üssün dışında ve son gecede düğme kapalıdır ve nedeni yazar. Son gece ölen, gecenin başına döner.
 - Her kayıtta sürüm numarası olsun. Eski kaydı yeni sürüme çeviren işlevi ve testini yaz.
 - Son iki kaydı yedekle. Bozuk kayıt oyunu çökertmesin, yedeği açsın. ◆ Kaydın sonunda bir denetim toplamı vardır; tek baytı değişen kayıt açılmaz. Yedek açılınca oyuncuya söylenir.
 - Kayıt dosya olarak dışarı alınıp geri yüklenebilsin. Yüklenen dosyayı kullanmadan önce doğrula. ◆ Daha yeni bir sürümün dosyası açılmaz, nedeni söylenir.
 - Tarayıcı kayıt tutmaya izin vermiyorsa oyun yine çalışsın ve bunu oyuncuya söylesin.
-- ◆ **Askı kaydı:** oyun 10 saniyede bir ve sekme gizlenirken o anki durumu yazar, dönünce kaldığı yerden açar. Tek Can ve Günün Tohumu’nda da çalışır. Oyuncunun seçtiği bir kayıt değildir, oyun bitince silinir; ölüyken yazılmaz.
+- ◆ **Askı kaydı:** oyun 10 saniyede bir ve sekme gizlenirken o anki durumu yazar, dönünce kaldığı yerden açar. Tek Can ve Günün Tohumu’nda da çalışır. Oyuncunun seçtiği bir kayıt değildir, oyun bitince silinir; ölüyken yazılmaz. “Devam et” ve albüm bu anın gününü ve yerini söyler, dosyaya da bu an yazılır.
 - ◆ Askı kaydı sayfa kapanırken `localStorage` içine de yazılır; Safari kapanırken IndexedDB’ye yazmayı kaybediyor. İki kopyadan yeni olan açılır.
 - ◆ Depolama adları `zifiri` ile başlar ve `localStorage.clear()` hiç çağrılmaz; aynı adresteki başka sayfalar bu alanı paylaşır.
 - ◆ İlk kayıttan sonra tarayıcıdan kalıcı depolama istenir. Safari yedi gün uğranmayan sitenin kayıtlarını siler; oyun bunu Safari’de söyler ve kaydı dosyaya almayı önerir.

@@ -21,7 +21,7 @@ import { Memory, type Stage } from './stage.ts';
 import { Store } from './store.ts';
 import { Voices } from './voices.ts';
 
-export type { Caption } from './captions.ts';
+export { wordsOf, type Caption } from './captions.ts';
 export type { UiSound } from './menus.ts';
 
 /** What a machine can carry. A phone gets half the voices and fewer takes of each sound. */

@@ -4,8 +4,9 @@ import { GAME, TICKS } from '../data/game.ts';
 import type { GameState } from '../sim/state.ts';
 import type { SaveInfo, SaveStore } from './contracts.ts';
 import { COPIES, use } from './store.ts';
+import { clearSuspend, readSuspend } from './suspend.ts';
 
-const SLOTS = 3;
+const SLOTS = [0, 1, 2] as const;
 /** The newest save of a slot and the two before it, in case it cannot be read. */
 const KEEP = 3;
 /** Nobody's save is that large; reading a film into memory would only stall the page. */
@@ -34,13 +35,14 @@ function isCopy(v: unknown): v is Copy {
   );
 }
 
-function infoOf(slot: number, s: GameState, picture: string): SaveInfo {
+function infoOf(slot: number, s: GameState, picture: string, place: string): SaveInfo {
   return {
     slot,
     mode: s.mode,
     difficulty: s.difficulty,
     oneLife: s.oneLife,
     day: s.day,
+    place,
     at: Date.now(),
     playSeconds: Math.round(s.tick / TICKS),
     seed: s.seed,
@@ -60,6 +62,9 @@ function isBefore(old: Copy, now: Copy): boolean {
     old.tick <= now.tick
   );
 }
+
+/** Is `a` a later moment of the same game than `b`? */
+const follows = (a: GameState, b: GameState): boolean => a.seed === b.seed && a.mode === b.mode && a.tick >= b.tick;
 
 /** Newest first. */
 async function copiesOf(slot: number): Promise<Copy[]> {
@@ -114,19 +119,30 @@ interface SaveFile {
   day: number;
   seed: number;
   picture: string;
+  place: string;
   data: string;
+}
+
+/** A game as it lies in a slot; `repaired` says that a newer copy of it could not be read. */
+interface Found {
+  info: SaveInfo;
+  state: GameState;
+  repaired: boolean;
 }
 
 class Shelf implements SaveStore {
   readonly available = true;
 
   list(): Promise<(SaveInfo | null)[]> {
-    const slots = Array.from({ length: SLOTS }, (_, slot) => slot);
-    return Promise.all(slots.map(async slot => (await copiesOf(slot))[0]?.info ?? null));
+    // A game that cannot be read still has its page in the album, or somebody would write over it unawares.
+    return Promise.all(
+      SLOTS.map(async slot => (await this.latest(slot))?.info ?? (await copiesOf(slot))[0]?.info ?? null),
+    );
   }
 
-  async write(slot: number, state: GameState, picture: string): Promise<boolean> {
-    const copy: Copy = { turn: 0, tick: state.tick, info: infoOf(slot, state, picture), bytes: pack(state) };
+  async write(slot: number, state: GameState, picture: string, place: string): Promise<boolean> {
+    const info = infoOf(slot, state, picture, place);
+    const copy: Copy = { turn: 0, tick: state.tick, info, bytes: pack(state) };
     try {
       await put(copy, false);
     } catch {
@@ -136,29 +152,39 @@ class Shelf implements SaveStore {
     return true;
   }
 
-  /** The newest copy that can be read; `repaired` says that it is not the newest there was. */
-  private async best(slot: number): Promise<{ copy: Copy; state: GameState; repaired: boolean } | null> {
+  /** The newest save that can be read. */
+  private async saved(slot: number): Promise<Found | null> {
     const copies = await copiesOf(slot).catch(() => []);
     for (const copy of copies) {
       const state = unpack(copy.bytes);
-      if (typeof state !== 'string') return { copy, state, repaired: copy !== copies[0] };
+      if (typeof state !== 'string') return { info: copy.info, state, repaired: copy !== copies[0] };
     }
     return null;
   }
 
-  async read(slot: number): Promise<{ state: GameState; repaired: boolean } | null> {
-    const found = await this.best(slot);
-    return found && { state: found.state, repaired: found.repaired };
+  /** The moment the player left the game, or the last save if that is later. */
+  private async latest(slot: number): Promise<Found | null> {
+    const kept = await this.saved(slot);
+    const last = await readSuspend(slot);
+    if (!last || (kept && !follows(last.state, kept.state))) return kept;
+    const info = infoOf(slot, last.state, kept?.info.picture ?? '', last.place);
+    return { info: { ...info, at: last.at }, state: last.state, repaired: false };
+  }
+
+  read(slot: number): Promise<Found | null> {
+    return this.latest(slot);
   }
 
   async remove(slot: number): Promise<void> {
     await use(COPIES, 'readwrite', true, store => store.delete(shelfOf(slot)));
+    // Or the moment the deleted game was left would come back with the next game from a file.
+    clearSuspend(slot);
   }
 
   async exportFile(slot: number): Promise<Blob | null> {
-    const found = await this.best(slot);
+    const found = await this.latest(slot);
     if (!found) return null;
-    const { info, bytes } = found.copy;
+    const { info, state } = found;
     const file: SaveFile = {
       game: GAME.slug,
       saved: new Date(info.at).toISOString(),
@@ -166,7 +192,8 @@ class Shelf implements SaveStore {
       day: info.day,
       seed: info.seed,
       picture: info.picture,
-      data: toText(bytes),
+      place: info.place,
+      data: toText(pack(state)),
     };
     return new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' });
   }
@@ -185,8 +212,11 @@ class Shelf implements SaveStore {
     const state = bytes ? unpack(bytes) : 'damaged';
     if (typeof state === 'string') return state;
     const picture = typeof from.picture === 'string' ? from.picture : '';
+    const place = typeof from.place === 'string' && /^\w{1,40}$/.test(from.place) ? from.place : '';
     // Packed again instead of kept as it came: an older version is up to date now.
-    await put({ turn: 0, tick: state.tick, info: infoOf(slot, state, picture), bytes: pack(state) }, true);
+    const info = infoOf(slot, state, picture, place);
+    await put({ turn: 0, tick: state.tick, info, bytes: pack(state) }, true);
+    clearSuspend(slot);
     return 'ok';
   }
 }
@@ -195,7 +225,7 @@ class Shelf implements SaveStore {
 class NoShelf implements SaveStore {
   readonly available = false;
   list(): Promise<(SaveInfo | null)[]> {
-    return Promise.resolve(new Array<null>(SLOTS).fill(null));
+    return Promise.resolve(SLOTS.map(() => null));
   }
   write(): Promise<boolean> {
     return Promise.resolve(false);
@@ -215,7 +245,7 @@ class NoShelf implements SaveStore {
 }
 
 /** Beyond all slots, so that the trial at the start can never hurt a save. */
-const TRIAL = keyOf(SLOTS + 1, 0);
+const TRIAL = keyOf(SLOTS.length + 1, 0);
 
 /** Tries storage out by using it: a browser that forbids it may say so in many ways, or not at all. */
 export async function createSaveStore(): Promise<SaveStore> {

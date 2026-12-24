@@ -3,6 +3,7 @@ import { HEAT } from '../../data/player.ts';
 import { REGION_KEYS, REGIONS } from '../../data/regions.ts';
 import { getLang, t, upper } from '../../i18n/index.ts';
 import { jobsOf } from '../../sim/happenings/board.ts';
+import { regionAt } from '../../sim/population.ts';
 import { questView } from '../../sim/quest/view.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { TILE } from '../../world/grid.ts';
@@ -66,8 +67,8 @@ function marksOf(sim: Sim): Mark[] {
 }
 
 function placeAt(sim: Sim, x: number, y: number): string {
-  const id = sim.world.region[Math.floor(y / TILE) * 256 + Math.floor(x / TILE)] ?? 0;
-  return id > 0 ? t('region.' + REGION_KEYS[id - 1]) : t('ui.map.open');
+  const key = regionAt(sim, x, y);
+  return key ? t('region.' + key) : t('ui.map.open');
 }
 
 /** The folded town plan: printed streets, and in colour whatever the player has seen with their own eyes. */

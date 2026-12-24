@@ -66,11 +66,9 @@ function lamps(ui: Ui): { el: HTMLElement; light: (on: boolean) => void; frame: 
   };
 }
 
-function place(info: SaveInfo): string {
-  // The save list may carry the region the player stood in.
-  const { place: at } = info as SaveInfo & { place?: string };
-  return at && hasText('region.' + at) ? t('region.' + at) : '';
-}
+/** Day and place, as somebody would tell where he had got to. In the open country the date has to do. */
+const whereabouts = (s: SaveInfo): string =>
+  `${t('ui.day', { n: s.day })}, ${hasText('region.' + s.place) ? t('region.' + s.place) : savedAt(s.at)}`;
 
 export const makeMenu: MakeScreen = ui => {
   const lights = lamps(ui);
@@ -156,8 +154,7 @@ export const makeMenu: MakeScreen = ui => {
   const ready = (save: SaveInfo | null, free: number): void => {
     if (save) {
       setText(label, t('menu.continue'));
-      const where = place(save);
-      setText(line, `${t('ui.day', { n: save.day })}, ${where || savedAt(save.at)}`);
+      setText(line, whereabouts(save));
       act = () => void begin(() => resume(ui, save.slot));
     } else {
       setText(label, t('menu.play'));

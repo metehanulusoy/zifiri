@@ -74,6 +74,10 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 
 - (11) Şafak ve elle kaydın yanında bir **askı kaydı** vardır: oyun 10 saniyede bir ve sekme gizlenirken durumu yazar, dönünce kaldığı yerden açar. Tek Can ve Günün Tohumu'nda da çalışır.
 - (11) Askı kaydı IndexedDB'nin yanında localStorage'a da yazılır; Safari kapanırken IndexedDB'ye yazmayı kaybediyor.
+- (11) Sekme kapanırken "Emin misin?" sorulmaz: askı kaydı o anı zaten tutar, soru yalnız araya girerdi.
+- (11) Tek Can ve Günün Tohumu son darbeyle kapanır, iki saniye sonra kararan ekranla değil; düşerken menüye kaçmak bir can daha vermez.
+- (11) Son gecede elle kayıt yoktur: ölen oyuncu gecenin başına döner, o kayıt en yenisi kalmalıdır.
+- (11) Oyunun kendiliğinden yazdığı kayıt tutmazsa oyun bunu söyler; kimse sormadığı için kimse bakmaz.
 
 ## Görüntü, ad ve haklar
 

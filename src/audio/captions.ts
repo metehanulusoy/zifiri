@@ -17,6 +17,9 @@ export interface Caption {
   t: number;
 }
 
+/** What the interface puts into the text of a caption, with the arrow if it has one. */
+export const wordsOf = (c: Caption): Caption['args'] => (c.angle === null ? c.args : { ...c.args, angle: c.angle });
+
 interface Words {
   key: string;
   /** 0..100: may push itself in front of weaker ones. */
