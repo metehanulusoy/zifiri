@@ -24,10 +24,19 @@ export interface Lamp {
   glow: number;
 }
 
-const lamps: Lamp[] = [];
-let count = 0;
+/** Is filled anew again and again without making new lamps. */
+interface Lamps {
+  readonly list: Lamp[];
+  n: number;
+}
+
+/** What the rules of this tenth of a second go by. Nobody else may write into it. */
+const ruling: Lamps = { list: [], n: 0 };
+/** For everybody who only looks on. */
+const passing: Lamps = { list: [], n: 0 };
 
 function add(
+  to: Lamps,
   kind: LightKind,
   x: number,
   y: number,
@@ -37,8 +46,8 @@ function add(
   extraCone = 0,
   glow = 1,
 ): void {
-  if (count === lamps.length) lamps.push({ kind, x, y, range, dx: 1, dy: 0, cos: -2, id, glow });
-  const l = lamps[count++];
+  if (to.n === to.list.length) to.list.push({ kind, x, y, range, dx: 1, dy: 0, cos: -2, id, glow });
+  const l = to.list[to.n++];
   const { cone } = LIGHTS[kind];
   l.kind = kind;
   l.x = x;
@@ -51,41 +60,45 @@ function add(
   l.cos = cone >= 360 ? -2 : dcos(((cone + extraCone) / 360) * PI);
 }
 
-/** All burning lights. The list is reused: read it, do not keep it. */
-export function collectLamps(sim: Sim): { list: readonly Lamp[]; n: number } {
+function gather(sim: Sim, to: Lamps): Lamps {
   const { s, world } = sim;
   const { player: p } = s;
-  count = 0;
+  to.n = 0;
   const wide = hasSkill(s, 'wideBeam') ? SKILLS.wideBeam.value : 0;
   if (p.light.on && p.light.charge > 0 && p.mode !== 'dead' && s.vehicles[p.vehicle]?.kind !== 'truck')
     if (p.light.dim)
-      add('flashlight', p.x, p.y, p.angle, -1, DIMMED.range, 0, DIMMED.peak / LIGHTS.flashlight.peak);
-    else add('flashlight', p.x, p.y, p.angle, -1);
-  if (p.torch > 0) add('torch', p.x, p.y, 0, -1);
+      add(to, 'flashlight', p.x, p.y, p.angle, -1, DIMMED.range, 0, DIMMED.peak / LIGHTS.flashlight.peak);
+    else add(to, 'flashlight', p.x, p.y, p.angle, -1);
+  if (p.torch > 0) add(to, 'torch', p.x, p.y, 0, -1);
   for (const st of s.structures) {
     if (!st) continue;
     const x = st.x * TILE + TILE / 2;
     const y = st.y * TILE + TILE / 2;
-    if (st.kind === 'projector' && st.fuel > 0) add('projector', x, y, st.angle, st.id, undefined, wide, st.fuel);
-    else if (st.kind === 'campfire' && st.fuel > 0) add('campfire', x, y, 0, st.id);
-    else if (st.kind === 'torchStand' && st.fuel > 0) add('torch', x, y, 0, st.id);
+    if (st.kind === 'projector' && st.fuel > 0)
+      add(to, 'projector', x, y, st.angle, st.id, undefined, wide, st.fuel);
+    else if (st.kind === 'campfire' && st.fuel > 0) add(to, 'campfire', x, y, 0, st.id);
+    else if (st.kind === 'torchStand' && st.fuel > 0) add(to, 'torch', x, y, 0, st.id);
   }
   for (const q of s.patches) {
-    if (q.kind === 'flare') add('flare', q.x, q.y, 0, -1);
-    else if (q.kind === 'candle') add('candle', q.x, q.y, 0, -1);
-    else if (q.kind === 'fire') add('torch', q.x, q.y, 0, -1, q.radius + 46);
+    if (q.kind === 'flare') add(to, 'flare', q.x, q.y, 0, -1);
+    else if (q.kind === 'candle') add(to, 'candle', q.x, q.y, 0, -1);
+    else if (q.kind === 'fire') add(to, 'torch', q.x, q.y, 0, -1, q.radius + 46);
   }
   for (const v of s.vehicles) {
     if (v.kind !== 'truck' || !v.lights || (v.battery <= 0 && !v.engine)) continue;
     const c = dcos(v.angle);
     const d = dsin(v.angle);
-    add('headlight', v.x + c * 20 - d * 5, v.y + d * 20 + c * 5, v.angle, v.id);
-    if (v.spot) add('projector', v.x + c * 4, v.y + d * 4, v.angle, v.id, 200);
+    add(to, 'headlight', v.x + c * 20 - d * 5, v.y + d * 20 + c * 5, v.angle, v.id);
+    if (v.spot) add(to, 'projector', v.x + c * 4, v.y + d * 4, v.angle, v.id, 200);
   }
   if (s.base.street)
-    for (const l of world.lamps) if (s.edits.get(LAMP_KEY + l.prop) === 1) add('street', l.x, l.y, 0, l.prop);
-  return { list: lamps, n: count };
+    for (const l of world.lamps) if (s.edits.get(LAMP_KEY + l.prop) === 1) add(to, 'street', l.x, l.y, 0, l.prop);
+  return to;
 }
+
+/** All burning lights. The list is reused: read it, do not keep it. */
+export const collectLamps = (sim: Sim): { readonly list: readonly Lamp[]; readonly n: number } =>
+  gather(sim, passing);
 
 /** Street lamps wired to the base are remembered next to the other world edits. */
 export const LAMP_KEY = 7 * (1 << 20);
@@ -93,6 +106,8 @@ export const LAMP_KEY = 7 * (1 << 20);
 const stamp = new Int32Array(MAP * MAP).fill(-1);
 const level = new Float32Array(MAP * MAP);
 let owner: Sim | null = null;
+/** The tenth of a second for which the ruling lamps were gathered. */
+let gathered = -1;
 
 /** Strength of one lamp at a point, without looking at walls. */
 function strength(l: Lamp, x: number, y: number): number {
@@ -121,35 +136,24 @@ function isShaded(sim: Sim, l: Lamp, x: number, y: number): boolean {
 /** True where the light of the base can reach, whether its switches are up right now or not. */
 export function canBeLit(sim: Sim, x: number, y: number): boolean {
   const { s, world } = sim;
-  count = 0;
+  passing.n = 0;
   const wide = hasSkill(s, 'wideBeam') ? SKILLS.wideBeam.value : 0;
   for (const st of s.structures)
     if (st?.kind === 'projector')
-      add('projector', st.x * TILE + TILE / 2, st.y * TILE + TILE / 2, st.angle, st.id, undefined, wide);
-  for (const l of world.lamps) if (s.edits.has(LAMP_KEY + l.prop)) add('street', l.x, l.y, 0, l.prop);
-  for (let k = 0; k < count; k++)
-    if (strength(lamps[k], x, y) >= LIGHT_RULE.dark && !isShaded(sim, lamps[k], x, y)) return true;
+      add(passing, 'projector', st.x * TILE + TILE / 2, st.y * TILE + TILE / 2, st.angle, st.id, undefined, wide);
+  for (const l of world.lamps) if (s.edits.has(LAMP_KEY + l.prop)) add(passing, 'street', l.x, l.y, 0, l.prop);
+  const { list, n } = passing;
+  for (let k = 0; k < n; k++)
+    if (strength(list[k], x, y) >= LIGHT_RULE.dark && !isShaded(sim, list[k], x, y)) return true;
   return false;
 }
 
-/** Light level 0..1 on a tile from lamps and fire. Worked out ten times a second, only where somebody asks. */
-export function lampLight(sim: Sim, x: number, y: number): number {
-  const tx = Math.floor(x / TILE);
-  const ty = Math.floor(y / TILE);
-  if (tx < 0 || ty < 0 || tx >= MAP || ty >= MAP) return 0;
-  if (owner !== sim) {
-    owner = sim;
-    stamp.fill(-1);
-  }
-  const i = ty * MAP + tx;
-  const now = Math.floor(sim.s.tick / 6);
-  if (stamp[i] === now) return level[i];
-  stamp[i] = now;
-  const cx = tx * TILE + TILE / 2;
-  const cy = ty * TILE + TILE / 2;
+/** Light level 0..1 in the middle of the tile around a point. */
+function shine(sim: Sim, { list, n }: Lamps, x: number, y: number): number {
+  const cx = Math.floor(x / TILE) * TILE + TILE / 2;
+  const cy = Math.floor(y / TILE) * TILE + TILE / 2;
   let sum = 0;
   let fire = 0;
-  const { list, n } = lampsNow(sim, now);
   for (let k = 0; k < n && sum < 1; k++) {
     const l = list[k];
     const v = strength(l, cx, cy);
@@ -157,20 +161,31 @@ export function lampLight(sim: Sim, x: number, y: number): number {
     if (FIRELIGHT.kinds.includes(l.kind)) fire += v;
     else sum += v;
   }
-  return (level[i] = Math.min(1, sum + Math.min(FIRELIGHT.most, fire)));
+  return Math.min(1, sum + Math.min(FIRELIGHT.most, fire));
 }
 
-let lampStamp = -1;
-let lampOwner: Sim | null = null;
-let lampList: { list: readonly Lamp[]; n: number } = { list: lamps, n: 0 };
-
-function lampsNow(sim: Sim, now: number): { list: readonly Lamp[]; n: number } {
-  if (lampStamp !== now || lampOwner !== sim) {
-    lampStamp = now;
-    lampOwner = sim;
-    lampList = collectLamps(sim);
+/**
+ * Light level 0..1 on a tile from lamps and fire. Worked out ten times a second, only where somebody asks.
+ * For the rules alone: who only looks on takes `lightSeen`, or a question of his would change the answers.
+ */
+export function lampLight(sim: Sim, x: number, y: number): number {
+  const tx = Math.floor(x / TILE);
+  const ty = Math.floor(y / TILE);
+  if (tx < 0 || ty < 0 || tx >= MAP || ty >= MAP) return 0;
+  if (owner !== sim) {
+    owner = sim;
+    stamp.fill(-1);
+    gathered = -1;
   }
-  return lampList;
+  const i = ty * MAP + tx;
+  const now = Math.floor(sim.s.tick / 6);
+  if (stamp[i] === now) return level[i];
+  stamp[i] = now;
+  if (gathered !== now) {
+    gathered = now;
+    gather(sim, ruling);
+  }
+  return (level[i] = shine(sim, ruling, x, y));
 }
 
 export function isIndoors(sim: Sim, x: number, y: number): boolean {
@@ -195,8 +210,13 @@ function nearWindow(sim: Sim, x: number, y: number): boolean {
 }
 
 /** What the light rule sees at a point: lamps plus, by day, the sky or a window. */
-export function lightAt(sim: Sim, x: number, y: number): number {
-  const lamp = lampLight(sim, x, y);
+export const lightAt = (sim: Sim, x: number, y: number): number => withDay(sim, x, y, lampLight(sim, x, y));
+
+/** The same for whoever only looks on: a picture, a helping hand, a player that is a program. */
+export const lightSeen = (sim: Sim, x: number, y: number): number =>
+  withDay(sim, x, y, shine(sim, gather(sim, passing), x, y));
+
+function withDay(sim: Sim, x: number, y: number, lamp: number): number {
   const day = daylight(sim.s);
   if (day <= 0 || lamp >= 1) return lamp;
   if (!isIndoors(sim, x, y)) return Math.min(1, lamp + day);

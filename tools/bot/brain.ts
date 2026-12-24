@@ -5,7 +5,7 @@ import { LIGHT_RULE, ZOMBIE_KINDS, type ZombieKind } from '../../src/data/zombie
 import { countIn } from '../../src/sim/bag.ts';
 import { magSize } from '../../src/sim/guns.ts';
 import { Btn, idleInput, type InputFrame } from '../../src/sim/input.ts';
-import { lampLight } from '../../src/sim/light.ts';
+import { lightSeen } from '../../src/sim/light.ts';
 import { strikes } from '../../src/sim/reach.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { ZFlag } from '../../src/sim/state.ts';
@@ -388,7 +388,7 @@ export class Bot {
       else if (this.loose >= 3 && d < 24 && tick % 40 === 0) f.buttons |= Btn.Alt;
       return;
     }
-    const light = lampLight(sim, z.x[prey], z.y[prey]);
+    const light = lightSeen(sim, z.x[prey], z.y[prey]);
     const range = GUN_RANGE[arm] * (light < LIGHT_RULE.dark ? 0.6 : 1);
     if (d > range || p.reload > 0 || tick < this.shotAt) return;
     if (!sees(sim.world, p.x, p.y, z.x[prey], z.y[prey], EDGE_BULLET)) return;

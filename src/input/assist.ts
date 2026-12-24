@@ -3,7 +3,7 @@ import { FISTS, SHOVE, WEAPONS, type WeaponId } from '../data/weapons.ts';
 import { ZOMBIES, ZOMBIE_KINDS } from '../data/zombies.ts';
 import type { InputFrame } from '../sim/input.ts';
 import { Btn } from '../sim/input.ts';
-import { lightAt } from '../sim/light.ts';
+import { lightSeen } from '../sim/light.ts';
 import type { Sim } from '../sim/sim.ts';
 import { ZState } from '../sim/state.ts';
 import { sees } from '../world/cast.ts';
@@ -38,7 +38,7 @@ export function armLength(sim: Sim): number {
 function isTarget(sim: Sim, i: number, d: number): boolean {
   const { player: p, zombies: z } = sim.s;
   if (z.state[i] === ZState.Sleep && d > SHOVE.reach + LEAP) return false;
-  if (d > DARK && lightAt(sim, z.x[i], z.y[i]) < DIM) return false;
+  if (d > DARK && lightSeen(sim, z.x[i], z.y[i]) < DIM) return false;
   return sees(sim.world, p.x, p.y, z.x[i], z.y[i]);
 }
 

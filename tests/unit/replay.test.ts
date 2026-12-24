@@ -3,10 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../../src/core/rng.ts';
 import { pack } from '../../src/core/save.ts';
 import { TICKS } from '../../src/data/game.ts';
+import { defaultSettings } from '../../src/app/settings.ts';
+import { assist } from '../../src/input/assist.ts';
+import { Hud } from '../../src/render/hud/hud.ts';
+import { Stage, type StageView } from '../../src/render/stage.ts';
 import { createState, openSim, sealState } from '../../src/sim/create.ts';
+import { canBuild } from '../../src/sim/build.ts';
 import { step, SYSTEMS, wire } from '../../src/sim/index.ts';
 import { Btn, quantise, type InputFrame } from '../../src/sim/input.ts';
 import { equip } from '../../src/sim/kit.ts';
+import { canBeLit } from '../../src/sim/light.ts';
+import { questView } from '../../src/sim/quest/view.ts';
+import type { Sim } from '../../src/sim/sim.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
 import { generateTown } from '../../src/world/town.ts';
 
@@ -37,7 +45,7 @@ function tape(): InputFrame[] {
 }
 
 /** Plays a tape from the evening of day 6 on and takes a fingerprint of the whole game every ten seconds. */
-function play(frames: readonly InputFrame[], seed = TOWN): string[] {
+function play(frames: readonly InputFrame[], seed = TOWN, watch?: (sim: Sim, i: number) => void): string[] {
   wire(SYSTEMS);
   const s = createState({ seed, mode: 'story', difficulty: 'normal', day: 6 });
   const sim = openSim(s, generateTown(seed), SYSTEMS, true);
@@ -48,6 +56,7 @@ function play(frames: readonly InputFrame[], seed = TOWN): string[] {
   frames.forEach((f, i) => {
     sim.input = f;
     step(sim, SYSTEMS);
+    watch?.(sim, i);
     sim.bus.clear();
     if (i % (10 * TICKS) === 10 * TICKS - 1)
       marks.push(
@@ -59,7 +68,41 @@ function play(frames: readonly InputFrame[], seed = TOWN): string[] {
   return marks;
 }
 
+/** Everything a browser does with the game between two steps, thirty times a second. */
+function onlooker(): (sim: Sim, i: number) => void {
+  const hud = new Hud();
+  hud.resize(480, 270);
+  const view: StageView = {
+    ...{ settings: defaultSettings(), calm: false, leadX: 0, leadY: 0, quality: 0, plan: null },
+    ...{ key: 'E', text: 1, menu: null, aim: null, fire: 0 },
+  };
+  let stage: Stage | null = null;
+  return (sim, i) => {
+    if (i % 2 === 1) return;
+    if (!stage) {
+      stage = new Stage(sim);
+      stage.resize(480, 270);
+      stage.look(0);
+    }
+    const { player: p } = sim.s;
+    stage.draw(view, 0.5, 1 / 30);
+    hud.draw({
+      ...{ sim, cam: stage.cam, touch: false, css: 4, corner: { w: 0, h: 0 }, time: i / 60, placing: false },
+      ...{ inset: { top: 0, right: 0, bottom: 0, left: 0 }, bright: 0, key: a => a },
+    });
+    assist(sim, p.angle, 2);
+    questView(sim);
+    canBuild(sim, 'projector', Math.floor(p.x / 16) + 1, Math.floor(p.y / 16), 0);
+    canBeLit(sim, p.x + 40, p.y);
+  };
+}
+
 describe('replay', () => {
+  it('goes the same way whether somebody looks on or not', () => {
+    const frames = tape().slice(0, 30 * TICKS);
+    expect(play(frames, TOWN, onlooker())).toEqual(play(frames));
+  });
+
   it('plays a recorded minute of a red night to the same end every time', () => {
     const frames = tape();
     // The way through a file must not change anything either.
