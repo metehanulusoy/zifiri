@@ -1,9 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** The tests play the finished game, freshly built. DIST puts it into another folder. */
+/**
+ * The tests play the finished game, freshly built. For runs side by side DIST and PORT put it somewhere else,
+ * and BUILT=1 takes what is there already: two builds at the same time get in each other's way.
+ */
 const DIST = process.env.DIST ?? 'dist';
+const PORT = process.env.PORT ?? '4173';
+const BUILD = process.env.BUILT ? '' : `npx vite build --outDir ${DIST} && `;
 const CI = Boolean(process.env.CI);
-const HOME = 'http://localhost:4173/';
+const HOME = `http://localhost:${PORT}/`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -29,7 +34,7 @@ export default defineConfig({
     { name: 'safari', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 720 } } },
   ],
   webServer: {
-    command: `npx vite build --outDir ${DIST} && npx vite preview --port 4173 --strictPort --outDir ${DIST}`,
+    command: `${BUILD}npx vite preview --port ${PORT} --strictPort --outDir ${DIST}`,
     url: HOME,
     reuseExistingServer: !CI,
   },
