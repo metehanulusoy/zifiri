@@ -399,7 +399,7 @@ Zemini 16 piksellik karelere böl. Her kare için 0 ile 1 arasında bir ışık 
 Bina içleri gündüz de karanlıktır, yalnız pencere önü aydınlanır. Zombi, oyuncuyu normalde 140 pikselden görür. Işıkta duran oyuncuyu 210 pikselden, karanlıkta eğilen oyuncuyu 55 pikselden fark eder. Işığı söndürüp saklanmak geçerli bir yoldur.
 
 - ◆ Zombinin görüş açısı 110 derecedir; 26 pikselden yakındakini baktığı yöne bakmadan fark eder. Işıkta ya da yarı ışıkta eğilmek görülme menzilini ×0,65 yapar.
-- ◆ Nöbetçi ve taret karanlıktaki hedefi göremez: ışık 0,15’in altındaysa taret ateş etmez, nöbetçinin menzili 60 piksele iner.
+- ◆ Nöbetçi ve taret karanlıktaki hedefi göremez: ışık 0,15’in altındaysa taret ateş etmez, nöbetçinin menzili 60 piksele iner. Taret kurulurken menzil halkasının hiçbir lambanın yetişmediği yanı gri ve kesik çizilir.
 - ◆ Uyuyan zombiye 1,5 saniye fener tutmak onu uyandırır.
 - ◆ Düğmesi basılı tutulan fener kısılır: 85 piksel aydınlatır, uyuyanı uyandırmaz, taşıyanı ışıkta saydırmaz ve pili yarı hızla harcar.
 

@@ -370,7 +370,7 @@ describe('texts', () => {
     ...Object.keys(TRUCK_UPGRADES).map(part => `say.truck.${part}`),
     ...RECIPES.flatMap(r => (r.from ? [`why.need.${r.from}`] : [])),
     ...['why.bench1', 'why.bench2', 'why.bench3', 'say.out.campfire', 'say.out.torchStand'],
-    ...['why.use.material', 'why.use.ammo'],
+    ...['why.use.material', 'why.use.ammo', 'build.turret.blind'],
     ...ITEM_IDS.filter(id => ITEMS[id].group === 'quest' && ITEMS[id].use === 0).map(id => `why.use.${id}`),
   ]);
 

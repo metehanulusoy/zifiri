@@ -14,7 +14,7 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (5) Isı 100 olunca hücre 0'a iner ve 150 saniye ısı toplamaz; yoksa çağrılan grubu vurmak yeni grup çağırıyor. Çığırtkan 3. günden önce bu yolla da gelmez.
 - (5) Isının çağırdığı grup 8–14 değil, 4 + 2 × bölge tehlikesi kadardır: itfaiyenin mahallesinde 4, laboratuvarda 14. Gürültünün bedeli bölgeyle büyür, ilk gün oyuncuyu evinin önünde öldürmez.
 - (5) Çalar saat ve korna ısıya saniyede bir kez yazılır.
-- (7) Nöbetçi ve taret karanlıktaki hedefi göremez: ışık 0,15'in altındaysa taret ateş etmez, nöbetçinin menzili 60 piksele iner.
+- (7) Nöbetçi ve taret karanlıktaki hedefi göremez: ışık 0,15'in altındaysa taret ateş etmez, nöbetçinin menzili 60 piksele iner. Taret kurulurken halkanın hiçbir lambanın yetişmediği yanı gri ve kesik çizilir; kör kalacağı, malzemesi harcanmadan görülür.
 - (6) Uyuyan zombiye 1,5 saniye fener tutmak onu uyandırır.
 - (4) Projektörlerin şalteri tek tuştadır (Q): jeneratörün 400 piksel çevresinde bütün projektörleri birden açar ya da kapatır. Hatlar V ile açılan panoda tek tek yönetilir; pano zamanı durdurmaz.
 - (8) Jeneratörün yakıtı yüke bağlıdır: 10 güçte metindeki gibi gecede 3, boşta 0,9.

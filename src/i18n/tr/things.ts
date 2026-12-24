@@ -141,6 +141,7 @@ export const things = {
   'build.generator.d': '10 güç verir. Yakıt içer, sesi uzaktan duyulur.',
   'build.turret': 'Taret',
   'build.turret.d': 'Işıkta gördüğünü çiviler. 3 güç ve çivi ister.',
+  'build.turret.blind': 'Karanlıkta göremez, projektörün önüne kur.',
   'build.rainCatcher': 'Yağmur toplayıcı',
   'build.rainCatcher.d': 'Günde 2 su. Yağmurda biraz fazlası.',
   'build.garden': 'Sebze tarhı',

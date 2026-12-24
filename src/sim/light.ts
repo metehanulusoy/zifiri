@@ -1,6 +1,7 @@
 import { clamp, dcos, dsin, PI } from '../core/dmath.ts';
 import { DIMMED, LIGHTS, type LightKind } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
+import { LIGHT_RULE } from '../data/zombies.ts';
 import { castRay } from '../world/cast.ts';
 import { EDGE_OPAQUE, MAP, TILE } from '../world/grid.ts';
 import { hasSkill } from './bag.ts';
@@ -108,6 +109,27 @@ function strength(l: Lamp, x: number, y: number): number {
     }
   }
   return v;
+}
+
+function isShaded(sim: Sim, l: Lamp, x: number, y: number): boolean {
+  const ex = x - l.x;
+  const ey = y - l.y;
+  const d = Math.sqrt(ex * ex + ey * ey);
+  return d > 10 && castRay(sim.world, l.x, l.y, ex / d, ey / d, d, EDGE_OPAQUE) < d - 5;
+}
+
+/** True where the light of the base can reach, whether its switches are up right now or not. */
+export function canBeLit(sim: Sim, x: number, y: number): boolean {
+  const { s, world } = sim;
+  count = 0;
+  const wide = hasSkill(s, 'wideBeam') ? SKILLS.wideBeam.value : 0;
+  for (const st of s.structures)
+    if (st?.kind === 'projector')
+      add('projector', st.x * TILE + TILE / 2, st.y * TILE + TILE / 2, st.angle, st.id, undefined, wide);
+  for (const l of world.lamps) if (s.edits.has(LAMP_KEY + l.prop)) add('street', l.x, l.y, 0, l.prop);
+  for (let k = 0; k < count; k++)
+    if (strength(lamps[k], x, y) >= LIGHT_RULE.dark && !isShaded(sim, lamps[k], x, y)) return true;
+  return false;
 }
 
 /** Light level 0..1 on a tile from lamps and fire. Worked out ten times a second, only where somebody asks. */

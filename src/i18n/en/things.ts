@@ -142,6 +142,7 @@ export const things: Record<keyof typeof reference, string> = {
   'build.generator.d': 'Gives 10 power. Drinks fuel and can be heard from afar.',
   'build.turret': 'Turret',
   'build.turret.d': 'Nails whatever it sees in the light. Needs 3 power and nails.',
+  'build.turret.blind': 'It is blind in the dark. Put it where a floodlight shines.',
   'build.rainCatcher': 'Rain catcher',
   'build.rainCatcher.d': '2 water a day, a little more when it rains.',
   'build.garden': 'Vegetable bed',

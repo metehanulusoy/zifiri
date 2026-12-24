@@ -20,6 +20,8 @@ export interface Plan {
   reason: string;
   cost: Cost;
   has: (id: ItemId) => number;
+  /** Around a turret, in equal steps: true where it will see nobody. Empty for everything else. */
+  blind: readonly boolean[];
 }
 
 /** Shows what is about to be built. Good and bad places differ in colour, in line and in a cross. */
@@ -30,7 +32,7 @@ export function drawPlan(out: Surface, cam: Camera, lib: Library, w: World, q: P
   const at = placeOf(st);
   outline(out, cam, q, tone, good);
   if (q.kind === 'projector') cone(out, cam, at.x, at.y, st.angle, tone);
-  else if (q.kind === 'turret') circle(out, cam, at.x, at.y, BUILD.turretRange, tone);
+  else if (q.kind === 'turret') circle(out, cam, at.x, at.y, BUILD.turretRange, tone, q.blind);
   else if (q.kind === 'campfire') circle(out, cam, at.x, at.y, LIGHTS.campfire.range, tone);
   else if (q.kind === 'torchStand') circle(out, cam, at.x, at.y, LIGHTS.torch.range, tone);
 
@@ -90,16 +92,25 @@ function outline(out: Surface, cam: Camera, q: Plan, tone: number, good: boolean
   for (let k = 0; k < 4; k++) line(corners[k], corners[(k + 1) % 4]);
 }
 
-function circle(out: Surface, cam: Camera, x: number, y: number, r: number, tone: number): void {
+function circle(
+  out: Surface,
+  cam: Camera,
+  x: number,
+  y: number,
+  r: number,
+  tone: number,
+  blind: readonly boolean[] = [],
+): void {
   const n = 64;
   for (let k = 0; k < n; k += 2) {
+    const dark = blind[k >> 1] ?? false;
     const a = (k / n) * Math.PI * 2;
     const b = ((k + 1) / n) * Math.PI * 2;
     const at = (w: number): [number, number] => [
       cam.sx(x + Math.cos(w) * r, y + Math.sin(w) * r),
       cam.sy(x + Math.cos(w) * r, y + Math.sin(w) * r),
     ];
-    dash(out, ...at(a), ...at(b), tone, true);
+    dash(out, ...at(a), ...at(b), dark ? INK.clock : tone, !dark);
   }
 }
 
@@ -126,14 +137,16 @@ function cross(out: Surface, x: number, y: number, tone: number): void {
 /** What it costs and what is left, or why it cannot stand here. */
 function words(out: Surface, q: Plan, x: number, y: number, tone: number, k: number): void {
   const h = 13 * k;
-  if (q.reason !== '') {
-    const text = t(q.reason);
+  const line = (key: string, color: number): void => {
+    const text = t(key);
     const w = textWidth(text, k) + 8 * k;
     const left = Math.max(2, Math.min(out.w - w - 2, x - (w >> 1)));
     veil(out, left, y, w, h, INK.dark, 214);
-    drawText(out, text, left + 4 * k, y + 3 * k, tone, k);
+    drawText(out, text, left + 4 * k, y + 3 * k, color, k);
     y += h + 1;
-  }
+  };
+  if (q.reason !== '') line(q.reason, tone);
+  if (q.blind.filter(Boolean).length > q.blind.length / 2) line('build.turret.blind', INK.text);
   const parts = MATERIALS.filter(m => (q.cost[m] ?? 0) > 0).map(m => ({
     m,
     text: `${q.has(m)}/${q.cost[m]}`,

@@ -1,8 +1,9 @@
-import { STRUCTURES, type StructureKind } from '../data/structures.ts';
+import { BUILD, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import type { Plan } from '../render/ghost.ts';
 import { owned } from '../sim/bag.ts';
 import { canBuild, costOf } from '../sim/build.ts';
 import { Btn, type InputFrame } from '../sim/input.ts';
+import { canBeLit } from '../sim/light.ts';
 import type { Sim } from '../sim/sim.ts';
 import { TILE } from '../world/grid.ts';
 
@@ -10,6 +11,17 @@ import { TILE } from '../world/grid.ts';
 const ARM = 34;
 /** Checking a place is cheap, but not free. */
 const CHECK_EVERY = 0.1;
+
+/** Around a turret, in 32 steps: true where it will see nobody, because no lamp of the base reaches there. */
+function blindSides(sim: Sim, tx: number, ty: number): boolean[] {
+  return Array.from({ length: 32 }, (_, k) => {
+    const a = ((k + 0.5) / 32) * Math.PI * 2;
+    return ![0.4, 0.65, 0.9].some(q => {
+      const r = BUILD.turretRange * q;
+      return canBeLit(sim, (tx + 0.5) * TILE + Math.cos(a) * r, (ty + 0.5) * TILE + Math.sin(a) * r);
+    });
+  });
+}
 
 /**
  * A structure in the hand. Walls snap to the nearest border between two tiles, everything else to a tile.
@@ -31,6 +43,7 @@ export class Placer {
     reason: '',
     cost: {},
     has: () => 0,
+    blind: [],
   };
 
   start(kind: StructureKind | null): void {
@@ -83,6 +96,7 @@ export class Placer {
       plan.cost = costOf(sim.s, kind);
       plan.has = id => owned(sim.s, id);
       plan.reason = p.action ? '' : canBuild(sim, kind, plan.x, plan.y, plan.rot);
+      plan.blind = kind === 'turret' ? blindSides(sim, plan.x, plan.y) : [];
     }
     return plan;
   }
