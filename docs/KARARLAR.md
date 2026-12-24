@@ -1,0 +1,83 @@
+# Kararlar
+
+Yapım metninde yazmayan ya da araştırmada tutmadığı görülen konularda verilen kararlar. Her satır tek karardır; parantezdeki sayı metnin
+bölümüdür. Sayıların tamamı `src/data/` içindedir.
+
+## Işık ve gürültü
+
+- (5) Işığın bedeli **parıltı** ile ödenir: üssün 640 piksel çevresinde yanan dış ışıkların puanı bir sonraki dalganın bütçesini büyütür. Metindeki "en çok %10" kuralında bütün ışıkları yakmak her zaman doğru cevaptı.
+- (5) Üssün 640 piksel çevresindeki ışık yalnız parıltıya, daha uzaktaki ışık yalnız ısıya yazılır; aynı lambanın bedeli iki kez alınmaz.
+- (5) Projektör 1,2 saniyede tam parlar, 0,3 saniyede söner. Sürü kapıya dayandıktan sonra yakan geç kalır.
+- (5) Karanlıkta kalmanın dalgaya indirimi yoktur ve ışık sürünün geliş yönünü değiştirmez; benzetimde ikisi de yeni bir tek doğru yol doğurdu.
+- (5) Işık seviyesi `tepe * (1 - 0,85 * (uzaklık / menzil)^2)` ile hesaplanır, kaynaklar toplanır. Ateşin tepesi elektrikten düşüktür: yakınında zombiyi yavaşlatır, uzağında yalnız karanlığın verdiği hızı geri alır.
+- (5) Hücrenin soğuması sabit değil, içindeki ısının 200'de biridir. Sabit soğumada mum, fener, meşale ve jeneratör hiç ısı bırakmıyordu.
+- (5) Isı 100 olunca hücre 0'a iner ve 150 saniye ısı toplamaz; yoksa çağrılan grubu vurmak yeni grup çağırıyor. Çığırtkan 3. günden önce bu yolla da gelmez.
+- (5) Isının çağırdığı grup 8–14 değil, 4 + 2 × bölge tehlikesi kadardır: itfaiyenin mahallesinde 4, laboratuvarda 14. Gürültünün bedeli bölgeyle büyür, ilk gün oyuncuyu evinin önünde öldürmez.
+- (5) Çalar saat ve korna ısıya saniyede bir kez yazılır.
+- (7) Nöbetçi ve taret karanlıktaki hedefi göremez: ışık 0,15'in altındaysa taret ateş etmez, nöbetçinin menzili 60 piksele iner.
+- (6) Uyuyan zombiye 1,5 saniye fener tutmak onu uyandırır.
+- (4) Projektörlerin şalteri tek tuştadır (Q): jeneratörün 400 piksel çevresinde bütün projektörleri birden açar ya da kapatır. Hatlar V ile açılan panoda tek tek yönetilir; pano zamanı durdurmaz.
+- (8) Jeneratörün yakıtı yüke bağlıdır: 10 güçte metindeki gibi gecede 3, boşta 0,9.
+
+## Oyuncu
+
+- (4) Eğilme C tuşundadır, Ctrl hiçbir işe varsayılan olarak bağlı değildir: Ctrl ile ileri yürümek tarayıcı sekmesini kapatır. İsteyen ayarlardan bağlayabilir.
+- (4) Tuşlar konumlarına göre okunur; Türkçe Q ve F klavyede harfler ayarlarda doğru görünür.
+- (4) Isırık enfeksiyonu 12 değil 8 artırır, 25'in üstünde dakikada 1 artar, altında 0,5 azalır. Metindeki sayılarla ortalama oyuncu 3. günde dönüşüyordu.
+- (4) Uyku yatakta oyun saniyesi başına 0,67 dolar: 40 uyku, dört kat hızla 15 gerçek saniye. Zaman yalnız oyuncu uyurken ve çevresi sakinken dört kat akar.
+- (4) Kanama 30 saniyede kendiliğinden durur.
+- (4) Gündüz ölen oyuncu iki saat sonra uyanır. Gece ölünce kalan sürünün bütçesi 12 ile çarpılıp en zayıf duvarlara hasar olarak işlenir; ölüp geceyi atlamak bedava değildir.
+- (4) En çok üç eski beden kalır ve haritada işaretlidir.
+- (4) Bir yuvaya 10 malzeme sığar (yakıt ve kimyasal 5). 20'lik yığınla bir günün geliri çantayı doldurmuyordu.
+
+## Dünya
+
+- (2) Işık kuralı ilk dakikada öğretilir: ilk Aylak, garajın karanlık ucundadır. Zamanlar metindeki gibidir (gün 12 dakika, ilk gece 7.30'da).
+- (6) İlk tabanca bakkalın tezgâhında kesindir. İlk antibiyotik çarşı eczanesinde, ikincisi okul revirinde kesindir.
+- (6) Penceresiz odalardaki dolaplar boş çıkmaz ve bir eşya fazla verir.
+- (6) Oyuncuya 900 pikselden uzak bölgelerin zombileri yalnız sayı olarak tutulur; bölge her şafakta eksiğinin %60'ını geri alır.
+- (2) İtfaiyenin garaj önü araç, bank ve molozdan boş tutulur; kamyonet onarılınca çıkacak yol hazırdır.
+- (9) Şafakta panoda üç iş görünür, haritada bayrakla işaretlenir; her biri bir bölge ve kesin bir ödül söyler, akşama kadar geçerlidir.
+
+## Zombiler ve geceler
+
+- (7) Aylak 60 can ve 1 maliyet yerine 30 can ve 0,5 maliyettir. Toplam can aynı, kalabalık iki katıdır; ışıkta bir vuruş, karanlıkta iki vuruş eder.
+- (7) Tükürükçü 150 pikselden atar, asidi en az 1 saniye havada kalır ve düşeceği yer halkayla görünür. Kaç tükürükçü olursa olsun havada en çok iki asit bulunur.
+- (7) Tablodaki eksik geceler (2, 4, 7, 9) dolduruldu ve bütçeler gerçek oyunu oynayan botla ayarlandı; eski ve yeni değerler `docs/DENGE.md` içindedir. Metindeki sayılarla en zor gece final değil 9. geceydi.
+- (7) Aylağın bütçedeki ağırlığı 100'dür, öteki türler onun yanında seyrek gelir; yoksa ucuz türler sürüyü tek tipe çevirir.
+- (7) Dev yalnız gecenin son dalgalarında ve bir dalgada en çok bir tane gelir: 6. ve 7. gecede 1, 8. gecede 2, 9. ve 10. gecede 3, sonra 4.
+- (7) Üssün gündüz belirgin biçimde gürültülü bırakılan yanı, gecenin ilk iki dalgasının geldiği yan olur. Bot bunu sürüyü projektörün önüne çekmek için denedi, kazancı ölçüm payını aşmadı.
+- (7) Alacakaranlıkta oyuncuya yakın bölgelerde yatanlar da uyanır; geç dönen, yolda sürüyle karşılaşır.
+- (7) Bir gecede ilk kez görülen tür, o gecenin son dalgasında kesin vardır.
+- (7) Sonsuz modda gece bütçesi 30.000'de durur; sahne o noktadan çok önce doludur.
+- (7) Yakın dövüş vuruşu oyuncunun kendi duvarlarının üstünden geçer. Mermi de kendi duvarlarından, pencereden ve açık kapıdan geçer.
+- (7) Çoban, canı dörtte üçe, yarıya ve dörtte bire inince kükrer ve üssün sigortasını attırır.
+- (7) Son dalga temizlenip çevre durulunca oyuncu yatağa girebilir; zaman yalnız o uyurken hızlanır. Gecenin son 30 saniyesinde gökyüzü ağarır.
+- (7) Şafakta kalan sürü dağılır, en yakın bölgenin uyuyanlarına katılır.
+- (7) Gece üste olmayan oyuncu için de sürü üsse gider; dalgaların bir kısmı onun izini sürer. 10. gece hedef oyuncudur.
+- (3) Zırhlı, resmî bir üniforma değil hurda demirden zırh ve kaynakçı maskesi taşır.
+
+## Üretim ve üs
+
+- (8) Üs, "burası üssüm" denen yatağın çevresindeki 384 pikselliktir. Bina değiştirmek günde bir kez, gündüz yapılır.
+- (8) Sandık, kamp ateşi, meşale ayağı, mızrak, yay, çalar saat, silah feneri ve büyük şarjör için tarif eklendi; metinde adları geçiyor, kaynakları yoktu.
+- (8) Dikenli tel 4 değil 2 metal, 40 çivi 2 değil 1 metaldir; balta 45 yerine 48 vurur ve bir Koşar'ı tek vuruşta indirir.
+- (8) 16 tabanca mermisi 1 metal ve 1 kimyasaldır (metinde 10); 4 fişekle aynı hasarı verir.
+- (8) Günlük metal geliri 28 değil 45, kimyasal 3 değil 5, odun 60 değil 50'dir. Metindeki gelir, metindeki donanıma yetmiyordu.
+- (9) Zombi puanı kimin öldürdüğüne bakmaz: tuzakla ve taretle savunan oyuncu da seviye atlar.
+- (9) İlk günün on iki dersi birlikte tek seviye eder, hikâyenin her adımı 80 puandır. Dersler adım kadar puan verince ilk dövüşün ortasında yetenek kartı açılıyordu.
+
+## Kayıt
+
+- (11) Şafak ve elle kaydın yanında bir **askı kaydı** vardır: oyun 10 saniyede bir ve sekme gizlenirken durumu yazar, dönünce kaldığı yerden açar. Tek Can ve Günün Tohumu'nda da çalışır.
+- (11) Askı kaydı IndexedDB'nin yanında localStorage'a da yazılır; Safari kapanırken IndexedDB'ye yazmayı kaybediyor.
+
+## Görüntü, ad ve haklar
+
+- (3) Işık katmanı tarayıcının `multiply` karışımı yerine yazılımla, piksel başına ve 4 x 4 titretmeyle hesaplanır; geçişler bulanık değil piksellidir ve duvarlar kendi önlerindeki ışığı alır.
+- (3) Nesneler y sırasıyla değil piksel başına yükseklikle örtüşür; aynı sonucu sıralama hatası olmadan verir.
+- (10) İlk yardım işareti yeşil üstünde beyaz artıdır. Beyaz üstünde kırmızı haç uluslararası sözleşme ve 7598 sayılı Kanun ile korunur.
+- (2) Oyunda bayrak, devlet büyüğü, kurum ve marka adı, dinî metin yoktur; İTFAİYE, HASTANE, OKUL gibi düz sözcükler vardır.
+- (1) Alt başlık: **Son Şalter**. "Zifir" adında birkaç küçük oyun var, alt başlık karışmayı önler.
+- (10) Yanıp sönen ışık saniyede üçten azdır. Ayarlardan bütün parlamalar ve sarsıntı ayrı ayrı kapanır.
+- (10) Başlık resminin yazı tarafı karartılır; arkada itfaiyenin gerçek avlusu, oyunun kendi çizim motoruyla canlı durur.
