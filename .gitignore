@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.vitest/
+test-results/
+playwright-report/
+.DS_Store
+._*
+*.log
+.env*
+# private planning notes (Turkish), never published
+plans/
