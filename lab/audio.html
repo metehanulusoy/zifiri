@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sound lab</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px 20px 60px;
+        background: #14121e;
+        color: #d8d2c4;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+      h2 {
+        margin: 22px 0 6px;
+        font-size: 14px;
+        color: #e8a33d;
+      }
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        align-items: center;
+        padding: 10px 0;
+        background: #14121e;
+        border-bottom: 1px solid #3a3550;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      button {
+        padding: 5px 10px;
+        border: 1px solid #4a4464;
+        border-radius: 4px;
+        background: #231f33;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: #e8a33d;
+        outline: none;
+      }
+      button[aria-pressed='true'] {
+        background: #e8a33d;
+        color: #14121e;
+      }
+      button small {
+        opacity: 0.65;
+      }
+      label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      canvas {
+        width: 100%;
+        height: 110px;
+        background: #0c0b13;
+        image-rendering: pixelated;
+      }
+      output {
+        min-height: 1.5em;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sound lab</h1>
+    <div class="bar" id="bar"></div>
+    <canvas id="wave" width="1200" height="110"></canvas>
+    <output id="info">Click any button. The first click also starts the audio device.</output>
+    <div id="lists"></div>
+    <script type="module" src="./audio.ts"></script>
+  </body>
+</html>
