@@ -107,7 +107,8 @@ const player = obj<Player>({
   rollY: point,
   safe: amount,
   vault: maybe(obj({ x0: point, y0: point, x1: point, y1: point, t: amount })),
-  action: maybe(obj({ kind: word, id: amount, t: amount, total: amount, slot: int(-1, 120) })),
+  // The site of a building action is a place and a kind in one number, up to eight million.
+  action: maybe(obj({ kind: word, id: count, t: amount, total: amount, slot: int(-1, 120) })),
   focus: maybe(obj({ kind: word, id: amount, x: point, y: point, label: word, arg: word, hold: amount })),
   slots: list(maybe(stack), 120, BAG.hot),
   hot: int(0, BAG.hot - 1),

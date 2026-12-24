@@ -8,6 +8,7 @@ import { Btn, idleInput } from '../../src/sim/input.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { MAX_ZOMBIES, SAVE_VERSION, type GameState } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
+import { TILE } from '../../src/world/grid.ts';
 import { HOUSE, order, place, run, testSim, testWorld } from '../helpers.ts';
 
 type Loose = Record<string, unknown>;
@@ -161,6 +162,17 @@ describe('saved game', () => {
 
   it('stays small', () => {
     expect(pack(PLAYED.s).length).toBeLessThan(60_000);
+  });
+
+  it('can be read again when it was made in the middle of building', () => {
+    const sim = testSim();
+    sim.s.player.slots[8] = { id: 'wood', n: 20 };
+    sim.s.player.slots[9] = { id: 'metal', n: 5 };
+    const at = { x: Math.floor(sim.s.player.x / TILE) + 1, y: Math.floor(sim.s.player.y / TILE) };
+    order(sim, { type: 'build', kind: 'chest', ...at, rot: 0 });
+    run(sim, 5);
+    expect(sim.s.player.action?.kind).toBe('build');
+    expect(unpack(pack(sealState(sim)))).toHaveProperty('player.action.id', sim.s.player.action!.id);
   });
 
   it('goes on after loading', () => {
