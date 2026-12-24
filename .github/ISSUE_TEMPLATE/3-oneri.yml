@@ -1,0 +1,22 @@
+name: Öneri
+description: Oyun nasıl daha iyi olur?
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Ne olsun?
+      placeholder: Bakkalın önündeki bisiklete binince zili de çalabilelim.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Oynarken neyi değiştirir?
+      description: Hangi anda aklına geldi? Bugün o anda ne yapıyorsun?
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        Bütün çizimler, sesler ve metinler bu oyun için yapılır. Başka bir oyundan alınmış görsel, müzik ya da ad önerme lütfen.

@@ -1,0 +1,52 @@
+name: Hata bildir
+description: Bir şey olması gerektiği gibi değilse
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Ne oldu?
+      description: Ne gördün, onun yerine ne bekliyordun?
+      placeholder: Kamyonetten inince duvarın içinde kaldım, dışarı çıkamadım.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Nasıl yeniden olur?
+      description: Bilmiyorsan boş bırak.
+      placeholder: |
+        1. Kamyoneti fırının duvarına yasla
+        2. E ile in
+  - type: input
+    id: version
+    attributes:
+      label: Sürüm
+      description: Ana menünün sağ alt köşesinde yazar.
+      placeholder: 1.0.0
+  - type: dropdown
+    id: device
+    attributes:
+      label: Neyle oynuyordun?
+      options:
+        - Bilgisayar
+        - Telefon
+        - Tablet
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Cihaz ve tarayıcı
+      placeholder: iPhone 15, Safari 26
+  - type: input
+    id: town
+    attributes:
+      label: Kaçıncı gün, saat kaç?
+      description: Kasaba kodunu biliyorsan onu da ekle. Sonuç sayfasında ve paylaşım kartında yazar.
+      placeholder: 4. gün 14.20, YA
+  - type: textarea
+    id: files
+    attributes:
+      label: Ekran görüntüsü ya da kayıt dosyası
+      description: Dosyaları buraya sürükleyebilirsin. Kayıt dosyasını ana menüdeki Kayıtlar sayfasından, "Dosyaya al" düğmesiyle alırsın.

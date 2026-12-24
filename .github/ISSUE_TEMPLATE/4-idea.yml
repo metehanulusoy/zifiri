@@ -1,0 +1,22 @@
+name: Idea
+description: How could the game be better?
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      placeholder: Let us ring the bell of the bicycle in front of the grocery.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it change while playing?
+      description: When did you think of it, and what do you do in that moment today?
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        All drawings, sounds and texts are made for this game. Please do not suggest pictures, music or names taken from other games.

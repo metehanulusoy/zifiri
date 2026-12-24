@@ -1,0 +1,52 @@
+name: Report a bug
+description: Something does not work the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+      placeholder: I got out of the truck and was stuck inside the wall.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it happen again?
+      description: Leave this empty if you do not know.
+      placeholder: |
+        1. Park the truck against the wall of the bakery
+        2. Get out with E
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is written in the lower right corner of the main menu.
+      placeholder: 1.0.0
+  - type: dropdown
+    id: device
+    attributes:
+      label: What did you play on?
+      options:
+        - Computer
+        - Phone
+        - Tablet
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, Safari 26
+  - type: input
+    id: town
+    attributes:
+      label: Which day, what time?
+      description: Add the town code if you know it. It is on the result page and on the card you can share.
+      placeholder: Day 4, 14:20, YA
+  - type: textarea
+    id: files
+    attributes:
+      label: Screenshot or save file
+      description: You can drop files here. The Saves page of the main menu gives you the save with "Save to file".
