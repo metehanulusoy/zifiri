@@ -1,0 +1,52 @@
+import { SIZE, type World } from '../world/grid.ts';
+import type { Sim } from './sim.ts';
+
+const CELL = 64;
+const COLS = SIZE / CELL;
+
+interface Index {
+  world: World;
+  start: Int32Array;
+  items: Int32Array;
+}
+
+let index: Index | null = null;
+
+function build(w: World): Index {
+  const n = COLS * COLS;
+  const start = new Int32Array(n + 1);
+  const cellOf = (i: number): number => {
+    const p = w.props[i];
+    const cx = Math.min(COLS - 1, Math.max(0, Math.floor(p.x / CELL)));
+    return Math.min(COLS - 1, Math.max(0, Math.floor(p.y / CELL))) * COLS + cx;
+  };
+  for (let i = 0; i < w.props.length; i++) start[cellOf(i) + 1]++;
+  for (let c = 0; c < n; c++) start[c + 1] += start[c];
+  const fill = start.slice();
+  const items = new Int32Array(w.props.length);
+  for (let i = 0; i < w.props.length; i++) items[fill[cellOf(i)]++] = i;
+  return { world: w, start, items };
+}
+
+/** Calls `visit` for every prop whose middle lies within r of the point. Props never move, so a fixed grid does. */
+export function propsNear(
+  sim: Sim,
+  x: number,
+  y: number,
+  r: number,
+  visit: (prop: number, d2: number) => void,
+): void {
+  if (index?.world !== sim.world) index = build(sim.world);
+  const { start, items } = index;
+  const x1 = Math.min(COLS - 1, Math.floor((x + r) / CELL));
+  const y1 = Math.min(COLS - 1, Math.floor((y + r) / CELL));
+  for (let cy = Math.max(0, Math.floor((y - r) / CELL)); cy <= y1; cy++)
+    for (let cx = Math.max(0, Math.floor((x - r) / CELL)); cx <= x1; cx++) {
+      const c = cy * COLS + cx;
+      for (let k = start[c]; k < start[c + 1]; k++) {
+        const p = sim.world.props[items[k]];
+        const d2 = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+        if (d2 <= r * r) visit(items[k], d2);
+      }
+    }
+}

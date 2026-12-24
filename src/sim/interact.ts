@@ -1,0 +1,112 @@
+import { clamp } from '../core/dmath.ts';
+import { PLAYER } from '../data/player.ts';
+import { sees } from '../world/cast.ts';
+import { EDGE_BLOCKS } from '../world/grid.ts';
+import { Btn } from './input.ts';
+import { Ev } from './bus.ts';
+import { isInner } from './hurt.ts';
+import type { Deed, Sim, System } from './sim.ts';
+import type { Focus } from './state.ts';
+import { DT } from './time.ts';
+
+let deeds = new Map<string, Deed>();
+
+/** Called once with all systems; collects everything the player can do near something. */
+export function collectDeeds(systems: readonly System[]): void {
+  deeds = new Map(systems.flatMap(s => s.deeds ?? []).map(d => [d.kind, d]));
+}
+
+/** Walls between the player and a thing keep hands off; doors and windows themselves are fine. */
+export function withinReach(sim: Sim, x: number, y: number, reach: number = PLAYER.reach): boolean {
+  const { player: p } = sim.s;
+  const dx = x - p.x;
+  const dy = y - p.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d > reach) return false;
+  if (d < 12) return true;
+  // Look at a point a little before the thing, so furniture against a wall still counts.
+  const k = (d - 9) / d;
+  return sees(sim.world, p.x, p.y, p.x + dx * k, p.y + dy * k, EDGE_BLOCKS);
+}
+
+function look(sim: Sim): Focus | null {
+  const { player: p } = sim.s;
+  let best: (Focus & { rank: number }) | null = null;
+  let score = Infinity;
+  for (const d of deeds.values()) {
+    const f = d.find(sim, p.x, p.y, PLAYER.reach);
+    if (!f) continue;
+    const dx = f.x - p.x;
+    const dy = f.y - p.y;
+    const v = f.rank * 1000 + Math.sqrt(dx * dx + dy * dy);
+    if (v < score) {
+      score = v;
+      best = f;
+    }
+  }
+  if (!best) return null;
+  const { rank: _rank, ...focus } = best;
+  return focus;
+}
+
+/** The interact key: finds what is near, counts the holding time and does the deed. */
+export const interact: System = {
+  name: 'interact',
+  init(sim) {
+    sim.s.player.focus = null;
+  },
+  step(sim) {
+    const { s, input } = sim;
+    const { player: p } = s;
+    const free = p.mode === 'free' && p.vehicle < 0;
+    const working = p.action?.kind.startsWith('deed:') ?? false;
+    if (!free && !working) {
+      p.focus = null;
+      return;
+    }
+    if (working) {
+      const a = p.action!;
+      const deed = deeds.get(a.kind.slice(5));
+      const held = (input.buttons & Btn.Interact) !== 0;
+      const f = p.focus;
+      if (
+        !deed ||
+        !held ||
+        !f ||
+        !withinReach(sim, f.x, f.y, PLAYER.reach + 10) ||
+        deed.during?.(sim, a.id) === false
+      ) {
+        p.action = null;
+        p.mode = 'free';
+        return;
+      }
+      a.t = clamp(a.t + DT, 0, a.total);
+      if (a.t < a.total) return;
+      p.action = null;
+      p.mode = 'free';
+      deed.done(sim, a.id);
+      return;
+    }
+    if (s.tick % 4 === 0 || (sim.pressed & Btn.Interact) !== 0) p.focus = look(sim);
+    if ((sim.pressed & Btn.Interact) === 0 || !p.focus) return;
+    const f = p.focus;
+    const deed = deeds.get(f.kind);
+    if (!deed) return;
+    if (f.hold <= 0) {
+      deed.done(sim, f.id);
+      return;
+    }
+    p.action = { kind: 'deed:' + f.kind, id: f.id, t: 0, total: f.hold, slot: -1 };
+    p.mode = 'act';
+    if (f.kind === 'search') sim.bus.emit(Ev.SearchStart, f.x, f.y);
+  },
+  on: {
+    [Ev.Hurt](sim, e) {
+      const { player: p } = sim.s;
+      if (p.mode === 'act' && !isInner(sim.bus.c(e))) {
+        p.mode = 'free';
+        p.action = null;
+      }
+    },
+  },
+};
