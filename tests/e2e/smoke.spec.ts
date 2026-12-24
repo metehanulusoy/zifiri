@@ -36,7 +36,8 @@ test('plays for a minute and goes on where it was left', async ({ page, hasTouch
   await expect(again).toBeVisible();
   if (hasTouch) await again.tap();
   else await again.click();
-  await running(page);
+  // Whoever left with a cupboard open comes back to an open cupboard, so a page may well be there.
+  await page.waitForFunction(() => Boolean(window.zifiri?.sim));
   const back = await look(page);
   expect({ seed: back.seed, day: back.day }).toEqual({ seed: last.seed, day: last.day });
   expect(back.tick).toBeGreaterThanOrEqual(last.tick);
