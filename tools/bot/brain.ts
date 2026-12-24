@@ -1,8 +1,6 @@
 import { Rng } from '../../src/core/rng.ts';
 import { TICKS } from '../../src/data/game.ts';
-import { BAG } from '../../src/data/items.ts';
 import { WAVES } from '../../src/data/nights.ts';
-import { WEAPONS, type WeaponId } from '../../src/data/weapons.ts';
 import { LIGHT_RULE, ZOMBIE_KINDS, type ZombieKind } from '../../src/data/zombies.ts';
 import { countIn } from '../../src/sim/bag.ts';
 import { magSize } from '../../src/sim/guns.ts';
@@ -16,15 +14,15 @@ import { EDGE_BULLET, MAP, TILE, type Building } from '../../src/world/grid.ts';
 import { forMe, forThem, NEVER, SPAN, type Steps } from './ground.ts';
 import { Harm } from './harm.ts';
 import { Lamps } from './lamps.ts';
-import { GRADE, type Level, type LightHabit } from './skill.ts';
+import { Pockets } from './pockets.ts';
+import { gap, isPressed } from './roll.ts';
+import { GRADE, NERVE, type Level, type LightHabit } from './skill.ts';
 
 const HITS = { lit: 0.72, dim: 0.58, dark: 0.42 } as const;
 const REACT = [0.2, 0.6] as const;
 /** Aimed shots per second of an average player. */
 const PACE = { pistol: 3, shotgun: 1 } as const;
 const GUN_RANGE = { pistol: 165, shotgun: 72 } as const;
-
-const isBlade = (id?: string): boolean => WEAPONS[id as WeaponId]?.type === 'melee';
 
 /** Steps of half a tile that count as being at arm's length. */
 const CLOSE = 9;
@@ -48,6 +46,7 @@ export class Bot {
   private readonly sim: Sim;
   private readonly rng: Rng;
   private readonly grade: number;
+  private readonly nerve: number;
   private readonly lamps: Lamps;
   private readonly house: Building;
   private readonly mine: Steps = forMe();
@@ -56,6 +55,7 @@ export class Bot {
   private prey = -1;
   private readyAt = 0;
   private shotAt = 0;
+  private rollAt = 0;
   private goal = -1;
   private flee = false;
   /** Zombies that could be here in a few steps without breaking anything. */
@@ -64,11 +64,14 @@ export class Bot {
   /** Those that could spit at a place, apart from the one that is being shot at. */
   private readonly spitters: [number, number][] = [];
   private readonly harm = new Harm();
+  private readonly pockets: Pockets;
 
   constructor(sim: Sim, level: Level, habit: LightHabit, seed: number) {
     this.sim = sim;
     this.rng = new Rng(seed, 'bot');
     this.grade = GRADE[level];
+    this.nerve = NERVE[level];
+    this.pockets = new Pockets(sim);
     this.lamps = new Lamps(sim, level, habit, this.rng);
     const { base } = sim.s;
     const id = sim.world.building[Math.floor(base.y / TILE) * MAP + Math.floor(base.x / TILE)];
@@ -143,7 +146,7 @@ export class Bot {
       this.prey = best;
       this.readyAt = sim.s.tick + Math.round((this.rng.range(...REACT) / this.grade) * TICKS);
     }
-    const bold = this.shells() > 0 ? 4 : 3;
+    const bold = this.pockets.shells() > 0 ? 4 : 3;
     this.flee = this.loose >= bold || (this.loose > 0 && p.hp < 40);
     this.goal = this.flee ? this.refuge() : this.post();
     // Nowhere better to go: then with the back to the wall.
@@ -179,7 +182,7 @@ export class Bot {
     const { zombies: z } = sim.s;
     const x = z.x[prey];
     const y = z.y[prey];
-    const want = this.shotsLeft() > 0 ? 62 : 24;
+    const want = this.pockets.shotsLeft() > 0 ? 62 : 24;
     let best = -1;
     let score = Infinity;
     for (let i = 0; i < SPAN * SPAN; i++) {
@@ -226,8 +229,8 @@ export class Bot {
 
   private walk(f: InputFrame): void {
     const { sim, mine, goal, prey } = this;
-    const { player: p, zombies: z, tick } = sim.s;
-    if (this.dodge(f)) return;
+    const { player: p, zombies: z } = sim.s;
+    if (this.dodge(f) || this.slip(f)) return;
     if (!this.flee && prey >= 0) {
       const d = this.far(prey);
       // Out of its arms, but near enough to strike.
@@ -246,8 +249,20 @@ export class Bot {
     this.stepTo(f, goal);
     if (f.mx === 0 && f.my === 0) return;
     if (this.flee && p.stamina > 15) f.buttons |= Btn.Run;
-    if (this.flee && this.loose > 0 && p.stamina > 60 && tick % 50 === 0 && prey >= 0 && this.far(prey) < 20)
-      f.buttons |= Btn.Roll;
+  }
+
+  /** Surrounded: rolls through the thinnest part of the crowd. Nothing else gets through one. */
+  private slip(f: InputFrame): boolean {
+    const { sim, rng } = this;
+    const { player: p, tick } = sim.s;
+    if (tick < this.rollAt || p.mode !== 'free' || p.stamina < 30 || !isPressed(sim)) return false;
+    this.rollAt = tick + 24;
+    if (!rng.chance(this.nerve)) return false;
+    const way = gap(sim, (x, y) => (this.harm.at(x, y, 6) ? Infinity : this.inside(x, y) ? 0 : 2));
+    if (!way) return false;
+    [f.mx, f.my] = way;
+    f.buttons |= Btn.Roll;
+    return true;
   }
 
   /** Steps aside when acid is about to land here, and out of a puddle. */
@@ -277,33 +292,11 @@ export class Bot {
     f.my = (y - p.y) / d;
   }
 
-  private slotOf(id: string): number {
-    return this.sim.s.player.slots
-      .slice(0, BAG.hot)
-      .findIndex(q => (id === 'blade' ? isBlade(q?.id) : q?.id === id));
-  }
-
-  private shells(): number {
-    const { slots } = this.sim.s.player;
-    const i = this.slotOf('shotgun');
-    return i < 0 ? 0 : countIn(slots, 'shells') + (slots[i]!.mag ?? 0);
-  }
-
-  private rounds(): number {
-    const { slots } = this.sim.s.player;
-    const i = this.slotOf('pistol');
-    return i < 0 ? 0 : countIn(slots, 'ammo9') + (slots[i]!.mag ?? 0);
-  }
-
-  private shotsLeft(): number {
-    return this.rounds() + this.shells();
-  }
-
   /** Is a blow the better answer to the prey? */
   private blunt(): boolean {
     const { prey, loose } = this;
     const { player: p } = this.sim.s;
-    if (this.shotsLeft() === 0) return true;
+    if (this.pockets.shotsLeft() === 0) return true;
     const k = this.kind(prey);
     const small = k === 'walker' || k === 'crawler' || k === 'runner' || k === 'screamer';
     return small && loose <= 2 && p.stamina > 14 && this.far(prey) < 34;
@@ -314,20 +307,20 @@ export class Bot {
     const { player: p, zombies: z } = sim.s;
     const d = this.far(prey);
     if (this.blunt() && (this.loose > 0 || strikes(sim, p.x, p.y, z.x[prey], z.y[prey]))) return 'blade';
-    const shells = this.shells();
+    const shells = this.pockets.shells();
     if (shells > 0 && d < GUN_RANGE.shotgun) {
       let crowd = 0;
       for (let i = 0; i < z.n && crowd < 4; i++)
         if (z.alive[i] === 1 && (z.x[i] - z.x[prey]) ** 2 + (z.y[i] - z.y[prey]) ** 2 < 24 ** 2) crowd++;
-      if (crowd >= 3 || this.kind(prey) === 'giant' || this.rounds() === 0) return 'shotgun';
+      if (crowd >= 3 || this.kind(prey) === 'giant' || this.pockets.rounds() === 0) return 'shotgun';
     }
-    return this.rounds() > 0 ? 'pistol' : shells > 0 ? 'shotgun' : 'blade';
+    return this.pockets.rounds() > 0 ? 'pistol' : shells > 0 ? 'shotgun' : 'blade';
   }
 
   /** A bottle for the thickest crowd, as long as nothing of one's own stands in it. */
   private lob(f: InputFrame): boolean {
     const { player: p, zombies: z, structures, tick } = this.sim.s;
-    const slot = this.slotOf('molotov');
+    const slot = this.pockets.slotOf('molotov');
     if (slot < 0) {
       this.crowd = null;
       return false;
@@ -384,7 +377,7 @@ export class Bot {
     f.ay = dy;
     if (p.action) return;
     const arm = this.choose();
-    const slot = this.slotOf(arm);
+    const slot = this.pockets.slotOf(arm);
     if (slot >= 0 && slot !== p.hot) {
       if (tick % 6 === 0) f.cmds.push({ type: 'slot', i: slot });
       return;
@@ -416,7 +409,7 @@ export class Bot {
     const { player: p, tick } = this.sim.s;
     if (tick % 30 !== 0 || p.reload > 0 || p.action) return;
     for (const id of ['pistol', 'shotgun'] as const) {
-      const i = this.slotOf(id);
+      const i = this.pockets.slotOf(id);
       const gun = i < 0 ? null : p.slots[i];
       const spare = countIn(p.slots, id === 'pistol' ? 'ammo9' : 'shells');
       if (!gun || spare === 0 || (gun.mag ?? 0) >= magSize(gun) * 0.7) continue;

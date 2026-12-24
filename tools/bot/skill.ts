@@ -7,6 +7,9 @@ export type LightHabit = 'timed' | 'on' | 'off' | 'torch';
  */
 export const GRADE: Record<Level, number> = { novice: 0.8, average: 1, expert: 1.2 };
 
+/** How often somebody who is surrounded thinks of rolling through the gap instead of running into a corner. */
+export const NERVE: Record<Level, number> = { novice: 0.2, average: 0.5, expert: 0.9 };
+
 /** Seconds between the warning of a wave and the hand on the switch. */
 export const LAG: Record<Level, readonly [number, number]> = {
   novice: [0, 0],

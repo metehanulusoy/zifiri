@@ -1081,7 +1081,7 @@ TypeScript (`strict`), Vite, Canvas 2D ve WebAudio. Oyunun çalışması için d
 - **Duman:** Playwright oyunu açsın, 60 saniye oynasın, konsolda hata olmadığını görsün. Gündüz, gece, iç mekân ve çanta için ekran görüntüsü alsın; dikey telefon boyutunda yinelesin. ◆ Aynı testler WebKit ile de koşar. Kaldığı yerden sürme, paylaşım kartı, internetsiz açılış, “Yenile” düğmesi ve her tarayıcıda aynı kasaba da sınanır.
 - **Geliştirici adresi:** `?seed=1234&day=5&debug=1` kare süresini, zombi sayısını, ısıyı, gerilimi ve akış oklarını göstersin. ◆ `hour=0..23` saati de seçer.
 
-Ortalama bot şöyle oynasın: isabeti ışıkta yüzde 72, loşta 58, karanlıkta 42; tepki süresi 0,2 ile 0,6 saniye arası. Usta bot bundan yüzde 20 iyi, acemi bot yüzde 20 kötüdür. ◆ Projektörleri dalga uyarısından sonra ortalama bot 0,5 ile 2,5, usta bot 0,5 ile 1,2 saniyede yakar.
+Ortalama bot şöyle oynasın: isabeti ışıkta yüzde 72, loşta 58, karanlıkta 42; tepki süresi 0,2 ile 0,6 saniye arası. Usta bot bundan yüzde 20 iyi, acemi bot yüzde 20 kötüdür. ◆ Projektörleri dalga uyarısından sonra ortalama bot 0,5 ile 2,5, usta bot 0,5 ile 1,2 saniyede yakar. Çevresi sarılınca takla atıp aradan çıkmayı acemi yüzde 20, ortalama yüzde 50, usta yüzde 90 olasılıkla akıl eder.
 
 ## 12. GitHub deposu ve yayın
 
