@@ -52,6 +52,8 @@ export interface Settings {
   toggleCrouch: boolean;
   toggleHold: boolean;
   leftHanded: boolean;
+  /** Play on the whole screen; asked for with every start, because a browser forgets it. */
+  fullScreen: boolean;
   /** Sounds in words: none, what is dangerous, or everything. */
   subtitles: 'off' | 'danger' | 'all';
   noiseRing: boolean;
@@ -85,6 +87,7 @@ export function defaultSettings(lang: 'tr' | 'en' = 'tr', calm = false, small = 
     toggleCrouch: true,
     toggleHold: false,
     leftHanded: false,
+    fullScreen: small,
     subtitles: 'danger',
     noiseRing: true,
     autoSwitch: 'easy',

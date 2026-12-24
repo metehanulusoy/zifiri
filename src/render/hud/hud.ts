@@ -32,6 +32,8 @@ export interface HudView {
   inset: { top: number; right: number; bottom: number; left: number };
   time: number;
   placing: boolean;
+  /** Three, two, one before the game goes on after a pause, else 0. */
+  count?: number;
   /** How bright the picture is behind the day and the clock, 0..1: snow swallows letters. */
   bright: number;
   key(action: ActionId): string;
@@ -83,6 +85,13 @@ export class Hud {
     if (p.vehicle >= 0) this.dash(v);
     else this.ammo(v);
     if (v.placing) this.hints(v);
+    if (v.count) {
+      // Below the player's feet: news, captions and the names of things have the rest of the picture.
+      const text = String(v.count);
+      const k = s.h > s.w ? 3 : 5;
+      const y = s.h > s.w ? this.slots.y - 7 * k - 6 : Math.round(s.h * 0.6);
+      drawText(s, text, (s.w - textWidth(text, k)) >> 1, y, INK.text, k, INK.dark);
+    }
   }
 
   /** The parts of the display that are taken, for the signs at the rim. */

@@ -180,13 +180,16 @@ export class Screen {
     } else style.display = 'none';
   }
 
-  /** `key` names the button of an action, `placing` is true while a structure hangs on the pointer. */
-  display(sim: Sim, dt: number, time: number, placing: boolean, key: (a: ActionId) => string): void {
+  /**
+   * `key` names the button of an action, `placing` is true while a structure hangs on the pointer, `count` is the
+   * number that is counted down before the game goes on.
+   */
+  display(sim: Sim, dt: number, time: number, placing: boolean, count: number, key: (a: ActionId) => string): void {
     const { stage, hud, glass, layout } = this;
     if (!stage) return;
     this.hudT += dt;
     const { player: p } = sim.s;
-    const now = `${p.hp | 0}/${p.hot}/${p.reload > 0 ? 1 : 0}/${p.slots[p.hot]?.mag ?? 0}/${placing ? 1 : 0}/${p.mode}`;
+    const now = `${p.hp | 0}/${p.hot}/${p.reload > 0 ? 1 : 0}/${p.slots[p.hot]?.mag ?? 0}/${placing ? 1 : 0}/${p.mode}/${count}`;
     if (now === this.hudKey && this.hudT < HUD_EVERY) return;
     this.hudKey = now;
     this.hudT = 0;
@@ -196,7 +199,7 @@ export class Screen {
     const { bright, inset } = this;
     const css = this.hs / this.dpr;
     const corner = { w: Math.ceil(this.layout.corner.w / css), h: Math.ceil(this.layout.corner.h / css) };
-    hud.draw({ sim, cam, touch, css, corner, inset, time, placing, bright, key });
+    hud.draw({ sim, cam, touch, css, corner, inset, time, placing, count, bright, key });
     show(glass, hud.s.px, hud.s.w, hud.s.h);
   }
 

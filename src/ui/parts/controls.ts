@@ -12,6 +12,9 @@ const labelOf = (key: string): Child[] => [
   hasText(key + '.d') && h('span', 'ctl-more', t(key + '.d')),
 ];
 
+/** Something that cannot be set here, only told. */
+export const notice = (key: string): HTMLElement => h('div', 'ctl', h('span', 'ctl-text', ...labelOf(key)));
+
 /** A rocker switch. It says on or off in words, because its position alone would not be enough. */
 export function flip(key: string, on: boolean, set: (on: boolean) => void): HTMLElement {
   const word = h('span', { class: 'flip-word cap', at: { 'aria-hidden': 'true' } });

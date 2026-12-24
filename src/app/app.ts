@@ -24,10 +24,11 @@ import { Backdrop } from './backdrop.ts';
 import type { AimContext, App, Input, SaveStore } from './contracts.ts';
 import { DebugView } from './debug.ts';
 import { AutoSwitch } from './autoswitch.ts';
-import { shakeHands } from './feel.ts';
+import { isHunted, shakeHands } from './feel.ts';
 import { Governor } from './governor.ts';
 import { keepSettings, loadSettings } from './keep.ts';
 import { Keeper } from './keeper.ts';
+import { armBack, disarmBack, fillScreen, onBack, stayAwake } from './phone.ts';
 import { Placer } from './placer.ts';
 import type { Settings } from './settings.ts';
 import { clearSuspend } from './suspend.ts';
@@ -37,6 +38,8 @@ const CROWD = { large: 300, small: 120 } as const;
 const PICTURE = { w: 192, h: 108 } as const;
 /** The picture leans this far towards the aim, world pixels. */
 const LEAN = { mouse: 48, touch: 26, share: 0.22 } as const;
+/** Three, two, one: seconds until the game moves again when somebody is waiting on the other side of the pause. */
+const BREATH = 1.8;
 
 const pause = (): Promise<void> => new Promise(r => setTimeout(r, 0));
 
@@ -64,6 +67,8 @@ export class Game implements App {
   private backdrop: Backdrop | null = null;
   private debug: DebugView | null = null;
   private time = 0;
+  /** Seconds for which the picture stands still after a pause in the middle of a fight. */
+  private breath = 0;
   private busy = false;
   /** What the last ticks said, for the tests and the developer view. */
   readonly stats = { frames: 0, steps: 0, draw: 0, step: 0 };
@@ -156,6 +161,7 @@ export class Game implements App {
   async start(options: NewGame, slot: number): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    void fillScreen(this.settings.fullScreen);
     try {
       // One picture, so that "loading" is on the screen before the town is built.
       await pause();
@@ -172,6 +178,7 @@ export class Game implements App {
   async resume(slot: number): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
+    void fillScreen(this.settings.fullScreen);
     try {
       const found = await this.saves.read(slot);
       if (!found) return false;
@@ -224,6 +231,8 @@ export class Game implements App {
     this.keeper.putAside(this.sim);
     this.sim = null;
     this.paused = false;
+    void stayAwake(false);
+    disarmBack();
     this.placer.start(null);
     this.backdrop = new Backdrop();
     this.stock.horde.forget();
@@ -234,7 +243,12 @@ export class Game implements App {
 
   setPaused(on: boolean): void {
     this.paused = on;
+    void stayAwake(!on);
     if (on) this.keeper.putAside(this.sim);
+    if (on || !this.sim) return;
+    this.breath = isHunted(this.sim) ? BREATH : 0;
+    armBack();
+    void fillScreen(this.settings.fullScreen);
   }
 
   startPlacing(kind: StructureKind | null): void {
@@ -276,6 +290,15 @@ export class Game implements App {
     });
     addEventListener('pagehide', () => this.away());
     addEventListener('resize', () => this.arrange());
+    // The thumbs lose their places when the phone is turned.
+    matchMedia('(orientation: portrait)').addEventListener('change', () => {
+      if (this.input.device === 'touch') this.interrupt();
+    });
+    onBack(() => {
+      if (!this.sim) return;
+      this.ui.onAction('pause');
+      if (!this.paused) armBack();
+    });
     const wake = (): void => void this.sound.unlock();
     for (const name of ['pointerup', 'touchend', 'keydown']) addEventListener(name, wake, { once: true });
   }
@@ -302,7 +325,7 @@ export class Game implements App {
 
   private step(): void {
     const { sim, queue } = this;
-    if (!sim || this.paused) return;
+    if (!sim || this.paused || this.breath > 0) return;
     const f: InputFrame = sim.input;
     f.cmds.length = 0;
     this.screen.aim(this.aim);
@@ -332,7 +355,8 @@ export class Game implements App {
     view.text = screen.worldText;
     view.quality = settings.quality === 'auto' ? this.governor.level : QUALITY[settings.quality];
     const from = performance.now();
-    const live = this.paused ? 0 : dt;
+    if (!this.paused) this.breath = Math.max(0, this.breath - dt);
+    const live = this.paused || this.breath > 0 ? 0 : dt;
     if (sim) this.frame(sim, alpha, live);
     else if (this.backdrop) {
       view.menu = this.backdrop.frame(dt, view.calm);
@@ -375,7 +399,8 @@ export class Game implements App {
     view.plan = this.placer.look(sim, f.ax, f.ay, input.device === 'keyboard', dt);
     screen.draw(view, alpha, dt);
     this.arrange();
-    screen.display(sim, dt, this.time, view.plan !== null, a => input.labelOf(a));
+    const count = Math.ceil((this.breath / BREATH) * 3);
+    screen.display(sim, dt, this.time, view.plan !== null, count, a => input.labelOf(a));
     const { stage } = screen;
     if (stage) {
       // Standing still is something the sound notices by itself, when nobody calls.

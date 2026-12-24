@@ -79,6 +79,13 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (11) Son gecede elle kayıt yoktur: ölen oyuncu gecenin başına döner, o kayıt en yenisi kalmalıdır.
 - (11) Oyunun kendiliğinden yazdığı kayıt tutmazsa oyun bunu söyler; kimse sormadığı için kimse bakmaz.
 
+## Telefon ve duraklatma
+
+- (4) Geri hareketi açık sayfayı kapatır, sayfa yoksa duraklatır. Duraklatma ekranındaki ikinci geri siteden çıkarır; oyuncuyu sayfaya hapsetmek istemedik.
+- (11) Android'de oyun tam ekran başlar. iPad'de önerilmez: parmağı aşağı çekmek Safari'nin tam ekranını bitirir, sol çubuk da tam bunu yapar. Gerçek cihazda denenmedi.
+- (10) Telefon çevrilince oyun durur, çünkü başparmakların yeri değişir. Oyun sürerken ekranın kararması engellenir.
+- (10) Duraklatmadan dönerken 3, 2, 1 yalnız 260 piksel içinde kovalayan biri varsa sayılır. Her dönüşte saymak, haritaya bakıp çıkanı bekletirdi.
+
 ## Görüntü, ad ve haklar
 
 - (3) Işık katmanı tarayıcının `multiply` karışımı yerine yazılımla, piksel başına ve 4 x 4 titretmeyle hesaplanır; geçişler bulanık değil piksellidir ve duvarlar kendi önlerindeki ışığı alır.

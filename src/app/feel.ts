@@ -2,6 +2,20 @@ import { rumble } from '../input/index.ts';
 import { WEAPONS, WEAPON_IDS } from '../data/weapons.ts';
 import { Ev } from '../sim/bus.ts';
 import type { Sim } from '../sim/sim.ts';
+import { ZState } from '../sim/state.ts';
+
+/** Whoever is closer than this and coming will be there before the hands have found their places. */
+const CLOSE = 260;
+
+/** Is somebody after the player right now? */
+export function isHunted({ s }: Sim): boolean {
+  const { zombies: z, player: p } = s;
+  for (let i = 0; i < z.n; i++) {
+    if (z.alive[i] === 0 || (z.state[i] !== ZState.Chase && z.state[i] !== ZState.Attack)) continue;
+    if ((z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 < CLOSE * CLOSE) return true;
+  }
+  return false;
+}
 
 /** The strongest thing of a frame wins; the motors cannot play two at once. */
 const now = { strong: 0, weak: 0, ms: 0 };

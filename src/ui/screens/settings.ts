@@ -1,3 +1,4 @@
+import { canFill, fillScreen, isTouchSafari, needsHomeScreen } from '../../app/phone.ts';
 import type { Settings } from '../../app/settings.ts';
 import { t } from '../../i18n/index.ts';
 import { desk } from '../art/desk.ts';
@@ -8,7 +9,7 @@ import { scaleFor } from '../scale.ts';
 import { keysPage, type KeysPage } from '../pages/keys.ts';
 import { caps, closeButton, screen } from '../parts/bits.ts';
 import { slider } from '../parts/choice.ts';
-import { flip, pushRow, tape } from '../parts/controls.ts';
+import { flip, notice, pushRow, tape } from '../parts/controls.ts';
 import type { MakeScreen } from '../types.ts';
 
 const TABS = ['look', 'sound', 'play', 'keys'] as const;
@@ -89,6 +90,15 @@ export const makeSettings: MakeScreen = ui => {
           apply();
         },
       ),
+      canFill()
+        ? flip('set.fullScreen', st.fullScreen, on => {
+            st.fullScreen = on;
+            apply();
+            void fillScreen(on);
+          })
+        : needsHomeScreen()
+          ? notice('set.homeScreen')
+          : null,
       flag('shake'),
       flag('flash'),
       flag('blood'),
@@ -114,6 +124,7 @@ export const makeSettings: MakeScreen = ui => {
           },
         }),
       ),
+      isTouchSafari() ? notice('set.silent') : null,
     ),
     group(
       'set.group.hearing',

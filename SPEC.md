@@ -335,7 +335,9 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 - ◆ Ctrl hiçbir işe varsayılan olarak bağlı değildir; Ctrl ile ileri yürümek tarayıcı sekmesini kapatır. İsteyen ayarlardan bağlar.
 - ◆ Tuşlar konumlarına göre okunur. Türkçe Q ve F klavyede harfler ayarlarda doğru görünür.
 - ◆ Eğilme aç kapa çalışır: bir basış eğer, bir basış kaldırır. Koşma, eğilme ve basılı tutarak yapılan işler ayarlardan ayrı ayrı aç kapa ya da basılı tut yapılır.
-- ◆ Pencere arkada kalınca, sekme gizlenince, tam ekrandan çıkılınca ya da oyun kolu kopunca bütün tuşlar bırakılır ve oyun durur.
+- ◆ Pencere arkada kalınca, sekme gizlenince, tam ekrandan çıkılınca, telefon çevrilince ya da oyun kolu kopunca bütün tuşlar bırakılır ve oyun durur.
+- ◆ Telefonun geri hareketi oyundan çıkarmaz: açık sayfayı kapatır, sayfa yoksa oyunu duraklatır. Yakında bir avcı varken oyuna dönüş 3, 2, 1 diye sayılır.
+- ◆ Android telefonda oyun tam ekran başlar, ayarlardan kapanır. Oyun sürerken ekran kararmaz. iPhone’da ayarlar “Ana ekrana ekle” yolunu gösterir.
 - ◆ Telefon dik tutulunca başparmaklar için görüntünün altında ayrı bir şerit açılır. Düğmeler en az 44 CSS pikselidir, büyüklükleri ayarlanır, solaklar için yer değiştirir.
 
 ### Hareket ve dövüş
