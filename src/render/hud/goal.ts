@@ -16,6 +16,8 @@ const LINE = 11;
 const PLATE = 150;
 /** What a key cap needs besides its letters. */
 const CAP = 9;
+/** The bars of a touch screen end here. */
+const BARS = 62;
 /** The star keeps this far from the border. */
 const RIM = 15;
 /** Free of the day, the clock and the bars: so far from the sides, or so far down. */
@@ -73,9 +75,12 @@ export function drawGoal(s: Surface, v: HudView): void {
   const q = questView(v.sim);
   // After the first day the goal waits in the notebook, and only its hint is worth the room.
   if (q.part !== 'first' && !q.tip) return;
-  const right = s.w - 8 - v.inset.right;
-  const wide = right - v.inset.left > WIDEST + 2 * CORNER;
-  const most = Math.min(WIDEST, right - v.inset.left - CORNER);
+  // A phone standing up has buttons beside the day, so there the goal gets a line of its own below both.
+  const below = v.touch && s.h > s.w;
+  const right = s.w - (below ? 8 + v.inset.right : Math.max(8 + v.inset.right, v.corner.w + 6));
+  const left = v.inset.left + (below ? 8 : 0);
+  const wide = below || right - left > WIDEST + 2 * CORNER;
+  const most = Math.min(WIDEST, right - left - (below ? 0 : CORNER));
   const lines: { text: string; color: number; cap: string }[] = [];
   const count = q.need > 0 ? ` ${q.have}/${q.need}` : '';
   for (const text of wrap(t(q.key) + count, most)) lines.push({ text, color: INK.text, cap: '' });
@@ -88,8 +93,8 @@ export function drawGoal(s: Surface, v: HudView): void {
   }
   const width = (l: (typeof lines)[number]): number => textWidth(l.text) + (l.cap ? textWidth(l.cap) + CAP : 0);
   const widest = Math.max(...lines.map(width));
-  const x0 = wide ? (v.inset.left + right - widest) >> 1 : right - widest;
-  let y = 12 + v.inset.top;
+  const x0 = wide ? (left + right - widest) >> 1 : right - widest;
+  let y = below ? Math.max(BARS + v.inset.top, v.corner.h) + 9 : 12 + v.inset.top;
   const tall = lines.length * LINE + 5;
   pointTo(s, v, q.x, q.y, y + tall + 8);
   veil(s, x0 - 5, y - 4, widest + 10, tall, INK.dark, PLATE);

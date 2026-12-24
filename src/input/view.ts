@@ -37,6 +37,13 @@ const KNOB = 26;
 /** What the page can know about the touch controls, CSS pixels. */
 const PAGE = ['--band', '--corner-w', '--corner-h'] as const;
 
+/** The room that the thumbs need right now: the strip below the picture and the small buttons in the upper corner. */
+export function thumbRoom(): { band: number; corner: { w: number; h: number } } {
+  // Read from the attribute: asking for the computed style on every frame would cost a layout.
+  const [band, w, h] = PAGE.map(k => parseFloat(document.documentElement.style.getPropertyValue(k)) || 0);
+  return { band, corner: { w, h } };
+}
+
 interface Key {
   id: ButtonId;
   el: HTMLButtonElement;

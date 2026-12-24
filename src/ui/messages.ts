@@ -29,8 +29,8 @@ export class Messages {
   private readonly root: HTMLElement;
   private readonly toasts = new Toasts();
   private readonly captions = new Captions();
-  /** How many lines fit. Large screens have room for four, a phone or an open page for one or two. */
-  private room = 4;
+  /** How many lines fit. Large screens have room for three, a phone or an open page for one or two. */
+  private room = 3;
   private sounds = 2;
   private frames = 0;
   private display = '';
@@ -74,8 +74,8 @@ export class Messages {
     const phone = Math.min(innerWidth, innerHeight) < 480;
     const open = root.classList.contains('open');
     const free = root.dataset.size === '0' && innerWidth > innerHeight;
-    this.sounds = !phone || free ? 2 : 1;
-    this.room = !phone && !open ? 4 : free && (phone ? plate === 0 && !open : innerHeight > 800) ? 2 : 1;
+    this.sounds = !phone || (free && !open) ? 2 : 1;
+    this.room = !phone && !open ? 3 : free && (phone ? plate === 0 && !open : innerHeight > 800) ? 2 : 1;
     const now = `${px > 0 ? px.toFixed(3) + 'px' : ''} ${plate}`;
     if (now === this.display) return;
     this.display = now;

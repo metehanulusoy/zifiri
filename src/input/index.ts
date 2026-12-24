@@ -10,6 +10,7 @@ export { assist } from './assist.ts';
 export { codeLabel, padLabel, readLayout } from './labels.ts';
 export { deadzone, screenToWorld } from './math.ts';
 export type { AwayReason } from './controls.ts';
+export { thumbRoom } from './view.ts';
 
 const hooks: Hooks = { menu: null, tap: null, away: null };
 let last: Controls | null = null;

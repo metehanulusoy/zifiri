@@ -3,7 +3,7 @@ import { GAME, type Difficulty } from '../data/game.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { WEAPONS } from '../data/weapons.ts';
 import { getLang, setLang } from '../i18n/index.ts';
-import { createInput, onAway, onMenu, onTap, watchGame } from '../input/index.ts';
+import { createInput, onAway, onMenu, onTap, thumbRoom, watchGame } from '../input/index.ts';
 import { Screen } from '../render/screen.ts';
 import { Stock, type StageView } from '../render/stage.ts';
 import { Ev } from '../sim/bus.ts';
@@ -273,9 +273,8 @@ export class Game implements App {
   /** Tells the picture how much room the thumbs need. */
   private arrange(): void {
     const touch = this.input.device === 'touch' && this.sim !== null;
-    // Read from the attribute: asking for the computed style on every frame would cost a layout.
-    const band = touch ? parseFloat(document.documentElement.style.getPropertyValue('--band')) || 0 : 0;
-    this.screen.arrange({ touch, textSize: this.settings.textSize, band });
+    const room = touch ? thumbRoom() : { band: 0, corner: { w: 0, h: 0 } };
+    this.screen.arrange({ touch, textSize: this.settings.textSize, ...room });
   }
 
   snapshot(width: number, height: number): HTMLCanvasElement {

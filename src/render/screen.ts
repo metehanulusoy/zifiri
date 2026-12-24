@@ -18,6 +18,8 @@ export interface Layout {
   textSize: 0 | 1 | 2;
   /** CSS pixels at the bottom that belong to the thumbs and not to the picture. */
   band: number;
+  /** CSS pixels that the small buttons take in the upper right corner, 0 without them. */
+  corner: { w: number; h: number };
 }
 
 interface Layer {
@@ -70,7 +72,7 @@ export class Screen {
   private readonly hero: Layer;
   private readonly glass: Layer;
   private readonly probe = document.createElement('div');
-  private layout: Layout = { touch: false, textSize: 0, band: 0 };
+  private layout: Layout = { touch: false, textSize: 0, band: 0, corner: { w: 0, h: 0 } };
   private inset = { top: 0, right: 0, bottom: 0, left: 0 };
   private hudT = 1;
   private bright = 0;
@@ -108,7 +110,8 @@ export class Screen {
 
   arrange(layout: Layout): void {
     const { layout: old } = this;
-    if (old.touch === layout.touch && old.textSize === layout.textSize && old.band === layout.band) return;
+    const same = old.corner.w === layout.corner.w && old.corner.h === layout.corner.h && old.band === layout.band;
+    if (same && old.touch === layout.touch && old.textSize === layout.textSize) return;
     this.layout = layout;
     this.measure();
   }
@@ -191,7 +194,9 @@ export class Screen {
     const { touch } = layout;
     this.bright += (this.behindLetters(stage) - this.bright) * 0.15;
     const { bright, inset } = this;
-    hud.draw({ sim, cam, touch, css: this.hs / this.dpr, inset, time, placing, bright, key });
+    const css = this.hs / this.dpr;
+    const corner = { w: Math.ceil(this.layout.corner.w / css), h: Math.ceil(this.layout.corner.h / css) };
+    hud.draw({ sim, cam, touch, css, corner, inset, time, placing, bright, key });
     show(glass, hud.s.px, hud.s.w, hud.s.h);
   }
 

@@ -91,6 +91,7 @@ function picture(q: Map<string, string>): Uint32Array {
       cam: stage.cam,
       touch: false,
       css: 4,
+      corner: { w: 0, h: 0 },
       inset: { top: 0, right: 0, bottom: 0, left: 0 },
       time: 1,
       placing: false,

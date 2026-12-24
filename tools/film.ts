@@ -112,6 +112,7 @@ async function take(text: string): Promise<void> {
             cam: stage.cam,
             touch: false,
             css: 4,
+            corner: { w: 0, h: 0 },
             inset: { top: 0, right: 0, bottom: 0, left: 0 },
             time: k / 60,
             placing: false,

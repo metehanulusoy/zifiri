@@ -27,7 +27,7 @@
   left: calc(var(--safe-l) + 6 * var(--px));
   top: calc(var(--safe-t) + 60 * var(--hud));
   align-items: flex-start;
-  max-width: calc(190 * var(--px));
+  max-width: calc(160 * var(--px));
 }
 .captions {
   left: 50%;
@@ -67,10 +67,10 @@
 @media (orientation: landscape) {
   .zui.touch :is(.toasts, .captions) {
     top: calc(var(--safe-t) + 4 * var(--px) + var(--plate, 0) * var(--hud));
-    max-width: calc((100vw - var(--safe-l) - var(--safe-r) - 90 * var(--hud) - 216px * var(--touch, 1)) / 2);
+    max-width: calc((100vw - var(--safe-l) - var(--safe-r) - 120 * var(--hud) - 216px * var(--touch, 1)) / 2);
   }
   .zui.touch .toasts {
-    left: calc(var(--safe-l) + 90 * var(--hud));
+    left: calc(var(--safe-l) + 116 * var(--hud));
   }
   .zui.touch .captions {
     left: auto;
@@ -79,6 +79,13 @@
     transform: none;
     align-items: flex-end;
   }
+}
+/* On glass the words are as large as the ones of the display, and shorter: nobody reads three lines while walking. */
+.zui.touch:not(.open) .messages {
+  font-size: calc(10 * var(--hud));
+}
+.zui.touch:not(.open) .cap-how:not(.near) {
+  display: none;
 }
 /* Standing up both share one column between the feet of the player and the quick slots. */
 @media (orientation: portrait) {

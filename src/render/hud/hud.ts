@@ -26,6 +26,8 @@ export interface HudView {
   touch: boolean;
   /** CSS pixels per pixel of the display. */
   css: number;
+  /** Small buttons for the fingers in the upper right corner, in pixels of the display. */
+  corner: { w: number; h: number };
   /** Notches and rounded corners, in pixels of the display. */
   inset: { top: number; right: number; bottom: number; left: number };
   time: number;
@@ -91,6 +93,7 @@ export class Hud {
     if (v.touch)
       return [
         [0, 0, 100 + left, 92 + top],
+        [s.w - v.corner.w, 0, s.w, v.corner.h],
         [q.x, q.y - 40, end, s.h],
       ];
     return [
