@@ -63,3 +63,11 @@ Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza k
 | --- | --- | --- |
 | 100 tohumda her bölgeye yol var, her binaya girilir | `town.test.ts` yüz kasaba kurar ve her odaya yürür | Geçti. Yüz kasabanın yüzünde |
 | Kamyonetle baştan sona geçerken kare süresi bütçede | `node tools/drive.ts` kasabanın bir ucundan öbürüne sürer, her kareyi ölçer | Geçti. 5.333 karenin ortancası 3,5 ms, sınır 8 ms. Telefon ölçüsünde 17,0 ms, sınır 25 ms |
+
+## Faz 5. Sürü
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| Dinlenme evresinde yeni grup gelmez | `day.test.ts`: "never sends a new group while it rests, peaks or fades" | Geçti |
+| Her gece `?day=` ile tek başına açılır | `nights.spec.ts` on geceyi adresten açar; Chromium, WebKit ve GitHub'daki denetimde Firefox ile | Geçti. Üç tarayıcıda, on gecenin onu |
+| Zombi ekranda ya da ışıkta doğmaz | `waves.test.ts`: "nobody appears on the screen or in lamplight" | Geçti |

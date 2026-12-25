@@ -1280,9 +1280,9 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] Dinlenme evresinde yeni grup gelmediğini test doğrular.
-- [ ] Her gece `?day=` ile tek başına açılıp oynanır.
-- [ ] Zombi ekranda ya da ışıkta doğmaz.
+- [x] Dinlenme evresinde yeni grup gelmediğini test doğrular.
+- [x] Her gece `?day=` ile tek başına açılıp oynanır.
+- [x] Zombi ekranda ya da ışıkta doğmaz.
 
 ### Faz 6. İnsanlar ve hikâye
 
