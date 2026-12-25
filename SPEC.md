@@ -1290,8 +1290,8 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] Dört sonun her birine ulaşan otomatik bir senaryo testi vardır.
-- [ ] Günün Tohumu iki ayrı tarayıcıda aynı haritayı verir.
+- [x] Dört sonun her birine ulaşan otomatik bir senaryo testi vardır.
+- [x] Günün Tohumu iki ayrı tarayıcıda aynı haritayı verir.
 
 ### Faz 7. Ses, arayüz, erişilebilirlik
 

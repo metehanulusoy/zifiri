@@ -71,3 +71,10 @@ Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza k
 | Dinlenme evresinde yeni grup gelmez | `day.test.ts`: "never sends a new group while it rests, peaks or fades" | Geçti |
 | Her gece `?day=` ile tek başına açılır | `nights.spec.ts` on geceyi adresten açar; Chromium, WebKit ve GitHub'daki denetimde Firefox ile | Geçti. Üç tarayıcıda, on gecenin onu |
 | Zombi ekranda ya da ışıkta doğmaz | `waves.test.ts`: "nobody appears on the screen or in lamplight" | Geçti |
+
+## Faz 6. İnsanlar ve hikâye
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| Dört sonun her birine ulaşan senaryo testi | `endings.test.ts` tahliye, panzehir, kalmak ve yalnız şafak. Aynı yol gerçek tuşlarla da oynandı: `node tools/story.ts` (kamyonet, kurtarma, kule, numuneler, laboratuvar, dört son, son geceyi yeniden deneme, sonsuz mod) | Geçti. On bölümün onu |
+| Günün Tohumu iki tarayıcıda aynı haritayı verir | `same-town.spec.ts` Chromium, WebKit ve Firefox'ta aynı yüz kasabanın özetini bekler | Geçti. Üç tarayıcıda aynı |
