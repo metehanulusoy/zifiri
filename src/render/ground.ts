@@ -1,6 +1,6 @@
 import { BASE, type Color } from '../data/palette.ts';
 import { EDGE_IS_WALL, Ground, MAP, TILE, type World } from '../world/grid.ts';
-import { TILT } from './bake.ts';
+import { SHADOW_X, SHADOW_Y, TILT } from './bake.ts';
 import { FLAG, hex, shade } from './color.ts';
 import { BAYER } from './composite.ts';
 import { CRACKS, ROUGH, SOFT, WHITE } from './noise.ts';
@@ -72,13 +72,22 @@ function puddle(x: number, y: number, limit: number): number {
 }
 
 /**
- * Paints flat ground for one view-plane chunk. (u0, v0) is its corner; cos and sin belong to the
+ * Paints flat ground for some rows of a view-plane chunk. (u0, v0) is its corner; cos and sin belong to the
  * camera angle. The caller adds walls, props and shadows afterwards.
  */
-export function paintGround(w: World, u0: number, v0: number, cos: number, sin: number, C: Uint32Array): void {
+export function paintGround(
+  w: World,
+  u0: number,
+  v0: number,
+  cos: number,
+  sin: number,
+  C: Uint32Array,
+  from: number,
+  to: number,
+): void {
   const { ground, mark, building } = w;
-  let o = 0;
-  for (let py = 0; py < CHUNK; py++) {
+  let o = from * CHUNK;
+  for (let py = from; py < to; py++) {
     const wv = (v0 + py + 0.5) / TILT;
     let x = (u0 + 0.5) * cos + wv * sin;
     let y = -(u0 + 0.5) * sin + wv * cos;
@@ -334,17 +343,24 @@ export function shadeGround(
   sin: number,
   C: Uint32Array,
   darken: (c: number) => number,
+  from: number,
+  to: number,
 ): void {
   const { building, buildings } = w;
-  for (let py = 0, o = 0; py < CHUNK; py++)
+  // One pixel up towards the light is so far on the ground.
+  const stepX = SHADOW_X * cos + (SHADOW_Y / TILT) * sin;
+  const stepY = -SHADOW_X * sin + (SHADOW_Y / TILT) * cos;
+  for (let py = from, o = from * CHUNK; py < to; py++)
     for (let px = 0; px < CHUNK; px++, o++) {
       const c = C[o];
       if ((c & (G | INDOOR)) >>> 0 !== G) continue;
+      const u = u0 + px + 0.5;
+      const wv = (v0 + py + 0.5) / TILT;
+      const x = u * cos + wv * sin;
+      const y = -u * sin + wv * cos;
       for (let h = 4; h <= 44; h += 8) {
-        const u = u0 + px + 0.5 - h * 0.5;
-        const wv = (v0 + py + 0.5 - h * 0.16) / TILT;
-        const tx = Math.floor((u * cos + wv * sin) / TILE);
-        const ty = Math.floor((-u * sin + wv * cos) / TILE);
+        const tx = Math.floor((x - h * stepX) / TILE);
+        const ty = Math.floor((y - h * stepY) / TILE);
         if (tx < 0 || ty < 0 || tx >= MAP || ty >= MAP) continue;
         const id = building[ty * MAP + tx];
         if (id !== 0 && buildings[id - 1].height >= h) {

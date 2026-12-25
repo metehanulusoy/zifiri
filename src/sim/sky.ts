@@ -1,3 +1,4 @@
+import { hash2f } from '../core/rng.ts';
 import { DAY, TICKS } from '../data/game.ts';
 import { DAY_SKY } from '../data/nature.ts';
 import { NOISE } from '../data/player.ts';
@@ -48,31 +49,47 @@ export function setWeather(sim: Sim, kind: WeatherKind): void {
   sim.s.sky.plan = [{ at: 0, kind }];
 }
 
-function draw(sim: Sim, day: number): WeatherKind {
+/**
+ * A number between two bounds for one detail of the weather of a day. It comes from the seed and the day alone and
+ * never from what the player did: in the daily game everybody has the same sky.
+ */
+function lot(s: GameState, day: number, detail: number, [lo, hi]: readonly [number, number] = [0, 1]): number {
+  return lo + (hi - lo) * hash2f(day, 611 + detail, s.seed);
+}
+
+function draw(s: GameState, day: number, detail: number): WeatherKind {
   const odds = day >= SKY.snowFrom ? SKY.lateOdds : SKY.odds;
   // Nobody would see the red sky through fog.
-  return WEATHERS[sim.rng.story.weighted(WEATHERS.map(k => (k === 'fog' && isRed(day) ? 0 : odds[k])))];
+  const list = WEATHERS.filter(k => !(k === 'fog' && isRed(day)));
+  let left = lot(s, day, detail) * list.reduce((sum, k) => sum + odds[k], 0);
+  return list.find(k => (left -= odds[k]) < 0) ?? 'clear';
+}
+
+/** The first snow comes down to the town on its day. Only the endless mode promises nothing. */
+const isFirstSnow = (s: GameState, day: number): boolean => day === SKY.snowFrom && s.mode !== 'endless';
+
+/** The weather most of a day and all of its night have. */
+export function weatherOf(s: GameState, day: number): WeatherKind {
+  return isFirstSnow(s, day) ? 'snow' : draw(s, day, 0);
 }
 
 /** Today becomes what the radio promised, and the radio learns about tomorrow. The nights always keep the promise. */
-function planDay(sim: Sim): void {
-  const { s } = sim;
-  const { sky } = s;
-  const { story: r } = sim.rng;
+function planDay(s: GameState): void {
+  const { day, sky } = s;
   const main = sky.tomorrow;
-  sky.tomorrow = draw(sim, s.day + 1);
-  s.story.flags.skyDay = s.day;
-  if (s.day === 1) {
+  sky.tomorrow = weatherOf(s, day + 1);
+  s.story.flags.skyDay = day;
+  if (day === 1) {
     sky.plan = [{ at: DUSK + DAY_SKY.firstRain * TICKS, kind: 'rain' }];
     return;
   }
-  sky.plan = [{ at: r.int(DAY_SKY.morning * TICKS), kind: main }];
-  if (!r.chance(DAY_SKY.spell)) return;
+  sky.plan = [{ at: Math.floor(lot(s, day, 1) * DAY_SKY.morning * TICKS), kind: main }];
+  if (isFirstSnow(s, day) || lot(s, day, 2) >= DAY_SKY.spell) return;
   // Bad weather clears up for a while; a clear day may bring a shower or a bank of fog.
-  const other = main === 'clear' ? draw(sim, s.day) : 'clear';
+  const other = main === 'clear' ? draw(s, day, 3) : 'clear';
   if (other === main) return;
-  const from = r.range(DAY_SKY.spellFrom[0], DAY_SKY.spellFrom[1]);
-  const to = from + r.range(DAY_SKY.spellFor[0], DAY_SKY.spellFor[1]);
+  const from = lot(s, day, 4, DAY_SKY.spellFrom);
+  const to = from + lot(s, day, 5, DAY_SKY.spellFor);
   sky.plan.push(
     { at: Math.round(DAY.dawn + DAY.day * from), kind: other },
     { at: Math.round(DAY.dawn + DAY.day * to), kind: main },
@@ -97,8 +114,7 @@ function turn(s: GameState): void {
 
 /** One flash, then the thunder that follows it. A clap that is on its way still arrives when the storm ends. */
 function lightning(sim: Sim): void {
-  const { sky } = sim.s;
-  const { story: r } = sim.rng;
+  const { day, t, sky } = sim.s;
   if (sky.cover > 0) sky.cover = Math.max(0, sky.cover - DT);
   const coming = sky.thunder > 0 && sky.thunder <= DAY_SKY.delay;
   if (skyShare(sim.s, 'storm') < 0.6 && !coming) {
@@ -106,7 +122,7 @@ function lightning(sim: Sim): void {
     sky.flash = 0;
     return;
   }
-  if (sky.thunder <= 0) sky.thunder = r.range(SKY.thunder[0], SKY.thunder[1]);
+  if (sky.thunder <= 0) sky.thunder = lot(sim.s, day, t + 6, SKY.thunder);
   sky.thunder -= DT;
   const since = DAY_SKY.delay - sky.thunder;
   if (since < 0) sky.flash = 0;
@@ -116,7 +132,7 @@ function lightning(sim: Sim): void {
   sky.thunder = 0;
   sky.cover = NOISE.thunderTime;
   const { player: p } = sim.s;
-  sim.bus.emit(Ev.Thunder, p.x, p.y, r.range(DAY_SKY.strength[0], DAY_SKY.strength[1]));
+  sim.bus.emit(Ev.Thunder, p.x, p.y, lot(sim.s, day, t + 6, DAY_SKY.strength));
 }
 
 const FAR = Math.round(DAY.dawn + DAY.day * DAY_SKY.farThunder);
@@ -141,17 +157,21 @@ export const sky: System = {
   name: 'sky',
   init(sim, fresh) {
     const { s } = sim;
-    if (!fresh) return;
+    if (!fresh) {
+      // Older games may have been promised something else.
+      if (isFirstSnow(s, s.day + 1)) s.sky.tomorrow = 'snow';
+      return;
+    }
     if (s.day > 1) {
       // Games that start later begin in the middle of that day's weather.
-      s.sky.tomorrow = draw(sim, s.day);
+      s.sky.tomorrow = weatherOf(s, s.day);
       s.sky.now = s.sky.next = s.sky.tomorrow;
     }
-    planDay(sim);
+    planDay(s);
   },
   step(sim) {
     const { s } = sim;
-    if (s.story.flags.skyDay !== s.day) planDay(sim);
+    if (s.story.flags.skyDay !== s.day) planDay(s);
     turn(s);
     lightning(sim);
     redSigns(sim);

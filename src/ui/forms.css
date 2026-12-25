@@ -159,6 +159,23 @@
   .page > .page-acts {
     grid-area: acts;
   }
+  /* The line at the foot moves up beside the title, as long as its letters are small enough for that. */
+  .zui[data-size='0'] .album-note {
+    position: absolute;
+    top: var(--10);
+    right: calc(var(--tap) + 20 * var(--px));
+    display: flex;
+    align-items: center;
+    min-height: calc(var(--tap) + 2 * var(--px));
+    max-width: 66%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .zui.left[data-size='0'] .album-note {
+    right: auto;
+    left: calc(var(--tap) + 20 * var(--px));
+  }
 }
 
 /* Form of the night watch. */

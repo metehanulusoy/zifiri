@@ -10,13 +10,24 @@ const UNSTABLE_MATH = [
   'acos',
   'atan',
   'atan2',
+  'sinh',
+  'cosh',
+  'tanh',
+  'asinh',
+  'acosh',
+  'atanh',
   'exp',
+  'expm1',
   'log',
+  'log1p',
   'log2',
+  'log10',
   'pow',
   'hypot',
   'cbrt',
 ];
+// The same is true for powers. A square is a plain multiplication everywhere.
+const UNSTABLE_POWER = ["BinaryExpression[operator='**']", "AssignmentExpression[operator='**=']"];
 
 export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'plans', 'test-results', 'playwright-report', 'coverage'] },
@@ -45,6 +56,13 @@ export default tseslint.config(
         { object: 'Math', property: 'random', message: 'Use the seeded Rng.' },
         { object: 'Date', property: 'now', message: 'The simulation only knows ticks.' },
         ...UNSTABLE_MATH.map(property => ({ object: 'Math', property, message: 'Use src/core/dmath.ts.' })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...UNSTABLE_POWER.map(power => ({
+          selector: `${power}:not([right.value=2])`,
+          message: 'Only the square is the same in every browser. Multiply, or use src/core/dmath.ts.',
+        })),
       ],
       'no-restricted-globals': [
         'error',

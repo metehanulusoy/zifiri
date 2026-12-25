@@ -93,7 +93,7 @@ export class Horde {
     }
   }
 
-  /** Those that will not get up again. They lie the way they fell. */
+  /** Those that will not get up again. They lie the way they fell, and their eyes are out: in the dark, eyes are alive. */
   bodies(sim: Sim, cast: Cast, cam: Camera, inside: number): void {
     const { dead } = this;
     const { player: p } = sim.s;
@@ -106,7 +106,7 @@ export class Horde {
         b.t < FALL && b.kind !== CRAWLER ? Act.Special : b.kind === SHEPHERD || b.look & 1 ? Act.Back : Act.Face;
       cast.add(
         dead.sprite(b.kind, act, b.angle + cam.angle),
-        dead.palette(b.kind, act, b.look, b.t < FALL && white-- > 0 ? Tint.Flash : Tint.None),
+        dead.palette(b.kind, act, b.look, b.t >= FALL ? Tint.Out : white-- > 0 ? Tint.Flash : Tint.None),
         b.x,
         b.y,
         0,

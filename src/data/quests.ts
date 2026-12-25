@@ -86,3 +86,16 @@ export const STEP = {
 
 /** The tower has to be repaired and somebody who can use it has to live in the base. */
 export const HELPERS = { base: 5, people: 6, samples: 3 } as const;
+
+/** The way to a death, told on the leaf of the calendar. */
+export const CHAIN = {
+  /** Seconds that still belong to it. */
+  seconds: 8,
+  /** Pixels: a noise further away than this has nothing to do with the player. */
+  near: 300,
+  /** Nobody hears exactly: those who come walk to a point at most this far from the noise. */
+  vague: 60,
+  /** So many are a crowd, and so close they stand within the reach of an arm. */
+  crowd: 3,
+  reach: 44,
+} as const;

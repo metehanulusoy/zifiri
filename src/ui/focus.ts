@@ -60,6 +60,21 @@ function apart(a: number, aw: number, b: number, bw: number): number {
   return Math.max(0, Math.max(a, b) - Math.min(a + aw, b + bw));
 }
 
+/** The one of `rects` nearest to `from`: beside it before further away, -1 without any. */
+export function nearest(rects: readonly Rect[], from: Rect): number {
+  let best = -1;
+  let score = Infinity;
+  rects.forEach((r, i) => {
+    const gaps = Math.hypot(apart(from.x, from.w, r.x, r.w), apart(from.y, from.h, r.y, r.h));
+    const way = Math.hypot(from.x + from.w / 2 - r.x - r.w / 2, from.y + from.h / 2 - r.y - r.h / 2);
+    const v = gaps + way * 0.1;
+    if (v >= score) return;
+    score = v;
+    best = i;
+  });
+  return best;
+}
+
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
 
@@ -69,6 +84,7 @@ export function focusables(root: HTMLElement): HTMLElement[] {
     e =>
       e.getClientRects().length > 0 &&
       getComputedStyle(e).visibility !== 'hidden' &&
+      !e.closest('[inert]') &&
       (e.dataset.pan === undefined || overflows(e)),
   );
 }
@@ -83,7 +99,7 @@ function pan(e: HTMLElement, dx: number, dy: number): boolean {
   return Math.abs(e.scrollLeft - x) + Math.abs(e.scrollTop - y) > 0.5;
 }
 
-function rectOf(e: HTMLElement): Rect {
+export function rectOf(e: HTMLElement): Rect {
   const r = e.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
@@ -92,6 +108,64 @@ export function focusOn(e: HTMLElement | null | undefined): void {
   if (!e) return;
   e.focus({ preventScroll: true });
   e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+const seen = (e: HTMLElement): boolean => e.getClientRects().length > 0;
+const alive = (e: HTMLElement): boolean =>
+  seen(e) && !(e as HTMLButtonElement).disabled && e.closest('[inert]') === null;
+/** On a phone the focus must not raise the keyboard by itself. */
+const typing = (e: HTMLElement): boolean => e instanceof HTMLInputElement && e.type !== 'range';
+
+/** What `e` lies in, from the inside out, up to the whole screen. */
+function around(e: HTMLElement, root: HTMLElement): HTMLElement[] {
+  const list: HTMLElement[] = [];
+  for (let box = e.parentElement; box && box !== root; box = box.parentElement) list.push(box);
+  return [...list, root];
+}
+
+/**
+ * Pages are drawn again while somebody stands on one of their buttons, and what he did may take that button away.
+ * The focus then goes to the same button of the new page, or to the nearest one in the same row, list or page. A
+ * part that closes as a whole can name where it came from: `data-home` is the key of that button.
+ */
+export class FocusKeeper {
+  private root: HTMLElement | null = null;
+  private at: HTMLElement | null = null;
+  private rect: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  private boxes: HTMLElement[] = [];
+
+  /** Whenever something takes the focus, and every frame after the screen on top was brought up to date. */
+  look(root: HTMLElement): void {
+    if (root !== this.root) this.at = null;
+    this.root = root;
+    const now = document.activeElement as HTMLElement | null;
+    if (now === root) this.at = null;
+    else if (now && root.contains(now) && alive(now)) {
+      this.at = now;
+      this.rect = rectOf(now);
+      this.boxes = around(now, root);
+    } else if (this.at && !alive(this.at)) {
+      const heir = this.heir(root, this.at.dataset.key);
+      this.at = null;
+      focusOn(heir);
+    }
+  }
+
+  private heir(root: HTMLElement, key?: string): HTMLElement {
+    const find = (k?: string): HTMLElement | null =>
+      k ? root.querySelector<HTMLElement>(`[data-key="${CSS.escape(k)}"]`) : null;
+    const twin = find(key);
+    if (twin && alive(twin)) return twin;
+    // The same button, but it does nothing any more: its neighbours are those of the place where it is now.
+    const [from, boxes] = twin && seen(twin) ? [rectOf(twin), around(twin, root)] : [this.rect, this.boxes];
+    for (const box of boxes) {
+      const list = focusables(box).filter(e => !typing(e));
+      if (list.length > 0) return list[nearest(list.map(rectOf), from)];
+      const home = find(box.dataset.home);
+      if (home && alive(home)) return home;
+    }
+    return root;
+  }
 }
 
 /** Is some of it hidden by the edge of the page it lies on? */
@@ -127,9 +201,9 @@ export function pushFocus(root: HTMLElement, dx: number, dy: number): void {
   }
   if (now?.dataset.pan !== undefined && root.contains(now)) {
     if (pan(now, dx, dy)) return;
-    const seen = focusables(now).filter(e => !cutOff(e, now));
-    if (dx + dy > 0 && seen.length > 0) {
-      focusOn(seen.find(e => e.dataset.first !== undefined) ?? seen[0]);
+    const here = focusables(now).filter(e => !cutOff(e, now));
+    if (dx + dy > 0 && here.length > 0) {
+      focusOn(here.find(e => e.dataset.first !== undefined) ?? here[0]);
       return;
     }
   }

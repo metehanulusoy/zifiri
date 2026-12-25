@@ -57,6 +57,9 @@ const BOND: Record<string, number> = {
   'office workshop': 1.6,
 };
 
+/** Rooms that keep their air to themselves: a door and no arch, pulled shut and never locked. */
+const SEALED: ReadonlySet<string> = new Set(['teaLab', 'oxidation']);
+
 function bond(a: Cell, b: Cell): number {
   if (a.open && b.open) return 0;
   if (a.kind === 'hall' || b.kind === 'hall') return 1;
@@ -112,7 +115,8 @@ export function connect(s: Shell, cells: Cell[], rng: Rng, mayLock: boolean): Li
     if (cells[r.a].open && cells[r.b].open) continue;
     const p = rng.pick(bestSpots(r, busy));
     const wide = arch(cells[r.a], cells[r.b], r, rng);
-    const kind = wide ? Edge.None : rng.chance(0.16) ? Edge.Door : Edge.DoorOpen;
+    const shut = SEALED.has(cells[r.a].role) || SEALED.has(cells[r.b].role);
+    const kind = wide ? Edge.None : shut || rng.chance(0.16) ? Edge.Door : Edge.DoorOpen;
     for (const q of wide ? pair(r, p) : [p]) {
       list.push({ a: r.a, b: r.b, x: q.x, y: q.y, side: q.side, kind });
       busy.add(q.y * 64 + q.x);
@@ -163,7 +167,7 @@ function bestSpots(r: Border, busy: Set<number>): Border['spots'] {
 }
 
 function arch(a: Cell, b: Cell, r: Border, rng: Rng): boolean {
-  if (r.spots.length < 5) return false;
+  if (r.spots.length < 5 || SEALED.has(a.role) || SEALED.has(b.role)) return false;
   const k = [a.kind, b.kind].sort().join(' ');
   if (k === 'kitchen living') return rng.chance(0.4);
   if (k === 'storage workshop') return rng.chance(0.5);
@@ -186,7 +190,7 @@ function pickLocked(s: Shell, cells: Cell[], list: Link[], rng: Rng): number {
   if (cells.length < 3 || !rng.chance(0.3)) return -1;
   const good: number[] = [];
   cells.forEach((c, i) => {
-    if (i === 0 || c.open || NEVER_LOCKED.has(c.kind)) return;
+    if (i === 0 || c.open || NEVER_LOCKED.has(c.kind) || SEALED.has(c.role)) return;
     const mine = list.filter(k => k.a === i || k.b === i);
     if (mine.length !== 1 || mine[0].kind === Edge.None) return;
     gapsIn(s, c, g);

@@ -37,7 +37,7 @@ export const makeSkills: MakeScreen = ui => {
       h('span', 'card-pic', icon((known ? id : 'star') as IconId, 3)),
       h('span', 't1 card-title', t('skill.' + id)),
       h('span', 'card-line', hasText(`skill.${id}.d`) ? t(`skill.${id}.d`) : ''),
-      h('span', { class: 'keycap', at: { 'aria-hidden': 'true' } }, i + 1),
+      ui.input.device === 'keyboard' && h('span', { class: 'keycap', at: { 'aria-hidden': 'true' } }, i + 1),
     );
     return panel(
       card,

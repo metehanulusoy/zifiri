@@ -13,7 +13,7 @@ import { openShell, type Cell, type Shell } from './rooms/shell.ts';
 import { Space } from './rooms/space.ts';
 
 export { storyScenes } from './rooms/scenes.ts';
-export { bookSpots, findProp, isOpenRoom, noteSpots, restHeight } from './rooms/spots.ts';
+export { bookSpots, findProp, isOpenRoom, lootOf, noteSpots, restHeight } from './rooms/spots.ts';
 
 const defs = PROPS as Record<string, PropDef | undefined>;
 
@@ -23,7 +23,7 @@ const defs = PROPS as Record<string, PropDef | undefined>;
  */
 export function furnishBuilding(w: World, b: Building, rng: Rng): void {
   const shell = openShell(w, b);
-  const program = programFor(b, rng);
+  const program = programFor(b, rng, w.plan);
   const { cells, links } = firehouse(shell) ?? divide(shell, program, rng);
   const h = household(b, rng);
   h.scene = pickScene(w, b, rng);
@@ -102,7 +102,7 @@ function floorFor(base: number, c: Cell, h: Home): number {
         ? Ground.Wood
         : c.role === 'mill'
           ? Ground.Plank
-          : c.role === 'lab' || c.role === 'control'
+          : c.role === 'lab' || c.role === 'control' || c.role === 'teaLab'
             ? Ground.Tiles
             : Ground.Concrete;
     case 'garage':

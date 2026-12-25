@@ -1,11 +1,11 @@
 import { POPULATION, REGION_KEYS, REGIONS, type RegionKey } from '../data/regions.ts';
 import { ZOMBIES, ZOMBIE_KINDS, type ZombieKind } from '../data/zombies.ts';
-import { MAP, TILE, type RegionArea, type Spot } from '../world/grid.ts';
+import { MAP, SIZE, TILE, type RegionArea, type Spot } from '../world/grid.ts';
 import { Ev } from './bus.ts';
 import { isFree } from './collide.ts';
 import { Who } from './gridmap.ts';
 import type { Sim, System } from './sim.ts';
-import { countAlive, spawnZombie } from './spawn.ts';
+import { countAlive, OFFSCREEN, spawnZombie } from './spawn.ts';
 import { ZFlag, ZState } from './state.ts';
 import { isNight, Part, partOf, partProgress } from './time.ts';
 
@@ -19,9 +19,10 @@ export function regionAt(sim: Sim, x: number, y: number): RegionKey | undefined 
   return REGION_KEYS[sim.world.region[Math.floor(y / TILE) * MAP + Math.floor(x / TILE)] - 1];
 }
 
-export function regionTotal(id: number): number {
+/** How many live in a quarter: as many as its danger says, times the crowds chosen for the mode of one's own. */
+function regionTotal({ s }: Sim, id: number): number {
   const key = REGION_KEYS[id - 1];
-  return key ? POPULATION.byDanger[REGIONS[key].danger] : 0;
+  return key ? Math.round(POPULATION.byDanger[REGIONS[key].danger] * s.custom.count) : 0;
 }
 
 /** Pixels from the player to the nearest border of a region. */
@@ -45,20 +46,25 @@ export function resident(sim: Sim, danger: number): ZombieKind {
   return ZOMBIE_KINDS[Math.max(0, rng.ai.weighted(weights))];
 }
 
-function findBed(sim: Sim, id: number, seen: number): Spot | null {
-  const list = nests[id] ?? [];
+/** Further from the player than this, in pixels? */
+function beyond(sim: Sim, x: number, y: number, r: number): boolean {
   const { player: p } = sim.s;
+  return (x - p.x) ** 2 + (y - p.y) ** 2 > r * r;
+}
+
+function findBed(sim: Sim, id: number): Spot | null {
+  const list = nests[id] ?? [];
   for (let tries = 0; tries < 10 && list.length > 0; tries++) {
     const at = sim.rng.ai.pick(list);
-    if ((at.x - p.x) ** 2 + (at.y - p.y) ** 2 > seen * seen) return at;
+    if (beyond(sim, at.x, at.y, OFFSCREEN)) return at;
   }
   return null;
 }
 
 /** Puts one resident near a nest, out of the player's sight. */
-function settleOne(sim: Sim, id: number, asleep: boolean, seen: number): boolean {
+function settleOne(sim: Sim, id: number, asleep: boolean): boolean {
   const { ai } = sim.rng;
-  const nest = findBed(sim, id, seen);
+  const nest = findBed(sim, id);
   if (!nest) return false;
   const danger = REGIONS[REGION_KEYS[id - 1]].danger;
   for (let tries = 0; tries < 8; tries++) {
@@ -76,31 +82,98 @@ function settleOne(sim: Sim, id: number, asleep: boolean, seen: number): boolean
 function wakeRegion(sim: Sim, id: number): void {
   const r = sim.s.regions[id];
   r.live = true;
-  const share = isSmall(sim) ? 0.55 : 1;
+  // In a crowded town the last quarter finds room only for some of its people.
+  const room = (sim.s.cap - countAlive(sim)) / (r.asleep + r.awake);
+  const share = Math.min(isSmall(sim) ? 0.55 : 1, room);
   const put = (n: number, asleep: boolean): void => {
-    for (let k = 0; k < Math.round(n * share); k++) settleOne(sim, id, asleep, 260);
+    for (let k = 0; k < Math.round(n * share); k++) settleOne(sim, id, asleep);
   };
   put(r.asleep, true);
   put(r.awake, false);
-  // Numbers of a living region are kept for the part a phone cannot show.
+  // Numbers of a living region are kept for the part that is not shown.
   r.asleep -= Math.round(r.asleep * share);
   r.awake -= Math.round(r.awake * share);
 }
 
-/** Folds a region that lies far behind the player back into two numbers. */
-function restRegion(sim: Sim, id: number): void {
-  const { s } = sim;
-  const { zombies: z, player: p } = s;
-  const r = s.regions[id];
+/** Takes somebody off the stage. From now on he is only counted in a quarter. */
+function fold(sim: Sim, i: number, id: number): void {
+  const { zombies: z, regions } = sim.s;
+  z.alive[i] = 0;
+  if (z.state[i] === ZState.Sleep) regions[id].asleep++;
+  else regions[id].awake++;
+}
+
+/** The horde, whoever is on a long walk and the old acquaintances take no part in the life of a quarter. */
+const APART = ZFlag.Wave | ZFlag.Old | ZFlag.Migrating;
+
+/** Folds a region back into two numbers. Whoever is closer to the player than `near` stays, and so does a fight. */
+function restRegion(sim: Sim, id: number, near: number): void {
+  const { zombies: z, regions } = sim.s;
   for (let i = 0; i < z.n; i++) {
-    if (z.alive[i] === 0 || z.region[i] !== id || (z.flags[i] & (ZFlag.Wave | ZFlag.Old | ZFlag.Migrating)) !== 0)
-      continue;
-    if ((z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 < 500 * 500) continue;
-    z.alive[i] = 0;
-    if (z.state[i] === ZState.Sleep) r.asleep++;
-    else r.awake++;
+    if (z.alive[i] === 0 || z.region[i] !== id || (z.flags[i] & APART) !== 0) continue;
+    if (z.state[i] === ZState.Chase || z.state[i] === ZState.Attack || !beyond(sim, z.x[i], z.y[i], near)) continue;
+    fold(sim, i, id);
   }
-  r.live = false;
+  regions[id].live = false;
+}
+
+/** The quarter whose middle is nearest. With `resting` one that exists as numbers goes before all others. */
+export function nearestQuarter(sim: Sim, x: number, y: number, resting = false): RegionArea | undefined {
+  let best: RegionArea | undefined;
+  let score = Infinity;
+  for (const a of sim.world.areas) {
+    // Nobody lives at the station, and the laboratory is locked.
+    if (a.key === 'station' || a.key === 'lab') continue;
+    let d = ((a.x + a.w / 2) * TILE - x) ** 2 + ((a.y + a.l / 2) * TILE - y) ** 2;
+    if (resting && sim.s.regions[a.id].live) d += SIZE * SIZE * 2;
+    if (d >= score) continue;
+    score = d;
+    best = a;
+  }
+  return best;
+}
+
+const isQuarter = (sim: Sim, id: number): boolean => regionTotal(sim, id) > 0;
+
+/** Counts somebody in his own quarter, or in the nearest one if he has none. */
+function goHome(sim: Sim, i: number): void {
+  const { zombies: z } = sim.s;
+  const own = z.region[i];
+  const id = isQuarter(sim, own) ? own : nearestQuarter(sim, z.x[i], z.y[i], true)?.id;
+  if (id !== undefined) fold(sim, i, id);
+}
+
+/** Is he only walking about, or asleep? The passing herd carries a mark of its own and is left alone. */
+function isIdle(sim: Sim, i: number): boolean {
+  const { zombies: z, regions } = sim.s;
+  if (z.alive[i] === 0 || (z.flags[i] & (ZFlag.Wave | ZFlag.Old)) !== 0 || !regions[z.region[i]]) return false;
+  return z.state[i] === ZState.Wander || z.state[i] === ZState.Sleep;
+}
+
+/**
+ * Whoever was sent by the director, is left over from a night or was out when his quarter was folded belongs
+ * nowhere. Out of sight and forgotten he joins a quarter, or the stage would fill up with such people.
+ */
+function foldStrays(sim: Sim, far: number, forgotten: number): void {
+  const { zombies: z, regions } = sim.s;
+  for (let i = 0; i < z.n; i++) {
+    if (!isIdle(sim, i) || z.lost[i] < forgotten || !beyond(sim, z.x[i], z.y[i], far)) continue;
+    const id = z.region[i];
+    if (id === 0 || (z.flags[i] & ZFlag.Migrating) !== 0 || (isQuarter(sim, id) && !regions[id].live))
+      goHome(sim, i);
+  }
+}
+
+/** A wave that finds the stage full goes first: strollers out of sight make room, the furthest ones before the others. */
+export function makeRoom(sim: Sim, want: number): number {
+  const { zombies: z, player: p } = sim.s;
+  const d2 = (i: number): number => (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
+  const list: number[] = [];
+  for (let i = 0; i < z.n; i++) if (isIdle(sim, i) && beyond(sim, z.x[i], z.y[i], OFFSCREEN)) list.push(i);
+  list.sort((a, b) => d2(b) - d2(a) || a - b);
+  const go = list.slice(0, want);
+  for (const i of go) goHome(sim, i);
+  return go.length;
 }
 
 function livingIn(sim: Sim, id: number): number {
@@ -110,19 +183,19 @@ function livingIn(sim: Sim, id: number): number {
   return n;
 }
 
-/** Every dawn some wander back in from the hills, and most lie down again. */
+/**
+ * Every dawn some wander back in from the hills, and most lie down again. For that the quarters around the player
+ * are folded as well, as far as he cannot see it; a moment later they wake up with their sleepers.
+ */
 function refill(sim: Sim): void {
   const { s } = sim;
+  foldStrays(sim, OFFSCREEN, 0);
   for (let id = 1; id < s.regions.length; id++) {
     const r = s.regions[id];
-    const total = regionTotal(id);
+    if (r.live) restRegion(sim, id, OFFSCREEN);
+    const total = regionTotal(sim, id);
     const missing = total - r.asleep - r.awake - livingIn(sim, id);
-    if (missing > 0) {
-      const back = Math.round(missing * POPULATION.refill);
-      if (!r.live) r.asleep += back;
-      else for (let k = 0; k < back; k++) settleOne(sim, id, true, 420);
-    }
-    if (r.live) continue;
+    if (missing > 0) r.asleep += Math.round(missing * POPULATION.refill);
     const n = Math.min(Math.round(total * 1.2), r.asleep + r.awake);
     r.asleep = Math.round(n * POPULATION.asleep);
     r.awake = n - r.asleep;
@@ -154,7 +227,7 @@ export const population: System = {
     for (const p of world.spots) if (p.kind === 'nest') nests[p.region]?.push(p);
     if (!fresh) return;
     for (let id = 1; id < s.regions.length; id++) {
-      const total = regionTotal(id);
+      const total = regionTotal(sim, id);
       s.regions[id].asleep = Math.round(total * POPULATION.asleep);
       s.regions[id].awake = total - s.regions[id].asleep;
     }
@@ -166,17 +239,19 @@ export const population: System = {
     if (s.tick % 300 === 0 && (isNight(s) || (partOf(s.t) === Part.Dusk && partProgress(s) > 0.4))) riseAtDusk(sim);
     if (s.tick % 30 !== 0) return;
     const range = POPULATION.liveRange * (isSmall(sim) ? 0.67 : 1);
+    const far = range + 220;
+    foldStrays(sim, far, POPULATION.forgotten);
     for (const a of world.areas) {
       const r = s.regions[a.id];
       if (!r) continue;
       const d = away(sim, a);
       if (!r.live && d < range && r.asleep + r.awake > 0 && countAlive(sim) < s.cap) wakeRegion(sim, a.id);
-      else if (r.live && d > range + 220) restRegion(sim, a.id);
+      else if (r.live && d > far) restRegion(sim, a.id, 500);
       if (
         r.live &&
         r.asleep + r.awake === 0 &&
         r.cleared !== s.day &&
-        regionTotal(a.id) > 0 &&
+        isQuarter(sim, a.id) &&
         livingIn(sim, a.id) === 0
       )
         r.cleared = s.day;

@@ -46,6 +46,9 @@ import carries its `.ts` ending. Use `const X = { ... } as const` for enumeratio
   `safe`, `nest` (zombies may stand or sleep here), `aid` (open place for the aid box), `trader` (where the trader stops), `well` (clean
   water), `fish` (lake shore), `game` (forest clearing for animals), `fire` (quarter that may burn), `crow`, `paper`, `smoke`.
 - After generation the world only changes through `editWorld` / `setEdgeKind`, which record the change for the save and announce it.
+- A save keeps the seed, the edition of the town (`TOWN_PLAN`) and those changes, never the map itself. So the same seed and edition must
+  give the same town for ever. Whatever would move a wall, a door or a cupboard gets a new edition: raise `TOWN_PLAN` and let the generator
+  ask `world.plan`. The unit tests compare a hundred towns with stored digests; when they fail without a new edition, old games break.
 
 ## Simulation (`sim/`)
 
@@ -62,6 +65,31 @@ import carries its `.ts` ending. Use `const X = { ... } as const` for enumeratio
 - Questions to the player: set `s.dialog = { kind, id, options, data }`; the answer arrives as the command `answer`. The system that opened
   a dialog checks `s.dialog.kind`, acts and sets it back to null.
 
+### Light, sight and glare
+
+- `light.ts` answers how bright a place is: `lightAt` for the rules, `lightSeen` for whoever only looks on (pictures, bots, hints), so that
+  a question cannot change the game. A lamp gives `peak * (1 - 0.85 * (distance / range)^2)`; lamps add up, fires do not.
+- From 0.5 upwards the dead are slow and take more damage, below 0.15 they are fast (`LIGHT_RULE` in `data/zombies.ts`). The picture draws
+  the same curve: the edge the player sees is the edge the rules use.
+- `glare.ts` is the price: light over an empty yard makes the next wave bigger. With the horde at the wall light is free.
+
+### Ways of the dead
+
+- `flow.ts` spreads costs from a goal over the whole map. Every zombie reads the same field, so three hundred cost little more than one.
+  Walls cost by their health: a crowd finds the weak spot by itself.
+- `fields.ts` keeps them up to date in slices of some thousand tiles per step: to the player, to the base, to the last loud noise and to the
+  trail of the player.
+- What one of them does is decided in `zombie/`: `senses` (what does it notice), `steer` (where to), `crowd` (who stands in the way), `fight`
+  and `special`.
+
+### Saving
+
+- `core/save.ts` packs the state: magic, version, content, checksum. `core/schema.ts` reads every field back with its limits, in the order
+  of the state object; whatever does not fit falls back or makes the file "damaged", it never throws.
+- An old save climbs one version at a time through `LIFTS`.
+- `app/keeper.ts` writes at dawn and when the player asks for it. `app/suspend.ts` puts the running game aside every ten seconds and when
+  the page goes away, so that closing the tab costs nothing. It is not a save to go back to: death removes it.
+
 ## Picture (`render/`)
 
 Everything is drawn in software into a low-resolution buffer (about 480 x 270) and scaled up by a whole number.
@@ -73,6 +101,24 @@ Everything is drawn in software into a low-resolution buffer (about 480 x 270) a
 - Static scenery is cached in 128 px chunks with a base layer and an upper layer (roofs, outer walls) that dissolves when the player is
   inside. `lightmap.ts` collects light on a 4 px grid, `composite.ts` combines colour, light, fog, rain and snow per pixel.
 
+- One frame: chunks, then everything that moves (`actors/`), then light and weather, then the figure of the player on a layer of its own that
+  may stand between two pixels, then the display (`hud/`). `stage.ts` puts it together and also runs in Node: the tools draw with it.
+- `app/governor.ts` watches the milliseconds and lowers the quality of light and particles before the picture stutters.
+
+## Sound (`audio/`)
+
+Nothing is recorded. `make-*.ts` compute every sound as numbers, a worker bakes them in the background, `bank.ts` says how often,
+how loud and on which bus they play. `events-*.ts` turn events of the bus into sounds; an event without one stands in the silent list, or a
+test fails. `score.ts`, `compose.ts` and `conductor.ts` make the music. Every sound that matters has words for the captions.
+
+## Interface (`ui/`)
+
+- `interface.ts` keeps a stack of screens. A screen is a function that gets `ui` and returns `{ el, live, frame, back, key, closed }`;
+  `live` compares and updates about eight times a second. `PAUSING` lists the screens that stop the game, all others are panels over it.
+- It reads `sim` and never writes: everything the player wants goes through `ui.app.send(command)`, so a recorded game stays complete.
+- Every button has a `data-key`. `focus.ts` moves between them by geometry, which is how the pad and the arrow keys work on every page.
+- `tests/unit/page-kit.ts` is as much of a web page as the interface needs, so whole screens are tested in Node.
+
 ## Texts (`i18n/`)
 
 Flat keys, one file per area and language (`tr/ui.ts`, `en/ui.ts`, ...). Turkish defines the keys, English must have exactly the same;
@@ -80,7 +126,17 @@ the compiler checks it. Prefixes: `ui.` `menu.` `set.` (ui), `item.` `build.` `d
 `role.` `who.` `job.` `skill.` (people), `note.` `event.` `ending.` `quest.` `tip.` `death.` `ach.` (story), `sub.` (sound). A long text
 adds `.d` to the key of its title.
 
-## Tests
+## Tests and tools
 
-`npm test` runs Vitest without a browser; `tests/helpers.ts` gives a small meadow with one house. `npm run e2e` plays the built game in a
-browser. `npm run sim` lets bots play ten nights many times.
+`npm test` runs Vitest without a browser; `tests/helpers.ts` gives a small meadow with one house. `npm run e2e` builds the game and plays it
+in Chromium, on a phone and in WebKit. Everything in `tools/` runs with plain `node`; the head of each file explains its words.
+
+| Tool | What it answers |
+|---|---|
+| `sim.ts`, `goals.ts` | how often do bots of different skill live through ten nights, and are the goals of the balance met |
+| `play.ts` | can the first day be played from the menu to the next morning with keys, with a pad and by touch |
+| `perf.ts`, `budget.ts`, `drive.ts` | milliseconds per picture with a horde, the whole table of limits, and the truck at full speed |
+| `look.ts`, `cover.ts`, `film.ts` | pictures and films of the game without a browser |
+| `shot.ts`, `rooms.ts`, `sheet.ts`, `map.ts` | scenery, furniture, figures and the plan of a town |
+| `audio-check.ts` | loudness, clicks and spectrograms of all sounds |
+| `icons.ts`, `font.py`, `size.ts` | icons and link picture, the font with every letter in use, size of the finished game |

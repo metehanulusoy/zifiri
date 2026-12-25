@@ -31,7 +31,7 @@ const BITS = Object.entries(Btn);
 const settings = defaultSettings(q.get('lang') === 'en' ? 'en' : 'tr');
 settings.touchSize = Number(q.get('size') ?? 1);
 settings.leftHanded = q.has('left');
-settings.toggleHold = q.has('hold');
+settings.holdWork = q.has('hold');
 settings.textSize = Number(q.get('text') ?? 0) as 0 | 1 | 2;
 setLang(settings.lang);
 

@@ -27,9 +27,9 @@ const COLUMNS = ['kills', 'damage', 'built', 'people', 'searched'] as const;
 
 type Row = GameState['report'][number];
 
-/** The finished days, and the one on which it ended: nobody has closed that one. */
+/** The finished days, and the one on which it ended: nobody has closed that one. A story won ends with a finished day. */
 export function daysOf(s: GameState): readonly Row[] {
-  if (s.report.at(-1)?.day === s.day) return s.report;
+  if (s.over === 'won' || s.report.at(-1)?.day === s.day) return s.report;
   const rest = (k: 'kills' | 'damage' | 'built' | 'searched'): number =>
     Math.max(0, Math.round((s.player.stats[k] ?? 0) - s.report.reduce((n, r) => n + r[k], 0)));
   const people = s.people.filter(p => p.state === 'base' || p.state === 'away').length;

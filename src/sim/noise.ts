@@ -39,7 +39,8 @@ function hear(sim: Sim, x: number, y: number, r: number, from: number): void {
   const { zombies: z } = sim.s;
   const lure = from === From.Lure;
   for (let i = 0; i < z.n; i++) {
-    if (z.alive[i] === 0) continue;
+    // A wave that waits for its time lets the others shoot; only an alarm clock is too much.
+    if (z.alive[i] === 0 || ((z.flags[i] & ZFlag.Gathering) !== 0 && !lure)) continue;
     const dx = z.x[i] - x;
     const dy = z.y[i] - y;
     const d2 = dx * dx + dy * dy;

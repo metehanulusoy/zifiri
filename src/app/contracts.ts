@@ -37,7 +37,7 @@ export interface SaveStore {
   remove(slot: number): Promise<void>;
   exportFile(slot: number): Promise<Blob | null>;
   /** Checks the file completely before it replaces anything. */
-  importFile(slot: number, file: Blob): Promise<'ok' | 'damaged' | 'newer'>;
+  importFile(slot: number, file: Blob): Promise<'ok' | 'damaged' | 'newer' | 'full'>;
 }
 
 /** What the menus and the input may ask of the running application. */
@@ -45,6 +45,8 @@ export interface App {
   readonly settings: Settings;
   readonly saves: SaveStore;
   readonly sim: Sim | null;
+  /** Where the running game is kept. One from the developer address lies outside the three of the player. */
+  readonly slot: number;
   /** True while a menu holds the simulation. */
   readonly paused: boolean;
   /** Structure being placed, or null. */

@@ -7,13 +7,14 @@ export function tape(key: string, tag: 'h3' | 'legend' = 'h3'): HTMLElement {
   return h(tag, 'tape', h('span', { at: { 'aria-hidden': 'true' } }, upper(text)), h('span', 'sr', text));
 }
 
-const labelOf = (key: string): Child[] => [
+const labelOf = (key: string, more = key + '.d'): Child[] => [
   h('span', 'ctl-name', t(key)),
-  hasText(key + '.d') && h('span', 'ctl-more', t(key + '.d')),
+  hasText(more) && h('span', 'ctl-more', t(more)),
 ];
 
-/** Something that cannot be set here, only told. */
-export const notice = (key: string): HTMLElement => h('div', 'ctl', h('span', 'ctl-text', ...labelOf(key)));
+/** Something that cannot be set here, only told. `more` is the line below it, if not the usual one. */
+export const notice = (key: string, more?: string): HTMLElement =>
+  h('div', 'ctl', h('span', 'ctl-text', ...labelOf(key, more)));
 
 /** A rocker switch. It says on or off in words, because its position alone would not be enough. */
 export function flip(key: string, on: boolean, set: (on: boolean) => void): HTMLElement {

@@ -47,11 +47,18 @@ function rockBlock(size: number, h: number, look: number): Vox {
       const out = lumps(x, y, 6, seed) * 4;
       // Grass drops towards the rim, where bare stone looks out.
       const top = Math.round(h - lumps(x, y, 9, seed + 1) * 3 - Math.max(0, 5 - (e - out)) * 0.9);
+      // How far the layers of the stone are bent here, and which of them jut out.
+      const bend = lumps(x, y, 11, seed + 2) * 5;
+      let layer = NaN;
+      let bare = false;
       for (let z = 0; z < top; z++) {
-        const layer = Math.floor((z + lumps(x, y, 11, seed + 2) * 5) / 6);
-        const jut = hash2f(layer, look, 8) * 2.2;
-        if (e < out * 0.7 + jut - 0.6) continue;
-        const seam = Math.floor((z + 1 + lumps(x, y, 11, seed + 2) * 5) / 6) !== layer;
+        const next = Math.floor((z + bend) / 6);
+        if (next !== layer) {
+          layer = next;
+          bare = e < out * 0.7 + hash2f(layer, look, 8) * 2.2 - 0.6;
+        }
+        if (bare) continue;
+        const seam = Math.floor((z + 1 + bend) / 6) !== layer;
         const k = hash2f((x >> 1) + (z >> 1) * 57, y >> 1, seed);
         v.put(x, y, z, seam ? crack : k < 0.12 ? crack : k > 0.86 ? pale : c);
       }

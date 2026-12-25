@@ -3,9 +3,9 @@ import { BAG } from '../data/items.ts';
 import type { Difficulty, Mode } from '../data/game.ts';
 import { REGION_KEYS } from '../data/regions.ts';
 import { POWER_ORDER } from '../data/structures.ts';
-import type { World } from '../world/grid.ts';
+import { TOWN_PLAN, type World } from '../world/grid.ts';
 import { Bus } from './bus.ts';
-import { makeStack } from './bag.ts';
+import { fitBag, makeStack } from './bag.ts';
 import { FlowField } from './flow.ts';
 import { applyEdits, createGrid, rebuildGrid } from './gridmap.ts';
 import { idleInput } from './input.ts';
@@ -92,10 +92,12 @@ export function createState(o: NewGame): GameState {
   return {
     version: SAVE_VERSION,
     seed: o.seed >>> 0,
+    town: TOWN_PLAN,
     mode: o.mode,
     difficulty: o.difficulty,
     oneLife: o.oneLife ?? false,
     custom: { count: 1, speed: 1, loot: 1, night: 1, ...o.custom },
+    harm: 1,
     cap: o.cap ?? 300,
     tick: 0,
     day: o.day ?? 1,
@@ -165,11 +167,18 @@ export function openSim(s: GameState, world: World, systems: readonly System[], 
     later: [],
     rng,
     grid: createGrid(),
-    flow: { player: new FlowField(96, 96), base: new FlowField(256, 256), lure: new FlowField(96, 96) },
+    flow: {
+      player: new FlowField(96, 96),
+      base: new FlowField(256, 256),
+      lure: new FlowField(96, 96),
+      trail: new FlowField(96, 96),
+    },
     debug: { god: false, noWaves: false, noLoot: false },
   };
   applyEdits(sim);
   rebuildGrid(sim);
+  // Older games lost the places of a skill with the first death.
+  fitBag(s);
   for (const sys of systems) sys.init?.(sim, fresh);
   return sim;
 }

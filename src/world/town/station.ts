@@ -98,7 +98,7 @@ const ROLLS = 40;
 export function stationDice(s: Site, b: Building): Rng {
   const roll = (k: number): Rng => s.rng('room:station:' + k);
   for (let k = 0; k < ROLLS; k++) {
-    const copy = createWorld(s.w.seed);
+    const copy = createWorld(s.w.seed, s.w.plan);
     eachTile({ x: b.x - 1, y: b.y - 1, w: b.w + 2, l: b.l + 2 }, i => {
       copy.ground[i] = s.w.ground[i];
       copy.building[i] = s.w.building[i];

@@ -11,6 +11,7 @@ import { nextBaseLevel, watchLevel } from './economy/level.ts';
 import { atHome, distance2, isHome, midX, midY, structure } from './economy/places.ts';
 import { receive } from './economy/slots.ts';
 import { canSleep, dream, lieDown, wakeUp } from './economy/sleep.ts';
+import { cropOf } from './economy/works.ts';
 import { isWetOut } from './fitness.ts';
 import { isIndoors } from './light.ts';
 import { say } from './say.ts';
@@ -130,7 +131,7 @@ const chest: Deed = {
 const harvest: Deed = {
   kind: 'harvest',
   find(sim, _x, _y, reach) {
-    const ripe = (st: Structure): boolean => st.uses >= 1;
+    const ripe = (st: Structure): boolean => cropOf(st) !== null;
     const st = nearest(sim, 'garden', reach, ripe) ?? nearest(sim, 'rainCatcher', reach, ripe);
     return (
       st && {
@@ -141,9 +142,9 @@ const harvest: Deed = {
   },
   done(sim, id) {
     const st = structure(sim.s, id);
-    const n = st ? Math.floor(st.uses) : 0;
-    if (!st || n < 1) return;
-    const left = receive(sim, { id: st.kind === 'garden' ? 'food' : 'water', n });
+    const crop = st && cropOf(st);
+    if (!st || !crop) return;
+    const left = receive(sim, crop);
     st.uses = left;
     if (left > 0) say(sim, 'say.bagFull');
   },

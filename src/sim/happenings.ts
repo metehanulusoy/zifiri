@@ -1,4 +1,4 @@
-import { DAY } from '../data/game.ts';
+import { DAY, TICKS } from '../data/game.ts';
 import { HAPPENING, type Happening } from '../data/happenings.ts';
 import type { SkillId } from '../data/skills.ts';
 import { hasSkill } from './bag.ts';
@@ -8,6 +8,7 @@ import { closeJobs, jobDeed, postJobs } from './happenings/board.ts';
 import { horde } from './happenings/horde.ts';
 import type { Kind } from './happenings/kinds.ts';
 import { fire, fog, fuse } from './happenings/night.ts';
+import { omen } from './happenings/omen.ts';
 import { call, stranger } from './happenings/people.ts';
 import { calendarOf, ensureCalendar, entry, hourOf, Stage, ticks, type Entry } from './happenings/plan.ts';
 import { answerSafe, safe, safeDeed } from './happenings/safe.ts';
@@ -60,6 +61,14 @@ function plan(sim: Sim, kind: Happening | typeof EVE, at: number): void {
   if (KINDS[kind].place?.(sim, e) !== false) events.push(e);
 }
 
+/** Whoever knows the pedlar well gets his visit at the next noon already, be it on the day the skill is learnt. */
+function mindFriend(sim: Sim): void {
+  const { s } = sim;
+  if (s.story.flags.planned !== s.day || !hasSkill(s, DAILY)) return;
+  const at = hourOf(s, 'trader');
+  if (s.t < at - ticks(HAPPENING.trader.lead)) plan(sim, 'trader', at);
+}
+
 /** Closes the old day and lays out the new one. */
 function planDay(sim: Sim): void {
   const { s } = sim;
@@ -76,7 +85,7 @@ function planDay(sim: Sim): void {
 
   ensureCalendar(sim, day);
   for (const kind of calendarOf(s, day)) plan(sim, kind, hourOf(s, kind));
-  if (hasSkill(s, DAILY) && day >= HAPPENING.trader.days[0]) plan(sim, 'trader', hourOf(s, 'trader'));
+  mindFriend(sim);
   if (!isFinal(s)) {
     ensureCalendar(sim, day + 1);
     if (calendarOf(s, day + 1).includes('helicopter')) plan(sim, EVE, ticks(45));
@@ -132,8 +141,10 @@ export const happenings: System = {
     // Nothing begins while the screen is black.
     if (sim.s.player.mode === 'dead') return;
     mindJumps(sim);
+    if (sim.s.tick % TICKS === 0) mindFriend(sim);
     const { events } = sim.s.story;
     for (let i = 0; i < events.length; i++) turn(sim, events[i]);
+    omen(sim);
   },
   on: {
     [Ev.Phase](sim, e) {

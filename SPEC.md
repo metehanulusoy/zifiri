@@ -291,7 +291,7 @@ Hedef: eğik kuşbakışı bakılan, düşük çözünürlüklü, nesneleri her 
 - ◆ Bina içleri gündüz `#585866`, gece `#20223A` ile dolar.
 - ◆ Bütün ışıklar duvarda kesilir (ilk metin: yalnız el feneri, projektör ve araç farı, 2B görünürlük çokgeni ile).
 - Koninin kenarını yumuşat. Işık huzmesini sahnenin üstüne çok hafif bir parlama olarak da ekle, karanlıkta böyle okunur.
-- Zombi gözlerini, namlu alevini ve ateşi ışık katmanından sonra çiz. Karanlıkta önce gözler görünsün.
+- Zombi gözlerini, namlu alevini ve ateşi ışık katmanından sonra çiz. Karanlıkta önce gözler görünsün. ◆ Düşen zombinin gözü söner: karanlıkta parlayan her göz ayakta birine aittir.
 - ◆ Oyuncuyu kovalayan yakın zombinin kenarı karanlıkta ince ve soluk bir çizgiyle belirir. Asit halkası, soru işareti ve ünlem de ışıktan sonra çizilir.
 
 ### Okunurluk ve canlılık
@@ -420,7 +420,7 @@ Bina içleri gündüz de karanlıktır, yalnız pencere önü aydınlanır. Zomb
 | Araç farı | 220, 55 derece koni | Akü bitene kadar | 0,3 | 1 | 1 |
 | Sokak lambası hattı | Lamba başına 110 | 4 güç harcar | 0,4 | 0,75 | Hattın tamamı 2 |
 
-- ◆ Ateş zombinin karanlıkta kazandığı hızı geri alır, onu yavaşlatmaz; bunu yalnız elektrik yapar. Kaç ateş yanarsa yansın, yalnız ateşin aydınlattığı kare 0,45’i geçmez.
+- ◆ Ateş zombinin karanlıkta kazandığı hızı geri alır, onu yavaşlatmaz; bunu elektrik ve otuz saniyelik işaret fişeği yapar. Kaç ateş yanarsa yansın, yalnız ateşin aydınlattığı kare 0,45’i geçmez.
 - ◆ Projektör 1,2 saniyede tam parlar, 0,3 saniyede söner. Sürü kapıya dayandıktan sonra yakan geç kalır.
 - ◆ Akü motor kapalıyken farları 6 dakika besler.
 
@@ -464,7 +464,7 @@ Her ses, çıktığı noktadan bir yarıçapa yayılır. Yarıçapın içindeki 
 - ◆ Haritayı 16 × 16 karelik hücrelere böl. Her hücre 0 ile 100 arasında ısı tutar ve saniyede içindeki ısının 200’de birini yitirir (ilk metin: saniyede 0,25 soğur).
 - ◆ Her ses, bulunduğu hücreye yarıçapının 150’de biri kadar ısı ekler. Bir hücrede saniyede en çok 3 ses sayılır (ilk metin: aynı kaynak saniyede en çok 3 kez). Adım sesleri ısı eklemez.
 - Sürekli sesler ayrı sayılır: jeneratör saniyede 0,15, motor saniyede 0,6 ısı ekler. Işıklar tablodaki kadar ekler.
-- ◆ Aynı lambanın bedeli iki kez alınmaz: üssün 640 piksel çevresindeki ışık yalnız parıltıya, daha uzaktaki ışık yalnız ısıya yazılır (ilk metin: hepsi ısıya).
+- ◆ Aynı lambanın bedeli iki kez alınmaz: üssün 640 piksel çevresindeki ışık yalnız parıltıya, daha uzaktaki ışık yalnız ısıya yazılır (ilk metin: hepsi ısıya). İşaret fişeği de böyledir.
 - ◆ Çalar saat ve korna ısıya saniyede bir kez yazılır.
 - Isı 50’yi geçince çevredeki zombiler o hücreye yönelir.
 - ◆ Isı 100 olunca bir Çığırtkan bölgenin tehlikesine göre 4 ile 14 zombiyle gelir (ilk metin: 8 ile 14), hücre 0’a iner ve 150 saniye ısı toplamaz (ilk metin: 40’a düşer). Grup gelmeden 8 saniye önce uzaktan bir çığlık duyulur. 3. günden önce grupta Çığırtkan olmaz.
@@ -507,6 +507,7 @@ Her ses, çıktığı noktadan bir yarıçapa yayılır. Yarıçapın içindeki 
 
 Gündüz bir bölgedeki zombi sayısı tehlikeye göre değişir: tehlike 1 için 12, 2 için 20, 3 için 30, 4 için 42, 5 için 55. Üçte ikisi uyur.
 
+- ◆ Özel modun kalabalık ayarı bu sayıları da çarpar. Sahnede aynı anda 300, telefonda 120 zombiden fazlası bulunmaz; yer bulamayanlar bölgede sayı olarak bekler.
 - ◆ Orman ve göl bölgesinde su santrali, değirmen, kayıkhane, kulübeler ve iki kamp yeri vardır. Eski bahçelerde ve çaylıkta serender durur; çaylık, çay fabrikasının güneybatısındaki yamaçtır.
 - ◆ Bölge her şafakta eksiğinin yüzde 60’ını geri alır. Temizlenen yer birkaç gün sakin kalır ama boş kalmaz.
 - ◆ Oyuncuya 900 pikselden uzak bölgelerin zombileri yalnız sayı olarak tutulur. Telefonda bu uzaklık yaklaşık 600 pikseldir ve bölgedekilerin yüzde 55’i sahneye çıkar.
@@ -514,7 +515,7 @@ Gündüz bir bölgedeki zombi sayısı tehlikeye göre değişir: tehlike 1 içi
 
 ### Ganimet
 
-- Dolap, çekmece, bagaj, buzdolabı ve cesetler aranabilir. Arama 1,5 ile 3 saniye sürer ve 45 piksellik ses çıkarır.
+- Dolap, çekmece, bagaj, buzdolabı ve cesetler aranabilir. Arama 1,5 ile 3 saniye sürer ve 45 piksellik ses çıkarır. ◆ Dolap boşalınca sayfası kendiliğinden kapanır.
 - Ganimet yerin türüne uysun: eczanede bandaj, mutfakta konserve, atölyede parça çıkar.
 - Şans güvencesi ver. Tabanca en geç 2., pompalı en geç 4. günde bulunur. Üst üste üç arama boş çıkmaz.
 - ◆ Penceresiz odalardaki dolaplar boş çıkmaz ve bir eşya fazla verir. Karanlığa girmenin karşılığı budur.
@@ -633,7 +634,7 @@ Hız saniyede pikseldir. Ağırlık, bir dalga kurulurken o türün ne sıklıkl
 - Dev hücum edince düz bir çizgide 140 hızla koşar. Duvara çarparsa 2 saniye sersemler. ◆ Çarptığı duvara üç vuruşluk hasar verir.
 - Gölge karanlıkta yalnız gözleriyle görünür. Işıkta neredeyse durur ve iki kat hasar alır. ◆ Işıkta hızı ×0,15’tir.
 - Çoban baş düşmandır. 160 piksel çevresindeki zombileri yüzde 20 hızlandırır. Işıkta hızı ×0,45 olur. 9. gece uzakta silueti görünür, 10. gecenin beşinci dalgasında üsse gelir.
-- ◆ Çoban, canı dörtte üçe, yarıya ve dörtte bire inince 2 saniye hazırlanıp kükrer ve üssün sigortasını attırır. Bu sırada yakınında patlayan bomba ya da yanan işaret fişeği kükremeyi keser ve onu sersemletir.
+- ◆ Çoban, canı dörtte üçe, yarıya ve dörtte bire inince 2 saniye hazırlanıp kükrer ve üssün sigortasını attırır. Bu sırada 48 pikselden yakınına düşen bomba, molotof ya da işaret fişeği kükremeyi keser ve onu sersemletir.
 
 ### Davranış
 
@@ -665,15 +666,15 @@ Yönetmen, oyuncu dışarıdayken oyunun temposunu ayarlar.
 | 1 | 20 | Aylak |
 | 2 | 35 | Koşucu, Sürüngen |
 | 3, Kızıl | ◆ 60 (ilk metin: 150) | Çığırtkan |
-| 4 | ◆ 42 (ilk metin: 90) | Tükürükçü |
-| 5 | ◆ 65 (ilk metin: 150) | Patlak |
-| 6, Kızıl | ◆ 82 (ilk metin: 350) | Zırhlı, Dev |
-| 7 | ◆ 115 (ilk metin: 280) | Gölge |
-| 8 | ◆ 125 (ilk metin: 380) | Hepsi bir arada |
-| 9, Kızıl | ◆ 225 (ilk metin: 680) | Çoban uzaktan görünür |
-| 10, son | ◆ 240 (ilk metin: 780) | Çoban üsse gelir |
+| 4 | ◆ 40 (ilk metin: 90) | Tükürükçü |
+| 5 | ◆ 78 (ilk metin: 150) | Patlak |
+| 6, Kızıl | ◆ 94 (ilk metin: 350) | Zırhlı, Dev |
+| 7 | ◆ 132 (ilk metin: 280) | Gölge |
+| 8 | ◆ 142 (ilk metin: 380) | Hepsi bir arada |
+| 9, Kızıl | ◆ 255 (ilk metin: 680) | Çoban uzaktan görünür |
+| 10, son | ◆ 268 (ilk metin: 780) | Çoban üsse gelir |
 
-◆ Sonsuz modda 10. geceden sonra her üçüncü gece kızıldır. Kızıl gecenin bütçesi `265 * 1,09^(gun - 10)`, yani her gece yüzde 9 artar; sıradan gecenin bütçesi bunun yüzde 80’idir. Bütçe 30.000’de durur.
+◆ Sonsuz modda 10. geceden sonra her üçüncü gece kızıldır. Kızıl gecenin bütçesi `300 * 1,09^(gun - 10)`, yani her gece yüzde 9 artar; sıradan gecenin bütçesi bunun yüzde 80’idir. Bütçe 30.000’de durur.
 
 - Her dalga kendi payıyla zombi satın alır. Türleri ağırlığa göre seç, maliyetini bütçeden düş. ◆ Artan bütçe sonraki dalgaya geçer.
 - ◆ Bir gecede ilk kez görülen tür, o gecenin son dalgasında kesin vardır.
@@ -699,6 +700,7 @@ Zorluk bütçeyi çarpar. ◆ Alınan hasarı, ganimeti ve inşa sırasındaki z
 ### ◆ Gecenin sonu ve üssün dışı
 
 - ◆ Gece üste olmayan oyuncu için de sürü üsse gider. Oyuncu 640 pikselden uzaktaysa dalgaların yüzde 30’u onun izini sürer. 10. gece hedef oyuncudur.
+- ◆ İz, oyuncunun kendini son ele verdiği yerdir: yüksek ses, açıkta yanan ışık ya da attığı bir şey. Avcılar orada bir süre arar, kimseyi bulamayan üsse döner. Işığını söndürüp eğilerek uzaklaşan oyuncu kurtulur.
 - ◆ Gecenin en az yarısını üssün 640 piksel çevresinde geçirmeyen oyuncu o geceyi atlatmış sayılmaz ve puanını almaz. 10. gece her durumda sayılır.
 - ◆ Son dalga temizlenince beklemek gerekmez: çevre durulunca oyuncu yatıp sabahı öne alabilir (bölüm 2). Gecenin son 30 saniyesinde gökyüzü ağarır.
 - ◆ Şafakta kalan sürü dağılır, en yakın bölgeye yürür ve oranın uyuyanlarına katılır. Oyuncunun 200 piksel yakınındakiler ve o an vuranlar dövüşü sürdürür.
@@ -745,6 +747,7 @@ Bütün tarifler altı temel malzemeden oluşur: odun, metal, parça, kumaş, ya
 | Dürbünlü tüfek | 95 | 1,2 | 5 | 2 zombiyi deler |
 | Alev silahı | Saniyede 60 | Sürekli | 6 saniyede 1 yakıt | Ahşap yapıları da yakar |
 
+- ◆ Alev silahının saniyede 60 hasarının 14’ü hedefin üstünde kalan ateştir; alev çekilince o ateş 3 saniye daha yanar.
 - ◆ Menziller piksel olarak: alev silahı 70, pompalı 130, çivi tabancası 160, tabanca 220, yay ve makineli tüfek 240, dürbünlü tüfek 420.
 - ◆ Öteki dolum süreleri: yay 1,1, çivi tabancası 1,8, makineli tüfek 2, dürbünlü tüfek 2,4 saniye. Pompalının fişekleri tek tek, yarımşar saniyede girer.
 

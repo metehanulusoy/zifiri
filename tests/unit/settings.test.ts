@@ -33,4 +33,11 @@ describe('settings', () => {
     expect(now.pad.switches ?? []).toEqual(base.pad.switches ?? []);
     expect(now.subtitles).toBe('danger');
   });
+
+  it('from an older version ask nobody to hold the key while he works', () => {
+    // Everybody had the old switch stored, off as it came, and off meant holding.
+    const { holdWork: _, ...old } = base;
+    expect(read({ ...old, toggleHold: false })).toEqual(base);
+    expect(read({ ...base, holdWork: true }).holdWork).toBe(true);
+  });
 });

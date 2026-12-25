@@ -1,9 +1,12 @@
 import { ACTIONS, defaultSettings, type ActionId } from '../../app/settings.ts';
 import { t } from '../../i18n/index.ts';
+import { PAD_KEEPS } from '../../input/tuning.ts';
 import { button, fill, h, type Child } from '../dom.ts';
+import { focusOn } from '../focus.ts';
 import { conflicts, keyName, padName, refuseKey } from '../keys.ts';
 import { sign } from '../parts/bits.ts';
 import { tape } from '../parts/controls.ts';
+import { sureButton } from '../parts/sure.ts';
 import type { Ui } from '../types.ts';
 
 /** The order in which somebody looks for a key. */
@@ -33,13 +36,17 @@ export const KEY_GROUPS: readonly { id: string; list: readonly ActionId[] }[] = 
 /** Moving belongs to the stick, and six numbers do not fit on a pad. */
 const NOT_ON_PAD = /^(up|down|left|right|slot\d)$/;
 const KEYS_EACH = 2;
+/** Whoever has no keyboard, or has laid the pad away, must not be waited for. */
+const PATIENCE = 8000;
 
 interface Wait {
   action: ActionId;
   slot: number;
   pad: boolean;
 }
-type Note = { kind: 'both'; code: string; pad: boolean; list: ActionId[] } | { kind: 'refuse'; why: string };
+const chipKey = (w: Wait): string => `${w.pad ? 'p' : 'k'}-${w.action}-${w.slot}`;
+type Note =
+  { kind: 'both'; code: string; pad: boolean; list: ActionId[] } | { kind: 'refuse'; why: string; a?: string };
 
 export interface KeysPage {
   el: HTMLElement;
@@ -51,18 +58,29 @@ export interface KeysPage {
 }
 
 const pads = (): Gamepad[] => (navigator.getGamepads?.() ?? []).filter(g => g !== null);
-const anyDown = (): boolean => pads().some(g => g.buttons.some(b => b.pressed));
+/** Is there a pad, and does the browser know which of its buttons is which? */
+const look = (): 'none' | 'known' | 'strange' => {
+  const all = pads();
+  return all.length === 0 ? 'none' : all.some(g => g.mapping === 'standard') ? 'known' : 'strange';
+};
+/** Whatever is pressed on any pad, as "pad button". */
+const pressed = (): string[] =>
+  pads().flatMap(g => g.buttons.flatMap((b, i) => (b.pressed ? [`${g.index} ${i}`] : [])));
 
 /** The table of keys: press one, then press the new key, mouse button, wheel or pad button. */
 export function keysPage(ui: Ui): KeysPage {
   const { settings: st } = ui.app;
   let wait: Wait | null = null;
   let note: Note | null = null;
-  let asking = false;
-  let withPad = pads().length > 0;
-  /** A pad button that was just caught must come up before it means anything else. */
-  let letGo = false;
+  /** The key that the bar is talking about. */
+  let about = '';
+  let seen = look();
+  /** Down since before the page began to listen: not meant for it. */
+  let before: string[] = [];
+  /** The pad button that was just caught must come up before it means anything else. */
+  let caught = '';
   let loop = 0;
+  let clock = 0;
   const bar = h('div', { class: 'keys-bar', at: { role: 'status' } });
   const table = h('div', { class: 'keys-table scroll', data: { scroll: '' } });
   const nameOf = (a: ActionId): string => t('set.act.' + a);
@@ -75,6 +93,14 @@ export function keysPage(ui: Ui): KeysPage {
   const put = (code: string | number | null): void => {
     if (!wait) return;
     const { action, slot, pad } = wait;
+    const robbed = pad
+      ? PAD_KEEPS.find(a => (code === null ? a === action : a !== action && has(a, code)))
+      : undefined;
+    if (robbed) {
+      note = { kind: 'refuse', why: 'last', a: nameOf(robbed) };
+      leave();
+      return;
+    }
     const old: (string | number)[] = pad ? [...(st.pad[action] ?? [])] : [...st.keys[action]];
     if (code === null) old.splice(slot, 1);
     else {
@@ -93,6 +119,8 @@ export function keysPage(ui: Ui): KeysPage {
   };
 
   const padsOf = (): Record<string, number[]> => st.pad as Record<string, number[]>;
+  /** Is this the only button of the action? */
+  const has = (a: ActionId, code: string | number): boolean => st.pad[a]?.length === 1 && st.pad[a][0] === code;
 
   // --- listening ---------------------------------------------------------------------------------
   const onMouse = (e: PointerEvent): void => {
@@ -117,35 +145,48 @@ export function keysPage(ui: Ui): KeysPage {
   const onMenu = (e: Event): void => {
     if (wait) e.preventDefault();
   };
+  /** Pressing anything else ends the waiting. Pressing the same key again does nothing more than that. */
+  const onClick = (e: Event): void => {
+    if (!wait || !(e.target instanceof Element) || e.target.closest('.keys-bar')) return;
+    if (e.target.closest('.here')) swallow(e);
+    leave();
+  };
   const poll = (): void => {
     loop = 0;
-    if (letGo) letGo = anyDown();
-    else if (wait?.pad)
-      for (const g of pads()) {
-        const i = g.buttons.findIndex(b => b.pressed);
-        if (i < 0) continue;
-        letGo = true;
-        put(i);
-        break;
-      }
-    if (letGo || wait?.pad) loop = requestAnimationFrame(poll);
+    const down = pressed();
+    before = before.filter(b => down.includes(b));
+    if (!down.includes(caught)) caught = '';
+    const fresh = wait?.pad && down.find(b => !before.includes(b));
+    if (fresh) {
+      caught = fresh;
+      put(Number(fresh.split(' ')[1]));
+    }
+    if (caught !== '' || wait?.pad) loop = requestAnimationFrame(poll);
   };
 
   const begin = (w: Wait): void => {
+    end();
     wait = w;
+    about = chipKey(w);
     note = null;
-    asking = false;
+    clock = window.setTimeout(leave, PATIENCE);
     if (w.pad) {
-      letGo = anyDown();
+      before = pressed();
       if (loop === 0) loop = requestAnimationFrame(poll);
     }
     draw();
   };
   const end = (): void => {
     wait = null;
+    clearTimeout(clock);
+  };
+  const leave = (): void => {
+    end();
+    draw();
   };
 
   addEventListener('pointerdown', onMouse, true);
+  addEventListener('click', onClick, true);
   addEventListener('wheel', onWheel, { capture: true, passive: false });
   addEventListener('contextmenu', onMenu, true);
 
@@ -164,13 +205,14 @@ export function keysPage(ui: Ui): KeysPage {
       {
         kind: 'paper',
         class: `key${here ? ' here' : ''}${name === '' ? ' empty' : ''}`,
-        key: `${pad ? 'p' : 'k'}-${a}-${slot}`,
+        key: chipKey({ action: a, slot, pad }),
         at: { 'aria-label': say },
       },
     );
   };
 
   const row = (a: ActionId, keys: Map<string, ActionId[]>, padClash: Map<string, ActionId[]>): HTMLElement => {
+    const withPad = seen !== 'none';
     const n = Math.min(KEYS_EACH, st.keys[a].length + 1);
     const none = st.keys[a].length === 0;
     return h(
@@ -188,14 +230,7 @@ export function keysPage(ui: Ui): KeysPage {
         bar,
         h('p', 'grow', h('b', {}, nameOf(wait.action)), ' ', t(wait.pad ? 'set.keys.pressPad' : 'set.keys.press')),
         button(t('set.keys.clear'), () => put(null), { kind: 'tin', key: 'clear' }),
-        button(
-          t('ui.no'),
-          () => {
-            end();
-            draw();
-          },
-          { kind: 'tin', key: 'cancel' },
-        ),
+        button(t('ui.no'), leave, { kind: 'tin', key: 'cancel' }),
       );
       return;
     }
@@ -228,49 +263,39 @@ export function keysPage(ui: Ui): KeysPage {
       );
       return;
     }
-    const reset = (): void => {
-      if (!asking) {
-        asking = true;
-        draw();
-        return;
-      }
-      asking = false;
-      const fresh = defaultSettings(st.lang);
-      for (const a of ACTIONS) st.keys[a] = fresh.keys[a];
-      st.pad = fresh.pad;
-      note = null;
-      changed();
-    };
     fill(
       bar,
-      h(
-        'p',
-        'grow',
-        note && sign('warn'),
-        note ? ' ' + t('set.keys.refuse.' + note.why) : t(asking ? 'set.keys.sure' : 'set.keys.d'),
+      note
+        ? h('p', 'grow', sign('warn'), ' ', t('set.keys.refuse.' + note.why, { a: note.a ?? '' }))
+        : h('p', 'grow', t('set.keys.d')),
+      sureButton(
+        ui,
+        [t('set.keys.reset')],
+        { text: t('set.keys.sure'), yes: [t('set.keys.yes')], run: putBack },
+        { kind: 'tin', key: 'reset' },
       ),
-      button(t(asking ? 'set.keys.yes' : 'set.keys.reset'), reset, { kind: asking ? 'red' : 'tin', key: 'reset' }),
-      asking &&
-        button(
-          t('ui.no'),
-          () => {
-            asking = false;
-            draw();
-          },
-          { kind: 'tin', key: 'cancel' },
-        ),
     );
   };
 
+  const putBack = (): void => {
+    const fresh = defaultSettings(st.lang);
+    for (const a of ACTIONS) st.keys[a] = fresh.keys[a];
+    st.pad = fresh.pad;
+    note = null;
+    about = '';
+    changed();
+  };
+
   function draw(): void {
-    const active = document.activeElement;
-    const focus = active instanceof HTMLElement ? active.dataset.key : undefined;
     const top = table.scrollTop;
+    const answered = bar.contains(document.activeElement);
     const keys = conflicts(st.keys);
     const padClash = conflicts(padsOf());
+    const withPad = seen !== 'none';
     drawBar();
     fill(
       table,
+      seen === 'strange' && h('p', {}, sign('warn'), ' ', t('set.keys.strange')),
       ...KEY_GROUPS.map(g =>
         h(
           'section',
@@ -282,9 +307,7 @@ export function keysPage(ui: Ui): KeysPage {
       !withPad && h('p', 'ctl-more keys-end', t('set.keys.noPad')),
     );
     table.scrollTop = top;
-    if (!focus || el.contains(document.activeElement)) return;
-    const again = el.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`);
-    (again ?? el.querySelector<HTMLElement>('.keys-bar .btn'))?.focus({ preventScroll: true });
+    if (answered && about) focusOn(table.querySelector<HTMLElement>(`[data-key="${about}"]`));
   }
 
   const el = h('div', 'keys', bar, table);
@@ -292,17 +315,16 @@ export function keysPage(ui: Ui): KeysPage {
   return {
     el,
     live() {
-      const now = pads().length > 0;
-      if (now === withPad) return;
-      withPad = now;
+      const now = look();
+      if (now === seen) return;
+      seen = now;
       draw();
     },
     key(e) {
       if (!wait) return false;
       if (e.repeat) return true;
       if (e.code === 'Escape') {
-        end();
-        draw();
+        leave();
         return true;
       }
       if (wait.pad) return false;
@@ -311,24 +333,23 @@ export function keysPage(ui: Ui): KeysPage {
       if (inBar && /^(Enter|Space|Tab)$/.test(e.code)) return false;
       const why = refuseKey(e);
       if (why) {
-        end();
         note = { kind: 'refuse', why };
-        draw();
+        leave();
       } else put(e.code);
       return true;
     },
     back() {
-      if (!wait && !asking) return false;
-      end();
-      asking = false;
-      draw();
+      if (!wait) return false;
+      leave();
       return true;
     },
-    busy: () => wait !== null || letGo,
+    // While a key of the keyboard is awaited, a pad can still go away from here.
+    busy: () => wait?.pad === true || caught !== '',
     stop() {
       end();
       if (loop !== 0) cancelAnimationFrame(loop);
       removeEventListener('pointerdown', onMouse, true);
+      removeEventListener('click', onClick, true);
       removeEventListener('wheel', onWheel, true);
       removeEventListener('contextmenu', onMenu, true);
     },

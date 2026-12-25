@@ -26,12 +26,12 @@ const CODE = ['ui', 'input']
 const BUILT: Record<string, readonly (string | number)[]> = {
   'set.': [
     ...['plainFont', 'shake', 'flash', 'blood', 'reduceMotion', 'noiseRing'],
-    ...['toggleRun', 'toggleCrouch', 'toggleHold', 'leftHanded', 'vibration'],
+    ...['toggleRun', 'toggleCrouch', 'holdWork', 'leftHanded', 'vibration'],
   ],
   'set.act.': ACTIONS,
   'set.aim.': [0, 1, 2],
   'set.group.': KEY_GROUPS.map(g => g.id),
-  'set.keys.refuse.': ['browser', 'unknown'],
+  'set.keys.refuse.': ['browser', 'unknown', 'last'],
   'set.lang.': ['tr', 'en'],
   'set.night.': [0, 1, 2, 3],
   'set.quality.': ['auto', 'high', 'medium', 'low'],
@@ -52,7 +52,7 @@ const BUILT: Record<string, readonly (string | number)[]> = {
   'ui.power.turn.': ['left', 'right'],
   'ui.result.': ['kills', 'damage', 'built', 'people', 'searched'],
   'ui.rule.': ['count', 'speed', 'loot', 'night'],
-  'ui.slots.file.': ['ok', 'damaged', 'newer'],
+  'ui.slots.file.': ['ok', 'damaged', 'newer', 'full'],
   'ui.stat.': [
     ...['kills', 'searched', 'built', 'crafted', 'joined', 'jobs', 'trades'],
     ...['chopped', 'fish', 'game', 'foraged', 'books', 'damage', 'deaths'],
@@ -60,6 +60,7 @@ const BUILT: Record<string, readonly (string | number)[]> = {
   'ui.tree.': [...new Set(Object.values(SKILLS).map(k => k.tree))],
   'ui.truck.': ['bumper', 'spot', 'bed'],
   'ui.trunk.': ['truck', 'bike'],
+  'touch.': ['interact', 'light', 'master'],
 };
 /** `ui.craft.at${place}`: by hand, at the fire, and so on. */
 const PLACES = [...new Set(RECIPES.map(r => r.at))].map(p => 'ui.craft.at' + p);
@@ -81,14 +82,14 @@ describe('texts of the interface', () => {
   it('knows every key that the code names', () => {
     const missing = new Set<string>();
     for (const code of CODE)
-      for (const [, key] of code.matchAll(/'((?:ui|menu|set)\.[A-Za-z0-9.]*[A-Za-z0-9])'/g))
+      for (const [, key] of code.matchAll(/'((?:ui|menu|set|pad|touch)\.[A-Za-z0-9.]*[A-Za-z0-9])'/g))
         if (!(key in TR)) missing.add(key);
     expect([...missing]).toEqual([]);
   });
 
   it('knows every key that is put together at run time', () => {
     for (const code of CODE)
-      for (const [, head] of code.matchAll(/'((?:ui|menu|set)\.[A-Za-z0-9.]*\.|set\.|ui\.)'\s*\+/g))
+      for (const [, head] of code.matchAll(/'((?:ui|menu|set)\.[A-Za-z0-9.]*\.|set\.|ui\.|touch\.)'\s*\+/g))
         expect(Object.keys(BUILT), `add the list behind ${head}`).toContain(head);
     for (const [head, list] of Object.entries(BUILT))
       for (const id of list) expect(TR, head + id).toHaveProperty([head + id]);

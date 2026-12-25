@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from '../../src/data/game.ts';
 import { GLARE, LIGHTS } from '../../src/data/player.ts';
 import { ZOMBIES, ZOMBIE_KINDS } from '../../src/data/zombies.ts';
+import { makeStack } from '../../src/sim/bag.ts';
 import { Ev } from '../../src/sim/bus.ts';
 import { glare, glareFactor } from '../../src/sim/glare.ts';
+import { items } from '../../src/sim/items.ts';
 import { addHeat, heatCell } from '../../src/sim/noise.ts';
+import { shots } from '../../src/sim/shots.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZFlag, ZState } from '../../src/sim/state.ts';
 import { dayLength, NIGHT_START } from '../../src/sim/time.ts';
 import { nightBudget, planNight } from '../../src/sim/waves.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { TILE } from '../../src/world/grid.ts';
-import { place, run } from '../helpers.ts';
+import { place, run, testSim } from '../helpers.ts';
 import { dusk, NIGHT, watch } from './night-kit.ts';
 
 const cost = (kind: number): number => ZOMBIES[ZOMBIE_KINDS[kind]].cost;
@@ -121,5 +124,26 @@ describe('glare', () => {
     run(sim, 10 * 60, {}, [glare]);
     expect(heat[heatCell(base.x + 5 * TILE, base.y)]).toBe(0);
     expect(heat[heatCell(base.x - 45 * TILE, base.y)]).toBeCloseTo(10 * LIGHTS.projector.heat, 1);
+  });
+
+  it('is all that a flare costs at home, while one further out leaves its heat', () => {
+    const systems = [shots, items];
+    const left = (away: number, by: 'throw' | 'hand'): number => {
+      const sim = testSim({ day: 5 }, systems);
+      const { base, heat, player: p } = sim.s;
+      const at = { x: base.x - away, y: base.y };
+      Object.assign(p, at);
+      if (by === 'throw') {
+        const fall = { z: 0.1, vx: 0, vy: 0, vz: -1, t: 5, damage: 0, from: 0 };
+        sim.s.shots.push({ kind: 'flare', ...at, px: at.x, py: at.y, ...fall });
+      } else p.slots[0] = makeStack('flare');
+      run(sim, 3, by === 'hand' ? { cmds: [{ type: 'use', i: 0 }] } : {}, systems);
+      expect(sim.s.patches.map(q => q.kind)).toEqual(['flare']);
+      return Math.max(...heat);
+    };
+    for (const by of ['throw', 'hand'] as const) {
+      expect(left(100, by), by).toBeLessThan(1);
+      expect(left(GLARE.radius + 60, by), by).toBeGreaterThanOrEqual(LIGHTS.flare.heat);
+    }
   });
 });

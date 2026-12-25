@@ -12,9 +12,11 @@ npm run typecheck
 npm test               # unit tests, headless
 npm run e2e            # builds, then plays in Chromium and WebKit
 npm run sim -- --days 10 --runs 200 --difficulty normal   # the balance bot
+node tools/goals.ts --runs 200    # the seven goals of the balance, as tables for docs/DENGE.md
 npm run build          # dist/, 5 MB at most
 node tools/look.ts out.png "at=133,126 hour=22 hud"       # a picture of the running game without a browser
 node tools/perf.ts     # milliseconds per picture with 300 zombies
+node tools/play.ts     # plays to the second morning with keys, with a pad and by touch
 ```
 
 ## Layout

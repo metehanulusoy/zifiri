@@ -2,7 +2,7 @@ import { PACE, WATCH } from '../../data/who.ts';
 import type { Sim } from '../sim.ts';
 import type { Person } from '../state.ts';
 import { isNight } from '../time.ts';
-import { flee, hitOut } from './danger.ts';
+import { flee, hitOut, leaveAcid } from './danger.ts';
 import { errand, leave, outside } from './errand.ts';
 import { aimAndFire, guard, isWatch } from './guard.ts';
 import { backRoom, idle, isAstray, rest, spotAt } from './home.ts';
@@ -44,6 +44,7 @@ export function live(sim: Sim, h: Hearth, p: Person, m: Mind): void {
     flee(sim, h, p, m, paceOf(p, true), WATCH.keep, 0);
     m.doing = 'guard';
   } else if (flee(sim, h, p, m, paceOf(p, true), h.raid.length > 0 ? PACE.safe : PACE.flee)) return;
+  else if (leaveAcid(sim, p, m)) return;
   else if (fit && p.job === 'repair' && repair(sim, h, p, m)) return;
   else if (fit && p.job === 'craft' && craft(sim, h, p, m)) return;
   else if (isNight(s) || p.hurt) rest(sim, h, p, m, paceOf(p, false));

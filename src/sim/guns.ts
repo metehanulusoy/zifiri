@@ -1,7 +1,7 @@
 import { dcos, dsin } from '../core/dmath.ts';
 import { NEEDS } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
-import { AIM, WEAPON_IDS, WEAPONS, type GunDef, type WeaponId } from '../data/weapons.ts';
+import { AIM, FIRE, WEAPON_IDS, WEAPONS, type GunDef, type WeaponId } from '../data/weapons.ts';
 import { ZOMBIES, ZOMBIE_KINDS } from '../data/zombies.ts';
 import { castRay, rayHit } from '../world/cast.ts';
 import { EDGE_BULLET, EDGE_IS_GLASS, SUB, SUBS } from '../world/grid.ts';
@@ -145,7 +145,8 @@ export function fire(sim: Sim, stack: Stack, steady: boolean, pressed: boolean):
     return;
   }
   p.reload = 0;
-  p.cool = 1 / def.rate + (def.auto || pressed ? 0 : AIM.holdPause);
+  // What the last pause ran over counts for this one: a fast weapon would lose a round every second otherwise.
+  p.cool = Math.min(0, p.cool) + 1 / def.rate + (def.auto || pressed ? 0 : AIM.holdPause);
   const ux = dcos(p.angle);
   const uy = dsin(p.angle);
   // The barrel must not reach through the wall the player leans on.
@@ -190,7 +191,10 @@ export function fire(sim: Sim, stack: Stack, steady: boolean, pressed: boolean):
 
 const hitOf = (id: string): number => (id === 'nailgun' ? HitKind.Nail : HitKind.Bullet);
 
-/** A tongue of fire: everybody in the cone burns, and wood catches fire where it licks. */
+/**
+ * A tongue of fire: everybody in the cone burns, and wood catches fire where it licks. The fire on the body and the
+ * tongue together make the damage of the table.
+ */
 function flame(sim: Sim, x: number, y: number, def: GunDef): void {
   const { s } = sim;
   const { zombies: z, player: p } = s;
@@ -205,7 +209,7 @@ function flame(sim: Sim, x: number, y: number, def: GunDef): void {
     if (t < -2 || t > reach) continue;
     if (Math.abs(dx * uy - dy * ux) > 5 + t * def.spread) continue;
     z.burn[i] = Math.max(z.burn[i], 3);
-    hurtZombie(sim, i, def.damage / def.rate, HitKind.Fire, p.angle, 0, By.Fire);
+    hurtZombie(sim, i, (def.damage - FIRE.body) / def.rate, HitKind.Fire, p.angle, 0, By.Fire);
   }
   if (s.tick % 12 === 0 && s.patches.length < 60) {
     const d = reach * 0.85;

@@ -12,6 +12,9 @@ const UP = 12;
 const DOWN = 13;
 const LEFT = 14;
 const RIGHT = 15;
+/** Two sticks, and room for the triggers and the cross that an unknown pad has among its axes. */
+const STICKS = 4;
+const AXES = 10;
 /** Browsers tell of a pad only after its first button. Now and then somebody has to look anyway. */
 const LOOK_EVERY = 60;
 
@@ -41,6 +44,9 @@ export class Pads {
   private readonly mute = new Uint8Array(BUTTONS);
   /** What each button meant when it went down; it means the same when it comes up. */
   private readonly told: (readonly ActionId[])[] = new Array<readonly ActionId[]>(BUTTONS).fill([]);
+  /** Axes of an unknown pad that are taken for triggers: so many frames until one counts as a stick again. */
+  private readonly rim = new Uint8Array(AXES);
+  private readonly sticks = new Float64Array(STICKS);
   private index = -1;
   private count = 0;
   private wait = 0;
@@ -109,9 +115,10 @@ export class Pads {
       if (this.index >= 0) this.lose();
       return;
     }
-    const { axes } = pad;
-    deadzone(axes[0] ?? 0, axes[1] ?? 0, PAD.dead, PAD.full, this.move);
-    deadzone(axes[2] ?? 0, axes[3] ?? 0, PAD.dead, PAD.full, this.aim);
+    this.feel(pad.axes);
+    const { sticks } = this;
+    deadzone(sticks[0], sticks[1], PAD.deadMove, PAD.full, this.move);
+    deadzone(sticks[2], sticks[3], PAD.deadAim, PAD.full, this.aim);
     this.read(pad);
     if (!this.to.playing) this.focus();
     else this.inMenu = false;
@@ -124,7 +131,9 @@ export class Pads {
     for (let i = 0; i < pads.length; i++) {
       const p = pads[i];
       if (!p || !p.connected) continue;
-      first ??= p;
+      if (isKnown(p)) first ??= p;
+      // Its first button must not be missed, so from now on somebody looks in every frame.
+      else this.wait = 0;
       if (!busy && isBusy(p)) busy = p;
     }
     const last = this.index < 0 ? null : pads[this.index];
@@ -136,8 +145,21 @@ export class Pads {
       this.mute.fill(0);
       this.index = pad.index;
       this.id = pad.id;
+      for (let i = 0; i < AXES; i++)
+        this.rim[i] = !isKnown(pad) && Math.abs(pad.axes[i] ?? 0) > PAD.rim ? PAD.still : 0;
     }
     return pad;
+  }
+
+  /** The sticks are the first four axes, leaving out what is a trigger. */
+  private feel(axes: readonly number[]): void {
+    const { rim, sticks } = this;
+    let n = 0;
+    for (let i = 0; i < axes.length && n < STICKS; i++) {
+      if (rim[i] > 0) rim[i] = Math.abs(axes[i]) < PAD.middle ? rim[i] - 1 : PAD.still;
+      else sticks[n++] = axes[i];
+    }
+    sticks.fill(0, n);
   }
 
   private read(pad: PadLike): void {
@@ -158,8 +180,8 @@ export class Pads {
       // In a menu these six move the focus, whatever the player has put on them.
       if (this.to.playing || !(i === OK || i === BACK || (i >= UP && i <= RIGHT))) this.tell(i, true);
     }
-    if (pressed || length(this.move.x, this.move.y) > PAD.wake || length(this.aim.x, this.aim.y) > PAD.wake)
-      this.to.padUsed(pressed);
+    const moved = length(this.move.x, this.move.y) > PAD.wake || length(this.aim.x, this.aim.y) > PAD.wake;
+    if (pressed || (moved && isKnown(pad))) this.to.padUsed(pressed);
   }
 
   private isDown(i: number): boolean {
@@ -190,8 +212,14 @@ function isPulled(b: { pressed: boolean; value: number }, was: boolean): boolean
   return b.value >= (was ? PAD.release : PAD.trigger);
 }
 
+/** Does the browser know the layout? Otherwise an axis can be anything, and only a button shows that it is used. */
+function isKnown(p: PadLike): boolean {
+  return p.mapping === 'standard';
+}
+
 function isBusy(p: PadLike): boolean {
   for (let i = 0; i < p.buttons.length; i++) if (p.buttons[i].pressed) return true;
+  if (!isKnown(p)) return false;
   for (let i = 0; i < p.axes.length && i < 4; i++) if (Math.abs(p.axes[i]) > PAD.wake) return true;
   return false;
 }

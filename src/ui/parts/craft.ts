@@ -84,8 +84,6 @@ export function craftBoard(ui: Ui, sim: Sim): CraftBoard {
   };
 
   const draw = (): void => {
-    const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
-    const inside = list.contains(document.activeElement);
     list.replaceChildren();
     for (const place of PLACES) {
       const some = RECIPES.filter(r => r.at === place);
@@ -123,7 +121,6 @@ export function craftBoard(ui: Ui, sim: Sim): CraftBoard {
           );
       }
     }
-    if (inside && focus) list.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`)?.focus();
   };
 
   return {

@@ -1,9 +1,14 @@
 import { animalsOf } from '../../sim/animals.ts';
+import { omenOf, type Omen } from '../../sim/happenings/omen.ts';
 import { collectShows, type Show } from '../../sim/happenings/show.ts';
 import type { Sim } from '../../sim/sim.ts';
-import { FLAG } from '../color.ts';
+import { BASE } from '../../data/palette.ts';
+import type { Sprite } from '../bake.ts';
+import { FLAG, hex, tintPalette } from '../color.ts';
+import { BAYER } from '../composite.ts';
 import { animalShape } from '../models/animals.ts';
 import type { Glow } from '../lights.ts';
+import { shepherd } from '../models/shepherd.ts';
 import { aidBox, candle, flagPeg, helicopter, paper, parachute, sampleTube } from '../models/small.ts';
 import type { Camera } from '../camera.ts';
 import type { Vox } from '../vox.ts';
@@ -16,6 +21,12 @@ import type { Particles } from '../fx/particles.ts';
 const CANDLE = [220, 160, 80] as const;
 const TUBE = [60, 130, 50] as const;
 const SEARCHLIGHT = [150, 160, 190] as const;
+
+/** The Shepherd from far away: next to nothing but his outline, and two pale eyes. */
+const DUSKY = 0x120e1c;
+const EYES = (hex(BASE.sky) | (FLAG.GLOW << 24)) >>> 0;
+/** Seconds the bell keeps his staff in the air. */
+const STROKE = 0.45;
 
 /** Animals, and everything the story puts into the town: the helicopter, the trader, a note on a table. */
 export class Guests {
@@ -60,11 +71,30 @@ export class Guests {
       const y = a.py + (a.y - a.py) * alpha;
       this.put(cast, q.name, q.make, x, y, a.z, q.angle + cam.angle, q.views);
     }
+    const he = omenOf(sim);
+    if (he && he.gone < 1 && cam.sees(he.x, he.y, 40, 90)) this.omen(sim, cast, he, cam.angle);
     const shows = collectShows(sim);
     for (let i = 0; i < shows.n; i++) {
       const q = shows.list[i];
       if (cam.sees(q.x, q.y, 90, 120 + q.z)) this.show(cast, q, cam.angle);
     }
+  }
+
+  private omen(sim: Sim, cast: Cast, he: Omen, view: number): void {
+    const { player: p } = sim.s;
+    const up = he.rung < STROKE;
+    // Towards the player, and even more towards whoever sits in front of the picture: his eyes must be seen.
+    const to = Math.atan2(p.y - he.y, p.x - he.x) + view;
+    const angle = Math.atan2(Math.sin(to) + 1.2, Math.cos(to));
+    const name = `omen${up ? 1 : 0}`;
+    const make = (): Vox => shepherd(0, up, false);
+    const sprite = this.lib.view(name, make, angle, 16);
+    const pal = this.lib.derived(name, () => {
+      const own = this.lib.palette(name, make);
+      return tintPalette(own, DUSKY, 0.58).map((c, i) => (own[i] >>> 24 >= FLAG.GLOW ? EYES : c));
+    });
+    const share = Math.min(1, he.t / 0.9) * (1 - he.gone);
+    cast.add(share < 1 ? thinned(sprite, share) : sprite, pal, he.x, he.y, 0, FLAG.SHADE);
   }
 
   private show(cast: Cast, q: Show, view: number): void {
@@ -113,4 +143,10 @@ export class Guests {
         break;
     }
   }
+}
+
+/** Lets only some pixels of a sprite through, so that a figure can come out of the dark and go back into it. */
+function thinned(s: Sprite, share: number): Sprite {
+  const idx = s.idx.map((c, i) => (BAYER[((((i / s.w) | 0) & 3) << 2) | ((i % s.w) & 3)] < share * 16 ? c : 0));
+  return { ...s, idx, shadow: null };
 }

@@ -139,7 +139,8 @@ describe('sky', () => {
     }
     expect(flashes).toBeGreaterThan(4);
     expect(Math.min(...gaps)).toBeGreaterThan(SKY.thunder[0] * TICKS * 0.95);
-    // A shot under the clap carries far less.
+    // A shot under the clap carries far less. The next clap is still far away.
+    sim.s.sky.thunder = SKY.thunder[0];
     sim.s.sky.cover = 1;
     sim.bus.clear();
     makeNoise(sim, 0, 0, 400, From.Weapon);

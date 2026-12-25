@@ -94,6 +94,17 @@
   text-align: center;
   color: var(--brick2);
 }
+.leaf-chain {
+  text-align: center;
+}
+.leaf-chain li {
+  display: inline-block;
+}
+.leaf-chain li + li::before {
+  content: '→';
+  margin: 0 var(--4);
+  color: var(--brick2);
+}
 .leaf-tip {
   padding: var(--4) 0;
   border-top: var(--1) dashed var(--ash);
@@ -133,6 +144,7 @@
   grid-template:
     'head head' auto
     'day cause' auto
+    'day chain' auto
     'day tip' auto
     'acts acts' auto / auto 1fr;
   width: min(100%, calc(360 * var(--px) * var(--g)));
@@ -146,6 +158,10 @@
 }
 .broad .leaf-cause {
   grid-area: cause;
+  text-align: left;
+}
+.broad .leaf-chain {
+  grid-area: chain;
   text-align: left;
 }
 .broad .leaf-tip {
@@ -163,6 +179,14 @@
 .broad .leaf-acts .dim {
   order: 1;
   flex: 1 1 100%;
+}
+@media (max-height: 480px) {
+  .broad .leaf-cause {
+    font-size: var(--mid);
+  }
+  .broad .leaf-acts .dim {
+    flex-basis: calc(110 * var(--px));
+  }
 }
 
 /* Credits: white letters pressed into felt. */

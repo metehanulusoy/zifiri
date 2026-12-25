@@ -12,7 +12,7 @@ import { receive } from './slots.ts';
 /** Marks something the player laid down himself; it waits until he has walked away. */
 const OWN = -1;
 
-/** Lays a stack on the ground, onto an equal heap when one is there. */
+/** Lays a stack on the ground, onto equal heaps when some are there. What is too much for one heap makes several. */
 export function layDown(sim: Sim, x: number, y: number, stack: Stack, own = false): void {
   const { drops } = sim.s;
   const most = ITEMS[stack.id].stack;
@@ -27,25 +27,23 @@ export function layDown(sim: Sim, x: number, y: number, stack: Stack, own = fals
       if (own) d.t = OWN;
       n -= k;
     }
-  if (n <= 0) return;
   // The heap in one place must not hide what lies below: every further thing lands a little beside it.
-  const near = drops.filter(d => (d.x - x) ** 2 + (d.y - y) ** 2 < 4).length;
-  const a = near * 2.4;
-  drops.push({
-    x: x + (near > 0 ? dcos(a) * 6 : 0),
-    y: y + (near > 0 ? dsin(a) * 6 : 0),
-    stack: { ...stack, n },
-    t: own ? OWN : 0,
-  });
-  if (drops.length <= HANDS.mostDrops) return;
-  // The oldest heap goes, but never a thing there is only one of.
-  drops.splice(
-    Math.max(
-      0,
-      drops.findIndex(d => ITEMS[d.stack.id].group !== 'quest'),
-    ),
-    1,
-  );
+  let near = drops.filter(d => (d.x - x) ** 2 + (d.y - y) ** 2 < 49).length;
+  for (; n > 0; n -= most, near++) {
+    const a = near * 2.4;
+    drops.push({
+      x: x + (near > 0 ? dcos(a) * 6 : 0),
+      y: y + (near > 0 ? dsin(a) * 6 : 0),
+      stack: { ...stack, n: Math.min(n, most) },
+      t: own ? OWN : 0,
+    });
+  }
+  // The oldest heaps go, but never a thing there is only one of.
+  while (drops.length > HANDS.mostDrops) {
+    const old = drops.findIndex(d => ITEMS[d.stack.id].group !== 'quest');
+    if (old < 0) return;
+    drops.splice(old, 1);
+  }
 }
 
 /** A free place an arm's length in front of the player, or his own feet. */

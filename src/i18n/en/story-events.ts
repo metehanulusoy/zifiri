@@ -119,7 +119,11 @@ export const events: Record<keyof typeof reference, string> = {
   'event.lab.open': "The battery of the laboratory's lock has run out. The door is open.",
   'event.do.lab': 'Prepare the cure',
   'event.do.labNeed': 'It takes all three samples',
-  'event.lab.done': "The cure is ready. The shepherd's bell will not gather anyone again.",
+  'event.lab.done': "The cure is ready. The Shepherd's bell will not gather anyone again.",
+
+  'event.do.plant': 'Try the switch',
+  'event.plant.alone': 'Not alone. The whole town has to light up at once.',
+  'event.plant.ready': 'There is somebody for every street now. On the tenth morning you can lift this handle.',
 
   'event.do.note': 'Read',
 

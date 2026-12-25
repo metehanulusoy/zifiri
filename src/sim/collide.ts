@@ -12,11 +12,14 @@ export const contact = {
   /** Edge pushed against, -1 for none. */ edge: -1,
   /** Solid thing touched. */ solid: false,
 };
+/** Has the circle come so near to any box since `settle` began that a corner could matter? */
+let close = false;
 
 /** Pushes a circle out of a box. Faces before corners, so that sliding along a wall never snags. */
 function box(x0: number, y0: number, x1: number, y1: number, r: number, corners: boolean): boolean {
   const { x, y } = contact;
   if (x <= x0 - r || x >= x1 + r || y <= y0 - r || y >= y1 + r) return false;
+  close = true;
   const insideX = x >= x0 && x <= x1;
   const insideY = y >= y0 && y <= y1;
   if (insideX || insideY) {
@@ -50,11 +53,18 @@ export function settle(sim: Sim, x: number, y: number, r: number, who: WhoId): v
   contact.edge = -1;
   contact.solid = false;
   if (sim.grid.near[Math.floor(contact.y / TILE) * MAP + Math.floor(contact.x / TILE)] === 0) return;
+  close = false;
   edges(sim, r, who, false);
   solids(sim, r, who, false);
+  // Most of the time nothing is near enough: the circle has not moved, and no corner can be nearer than its box.
+  if (!close) return;
   edges(sim, r, who, true);
   solids(sim, r, who, true);
 }
+
+/** Does the wall go on past the end of this piece that lies nearer to the circle? Then that end is a seam, no corner. */
+const goesOn = (sim: Sim, key: number, next: number, along: number, who: WhoId): boolean =>
+  (along < 0 && edgeStops(sim, key - next, who)) || (along > TILE && edgeStops(sim, key + next, who));
 
 function edges(sim: Sim, r: number, who: WhoId, corners: boolean): void {
   const reach = r + HALF;
@@ -65,6 +75,7 @@ function edges(sim: Sim, r: number, who: WhoId, corners: boolean): void {
       const key = jr * MAP + i;
       if (
         edgeStops(sim, key, who) &&
+        !(corners && goesOn(sim, key, 1, contact.x - i * TILE, who)) &&
         box(i * TILE, jr * TILE - HALF, i * TILE + TILE, jr * TILE + HALF, r, corners)
       )
         contact.edge = key;
@@ -77,11 +88,21 @@ function edges(sim: Sim, r: number, who: WhoId, corners: boolean): void {
       const key = TILES + j * MAP + ir;
       if (
         edgeStops(sim, key, who) &&
+        !(corners && goesOn(sim, key, MAP, contact.y - j * TILE, who)) &&
         box(ir * TILE - HALF, j * TILE, ir * TILE + HALF, j * TILE + TILE, r, corners)
       )
         contact.edge = key;
     }
   }
+}
+
+/** The same for a cell of furniture: one more cell beside it hides the corner that points at the circle. */
+function hides(solid: Uint8Array, i: number, j: number, who: WhoId): boolean {
+  const { x, y } = contact;
+  const dx = x < i * SUB ? -1 : x > i * SUB + SUB ? 1 : 0;
+  const dy = y < j * SUB ? -1 : y > j * SUB + SUB ? 1 : 0;
+  const at = j * SUBS + i;
+  return (dx !== 0 && solidStops(solid[at + dx], who)) || (dy !== 0 && solidStops(solid[at + dy * SUBS], who));
 }
 
 function solids(sim: Sim, r: number, who: WhoId, corners: boolean): void {
@@ -90,7 +111,11 @@ function solids(sim: Sim, r: number, who: WhoId, corners: boolean): void {
   const j1 = Math.min(SUBS - 1, Math.floor((contact.y + r) / SUB));
   for (let j = Math.max(0, Math.floor((contact.y - r) / SUB)); j <= j1; j++)
     for (let i = Math.max(0, Math.floor((contact.x - r) / SUB)); i <= i1; i++)
-      if (solidStops(solid[j * SUBS + i], who) && box(i * SUB, j * SUB, i * SUB + SUB, j * SUB + SUB, r, corners))
+      if (
+        solidStops(solid[j * SUBS + i], who) &&
+        !(corners && hides(solid, i, j, who)) &&
+        box(i * SUB, j * SUB, i * SUB + SUB, j * SUB + SUB, r, corners)
+      )
         contact.solid = true;
   const { tile } = sim.grid;
   const tx1 = Math.min(MAP - 1, Math.floor((contact.x + r) / TILE));

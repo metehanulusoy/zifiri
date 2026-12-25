@@ -20,7 +20,9 @@ export function readSettings(text: string | null, base: Settings): Settings {
   out.textSize = oneOf(raw.textSize, [0, 1, 2] as const, base.textSize);
   out.aimAssist = oneOf(raw.aimAssist, [0, 1, 2] as const, base.aimAssist);
   out.quality = oneOf(raw.quality, ['auto', 'high', 'medium', 'low'] as const, base.quality);
-  out.subtitles = oneOf(raw.subtitles, ['off', 'danger', 'all'] as const, base.subtitles);
+  // The first version only knew yes and no.
+  out.subtitles =
+    raw.subtitles === false ? 'off' : oneOf(raw.subtitles, ['off', 'danger', 'all'] as const, base.subtitles);
   out.autoSwitch = oneOf(raw.autoSwitch, ['easy', 'on', 'off'] as const, base.autoSwitch);
   out.nightLight = oneOf(raw.nightLight, [0, 1, 2, 3] as const, base.nightLight);
   out.speed = inside(raw.speed, 0.7, 1, base.speed);
@@ -50,11 +52,18 @@ function lists<T extends Partial<Record<ActionId, unknown[]>>>(
     const v = (raw as Record<string, unknown>)[a];
     if (Array.isArray(v) && v.length <= 4 && v.every(ok)) Object.assign(out, { [a]: v });
   }
-  // An action that is younger than the stored text takes its key, and whoever had it goes back to his default.
+  // An action that is younger than the stored text takes its key. Whoever had it keeps his other keys, or gets those
+  // of his default that nobody uses: no key does two things that the player has not asked for.
+  const free = (k: unknown): boolean => ACTIONS.every(a => !out[a]?.includes(k));
   for (const a of ACTIONS) {
-    if (a in raw || !out[a]) continue;
-    for (const b of ACTIONS)
-      if (b in raw && out[b]?.some(k => out[a]!.includes(k))) Object.assign(out, { [b]: structuredClone(base[b]) });
+    const young = a in raw ? undefined : out[a];
+    if (!young) continue;
+    for (const b of ACTIONS) {
+      const had = b in raw ? out[b] : undefined;
+      if (!had?.some(k => young.includes(k))) continue;
+      const left = had.filter(k => !young.includes(k));
+      Object.assign(out, { [b]: left.length > 0 ? left : (base[b] ?? []).filter(free) });
+    }
   }
   return out;
 }

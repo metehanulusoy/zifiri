@@ -7,6 +7,12 @@ import { FACE_X, FACE_Y, roomAt } from './space.ts';
 
 const defs = PROPS as Record<string, PropDef | undefined>;
 
+/** What can be searched in a piece of this town. The granaries of the first edition are shut, and it stays that way. */
+export function lootOf(w: World, kind: string): ContainerKind | null {
+  const loot = (defs[kind]?.loot ?? null) as ContainerKind | null;
+  return loot === 'granary' && w.plan < 2 ? null : loot;
+}
+
 /** Can the room be entered without breaking a lock? Rooms left locked are a bonus, never a duty. */
 export function isOpenRoom(w: World, r: Room): boolean {
   let locks = 0;
@@ -41,7 +47,7 @@ export function findProp(w: World, buildingId: number, loot: ContainerKind): num
   const shut: number[] = [];
   for (let i = 0; i < w.props.length; i++) {
     const p = w.props[i];
-    if (p.building === buildingId && defs[p.kind]?.loot === loot) (openAt(w, p) ? open : shut).push(i);
+    if (p.building === buildingId && lootOf(w, p.kind) === loot) (openAt(w, p) ? open : shut).push(i);
   }
   // Things on the wall or on the floor come after real furniture.
   open.sort((a, b) => weight(w.props[b]) - weight(w.props[a]) || a - b);

@@ -1,6 +1,8 @@
 import { canFill, fillScreen, isTouchSafari, needsHomeScreen } from '../../app/phone.ts';
 import type { Settings } from '../../app/settings.ts';
+import { HARM, LEVELS } from '../../data/game.ts';
 import { t } from '../../i18n/index.ts';
+import { canEase } from '../../sim/ease.ts';
 import { desk } from '../art/desk.ts';
 import { panel } from '../art/panel.ts';
 import { fill, h, setAttr } from '../dom.ts';
@@ -141,7 +143,43 @@ export const makeSettings: MakeScreen = ui => {
     ),
   ];
 
-  const play = (): HTMLElement[] => [
+  /** The rules of the running game belong to the simulation, not to the settings of this device. */
+  const game = (): HTMLElement | null => {
+    const s = ui.app.sim?.s;
+    if (!s) return null;
+    if (!canEase(s))
+      return group('set.group.game', notice('set.diff', s.mode === 'daily' ? 'set.diff.daily' : 'set.diff.life'));
+    let { difficulty, harm } = s;
+    const ease = (): void => ui.app.send({ type: 'ease', difficulty, harm });
+    return group(
+      'set.group.game',
+      pushRow(
+        'set.diff',
+        LEVELS.map(id => ({ id, label: t('ui.diff.' + id) })),
+        difficulty,
+        id => {
+          difficulty = id;
+          ease();
+        },
+      ),
+      slider({
+        key: 'harm',
+        label: t('set.harm'),
+        min: HARM.least,
+        max: 1,
+        step: 1 / HARM.parts,
+        value: harm,
+        show: percent,
+        set: v => {
+          harm = v;
+          ease();
+        },
+      }),
+    );
+  };
+
+  const play = (): (HTMLElement | null)[] => [
+    game(),
     group(
       'set.group.help',
       pushRow(
@@ -176,7 +214,7 @@ export const makeSettings: MakeScreen = ui => {
         },
       ),
     ),
-    group('set.group.press', flag('toggleRun'), flag('toggleCrouch'), flag('toggleHold')),
+    group('set.group.press', flag('toggleRun'), flag('toggleCrouch'), flag('holdWork')),
     group(
       'set.group.hands',
       flag('leftHanded'),

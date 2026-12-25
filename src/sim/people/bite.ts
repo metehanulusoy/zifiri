@@ -120,6 +120,7 @@ export function visit(sim: Sim, p: Person, m: Mind): void {
   const doctor = atHome(s, 'doctor');
   if (p.bite === Bite.Hidden && doctor && p.role !== 'doctor') {
     p.bite = Bite.Known;
+    note(s, p, 'sign', 1);
     say(sim, 'people.found', { name: nameKey(p) });
     return;
   }

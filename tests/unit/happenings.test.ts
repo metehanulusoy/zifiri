@@ -96,19 +96,19 @@ describe('calendar', () => {
     expect(HAPPENINGS).toHaveLength(12);
     const seen = new Set(all.flatMap(({ days }) => days.slice(1, 11).flat()));
     expect([...seen].sort()).toEqual([...HAPPENINGS].sort());
-    for (const { days } of all)
-      expect(
-        days
-          .slice(1, 11)
-          .flat()
-          .filter(k => k === 'trader').length,
-      ).toBe(2);
+    for (const { days } of all) {
+      const at = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(d => days[d].includes('trader'));
+      expect(at).toHaveLength(2);
+      expect([3, 4, 5]).toContain(at[0]);
+      expect([7, 8, 9]).toContain(at[1]);
+    }
   });
 });
 
 describe('thirty days', () => {
   it('announce everything at least eight seconds before it acts, and never let two big ones meet', () => {
-    const sim = inTown(SMALL, { mode: 'endless', seed: 4 });
+    // The thirty days of this one hold all twelve kinds.
+    const sim = inTown(SMALL, { mode: 'endless', seed: 12 });
     power(sim);
     const { s } = sim;
     const state = new Map<Entry, number>();

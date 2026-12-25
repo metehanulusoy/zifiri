@@ -1,7 +1,7 @@
 import { ITEMS } from '../../data/items.ts';
 import { PEOPLE } from '../../data/people.ts';
-import { HEALING, HEART, LINES } from '../../data/who.ts';
-import { countIn, takeFrom, takeOwned } from '../bag.ts';
+import { HEALING, HEART } from '../../data/who.ts';
+import { countIn, hasSkill, takeFrom, takeOwned } from '../bag.ts';
 import { withinReach } from '../interact.ts';
 import { say } from '../say.ts';
 import type { Deed, Sim } from '../sim.ts';
@@ -50,7 +50,7 @@ export function lift(sim: Sim, p: Person): void {
   p.region = 0;
   player.carrying = p.id;
   loseWay(mindOf(hearthOf(sim), p));
-  say(sim, 'people.lifted', { name: nameKey(p) });
+  say(sim, hasSkill(sim.s, 'strongBack') ? 'people.lifted.easy' : 'people.lifted', { name: nameKey(p) });
 }
 
 /** From now on this person belongs to the player's group. */
@@ -159,7 +159,8 @@ function answerBite(sim: Sim, p: Person, what: Remedy): void {
     cure(s, p, m);
     cheer(s, p, HEART.thanks);
     say(sim, 'people.treated', { name: nameKey(p) });
-    speak(sim, p, `people.thanks.${LINES.thanks - 1}`);
+    // Only those who hid it have something to be sorry for.
+    speak(sim, p, `people.thanks.${fact(s, p, 'sign') > 0 ? 1 : 0}`);
   } else if (what === 'room') {
     p.bite = Bite.Shut;
     p.biteDay = s.day;

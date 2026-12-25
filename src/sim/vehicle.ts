@@ -17,6 +17,7 @@ import { drive, rollOut } from './vehicle/drive.ts';
 import { battery, condition, hum } from './vehicle/engine.ts';
 import { mindOf, type Mind } from './vehicle/mind.ts';
 import { abandon, driven, fall, leave, sit } from './vehicle/seat.ts';
+import { comeFree } from './vehicle/wedge.ts';
 
 export { isReady, missing, tank } from './vehicle/engine.ts';
 export { driven } from './vehicle/seat.ts';
@@ -69,6 +70,10 @@ function atTheWheel(sim: Sim, v: Vehicle, m: Mind): void {
   // Getting out at full speed means braking first; a second press changes the mind.
   if ((sim.pressed & Btn.Interact) !== 0 && m.changed !== s.tick) m.leaving = !m.leaving;
   const truck = v.kind === 'truck';
+  if (truck && v.engine && comeFree(sim, v, m)) {
+    sit(sim, v);
+    return;
+  }
   const load = drive(sim, v, m, truck ? v.engine : true);
   const hit = move(sim, v, m);
   const thrown = plough(sim, v, m);

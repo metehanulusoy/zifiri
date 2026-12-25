@@ -105,6 +105,12 @@ export async function running(page: Page): Promise<void> {
   await page.waitForFunction(() => Boolean(window.zifiri?.sim) && window.zifiri!.ui.current === null);
 }
 
+/** Presses the first button with this text, with a finger where there are fingers. */
+export async function press(page: Page, text: string, touch: boolean): Promise<void> {
+  const button = page.getByRole('button', { name: text }).first();
+  await (touch ? button.tap() : button.click());
+}
+
 /** Different colours in the picture of the world. A blank or broken one has only a few. */
 export function colours(page: Page): Promise<number> {
   return page.evaluate(() => {

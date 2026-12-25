@@ -60,15 +60,15 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
   hush: a('curiosity'),
   tower: a('curiosity'),
   full: a('curiosity', 6),
-  /** Metres on two wheels. */
+  /** Metres on two wheels: four minutes on the road, five across the meadows. */
   bike: a('curiosity', 2000, 'bikeMetres'),
   cure: a('curiosity'),
 };
 
 /** How the counters are taken. */
 export const COUNTING = {
-  /** Pixels in one metre: somebody 1.75 m tall is twenty pixels high. */
-  metre: 11.2,
+  /** Pixels in one metre, the same as in the distance to the goal at the edge of the screen. */
+  metre: 16,
   /** Ticks within which kills belong to the same explosion. */
   blast: 3,
   /** The herd passed close when it came within this many pixels. */

@@ -31,6 +31,10 @@ const MOST_ORDERS = 6;
 const LATCH_MS = 300;
 
 const WALK: ReadonlySet<ActionId> = new Set<ActionId>(['up', 'down', 'left', 'right', 'run']);
+/** Whoever does one of these has other plans than the work he is at. */
+const BREAKS_OFF: ReadonlySet<ActionId> = new Set<ActionId>(
+  ACTIONS.filter(a => /^(fire|alt|roll|reload|bandage|next|prev|slot\d)$/.test(a)),
+);
 
 /** Moving on is a wish that outlasts a menu, a blow is not. */
 export const outlastsMenu = (a: ActionId): boolean => WALK.has(a);
@@ -42,6 +46,8 @@ export class Actions {
   crouching = false;
   /** One press holds the work of the hands until it is done. */
   latched = false;
+  /** The work was broken off for something else, which has to wait until the hands are free: one step. */
+  private freeing = false;
   /** The hands are at work, as far as anybody knows. */
   busy = true;
   driving = false;
@@ -94,7 +100,7 @@ export class Actions {
       }
       this.crouching = false;
     }
-    if (a === 'interact' && st.toggleHold && !this.driving) {
+    if (a === 'interact' && !st.holdWork && !this.driving) {
       // Doors open at once and leave nothing to hold, so there the next press is simply the next one.
       this.latched = !this.latched || !this.busy;
       if (!this.latched) return;
@@ -102,6 +108,10 @@ export class Actions {
       this.worked = false;
       this.presses.press(Btn.Interact, now);
       return;
+    }
+    if (this.latched && BREAKS_OFF.has(a)) {
+      this.latched = false;
+      this.freeing = this.worked;
     }
     const list = this.down.get(a)!;
     const first = list.size === 0;
@@ -150,6 +160,7 @@ export class Actions {
     for (const list of this.down.values()) list.clear();
     this.bits = 0;
     this.latched = false;
+    this.freeing = false;
     this.presses.clear();
     this.orders.length = 0;
   }
@@ -176,7 +187,7 @@ export class Actions {
     // On foot one roll per press. At the wheel the same button is the brake, and a brake is held.
     if (!this.driving) held &= ~Btn.Roll;
     if (this.latched) held |= Btn.Interact;
-    let out = this.presses.next(now, held);
+    let out = this.freeing ? this.presses.still(held) : this.presses.next(now, held);
     if (run || this.runs) out |= Btn.Run;
     if (this.crouches) out |= Btn.Crouch;
     return out;
@@ -190,6 +201,10 @@ export class Actions {
 
   /** Hands the waiting orders over. */
   give(out: Command[]): void {
+    if (this.freeing) {
+      this.freeing = false;
+      return;
+    }
     for (let i = 0; i < this.orders.length; i++) out.push(this.orders[i]);
     this.orders.length = 0;
   }

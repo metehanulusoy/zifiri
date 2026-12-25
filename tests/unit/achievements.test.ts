@@ -297,7 +297,7 @@ describe('curiosity', () => {
     const sim = game();
     const { player: p, vehicles } = sim.s;
     const ride = (g: Sim): void => {
-      g.s.player.x += 112;
+      g.s.player.x += 160;
     };
     const metres = (): number => Math.round(p.stats.bikeMetres ?? 0);
     during(sim, ride);

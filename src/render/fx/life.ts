@@ -3,7 +3,6 @@ import { hash2f } from '../../core/rng.ts';
 import { LAMP_KEY } from '../../sim/light.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { ZFlag, ZState } from '../../sim/state.ts';
-import { daylight } from '../../sim/time.ts';
 import { Ground, MAP, TILE, type Spot, type World } from '../../world/grid.ts';
 import type { Library } from '../actors/library.ts';
 import type { Cast } from '../actors/cast.ts';
@@ -11,14 +10,10 @@ import { EXHAUST, placeOf } from '../actors/things.ts';
 import type { Camera } from '../camera.ts';
 import { FLAG, hex } from '../color.ts';
 import type { Frame } from '../frame.ts';
-import type { Lights } from '../lights.ts';
 import { Vox } from '../vox.ts';
 import { Bit, CHIPS, type Particles } from './particles.ts';
 
 const LAMP_GLOW = (hex(BASE.lamp) | (FLAG.GLOW << 24)) >>> 0;
-const DAMP = [225, 214, 170] as const;
-/** Share of street lamps with a dying cell in them. */
-const SPUTTER = 0.16;
 
 interface Hanging {
   x: number;
@@ -86,8 +81,8 @@ export class Life {
       }
   }
 
-  update(sim: Sim, cam: Camera, parts: Particles, lights: Lights, time: number, dt: number, calm: boolean): void {
-    const { s, world } = sim;
+  update(sim: Sim, cam: Camera, parts: Particles, time: number, dt: number): void {
+    const { s } = sim;
     // The wind turns slowly and comes in gusts; storms blow harder.
     this.gust = 0.5 + 0.5 * Math.sin(time * 0.37) * Math.sin(time * 0.11 + 2);
     const hard = s.sky.now === 'storm' ? 2.6 : s.sky.now === 'rain' ? 1.4 : 1;
@@ -107,15 +102,6 @@ export class Life {
       this.sheet = 5 + Math.random() * 9;
       this.throwPaper(sim, cam, parts);
     }
-    if (daylight(s) < 0.25 && !calm)
-      for (const l of world.lamps) {
-        if (hash2f(l.prop, 3, 5) > SPUTTER || s.edits.get(LAMP_KEY + l.prop) === 1) continue;
-        // Long dark, then two blinks. Never more: quick flicker can harm people.
-        const t = (time + hash2f(l.prop, 9, 5) * 30) % 13;
-        const lit = t < 0.16 || (t > 0.7 && t < 1.5);
-        if (!lit || !cam.sees(l.x, l.y, 60, 60)) continue;
-        lights.flash(l.x, l.y, 62, DAMP, 0.05);
-      }
   }
 
   private throwPaper(sim: Sim, cam: Camera, parts: Particles): void {

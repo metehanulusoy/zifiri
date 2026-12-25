@@ -16,6 +16,7 @@ import {
 import { buttonName, touchName } from '../../src/input/names.ts';
 import { newScene, type Mode } from '../../src/input/scene.ts';
 import { breakLines } from '../../src/input/words.ts';
+import { sizesFor } from '../../src/render/size.ts';
 import { PHONE } from './input-kit.ts';
 
 const none = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -24,32 +25,42 @@ const box = (x: number, y: number, x1: number, y1: number): Rect => ({ x, y, w: 
 describe('places of the touch controls', () => {
   const notch = { top: 47, right: 0, bottom: 34, left: 0 };
   const lying = { top: 0, right: 47, bottom: 21, left: 47 };
-  /** The last two numbers are the scale of the display with normal and with large letters, read in the game. */
   // prettier-ignore
-  const screens: [number, number, number, Shape['inset'], number, number][] = [
-    [ 360,  640, 3,     none,  5 / 3, 5 / 3],
-    [ 640,  360, 3,     none,  5 / 3, 2],
-    [ 390,  844, 3,     notch, 5 / 3, 5 / 3],
-    [ 844,  390, 3,     lying, 5 / 3, 7 / 3],
-    [ 320,  568, 2,     none,  1.5,   1.5],
-    [ 568,  320, 2,     none,  1.5,   1.5],
-    [ 667,  375, 2,     none,  1.5,   2],
-    [ 740,  360, 3,     none,  5 / 3, 7 / 3],
-    [ 412,  915, 2.625, none,  1.524, 1.905],
-    [ 915,  412, 2.625, none,  1.524, 2.667],
-    [ 768, 1024, 2,     none,  2.5,   3.5],
-    [1024,  768, 2,     none,  3,     3],
+  const screens: [number, number, number, Shape['inset']][] = [
+    [ 360,  640, 3,     none],
+    [ 640,  360, 3,     none],
+    [ 390,  664, 3,     none],
+    [ 390,  844, 3,     notch],
+    [ 844,  390, 3,     lying],
+    [ 750,  342, 3,     lying],
+    [ 320,  568, 2,     none],
+    [ 568,  320, 2,     none],
+    [ 667,  375, 2,     none],
+    [ 740,  360, 3,     none],
+    [ 412,  915, 2.625, none],
+    [ 915,  412, 2.625, none],
+    [ 430,  932, 3,     notch],
+    [ 932,  430, 3,     lying],
+    [ 768, 1024, 2,     none],
+    [1024,  768, 2,     none],
   ];
+  /** CSS pixels per dot of the display on such a page. The strip for the thumbs does not depend on it. */
+  const dotOf = (shape: Shape, size: number, textSize: 0 | 1 | 2): number => {
+    const { w, h, dpr } = shape;
+    const tall = h - touchLayout(shape, size, false).band;
+    return sizesFor(w * dpr, tall * dpr, dpr, h > w ? 'standing' : 'thumbs', textSize).display / dpr;
+  };
 
   it('never cover each other, the slots or the gauges, and stay in reach', () => {
-    for (const [w, h, dpr, inset, normal, large] of screens)
-      for (const dot of [normal, large])
+    for (const [w, h, dpr, inset] of screens)
+      for (const textSize of [0, 1, 2] as const)
         for (const size of [1, 1.25, 1.5])
           for (const left of [false, true]) {
+            const dot = dotOf({ w, h, dpr, dot: 1.5, inset }, size, textSize);
             const l = touchLayout({ w, h, dpr, dot, inset }, size, left);
-            const name = `${w}x${h} ${dot} ${size} ${left}`;
+            const name = `${w}x${h} text ${textSize} buttons ${size} ${left}`;
             // Large letters and buttons may cover the signs that come and go, everybody else sees all of them.
-            expect(isClear(l, dot === normal && size === 1), name).toBe(true);
+            expect(isClear(l, textSize === 0 && size === 1), name).toBe(true);
             for (const r of Object.values(l.spots)) expect(Math.min(r.w, r.h), name).toBeGreaterThanOrEqual(FINGER);
             // Dots of the drawings are whole device pixels.
             expect((l.unit * dpr) % 1).toBeCloseTo(0, 6);

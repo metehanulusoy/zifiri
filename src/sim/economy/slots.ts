@@ -88,7 +88,7 @@ const joins = (a: Stack, b: Stack): boolean =>
 export function moveStack(from: Slots, i: number, to: Slots, j: number, n?: number): boolean {
   const a = from[i];
   if (!a || !(j in to) || (from === to && i === j)) return false;
-  const want = Math.max(1, Math.min(a.n, Math.floor(n ?? a.n)));
+  const want = Math.max(1, Math.min(a.n, Math.floor(n ?? a.n) || 1));
   const b = to[j];
   if (b && joins(a, b)) {
     const k = Math.min(want, ITEMS[a.id].stack - b.n);

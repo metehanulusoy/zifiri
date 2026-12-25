@@ -123,18 +123,20 @@ export function textOf(...keys: string[]): string {
   return t(keys.find(hasText) ?? keys.at(-1)!);
 }
 
-const ARROWS = ['↑', '↓', '←', '→'];
-const XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', ...ARROWS];
-const NINTENDO = ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'L3', 'R3', ...ARROWS];
-const SONY = ['', '', '', '', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', ...ARROWS];
+const XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3'];
+const NINTENDO = ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'L3', 'R3'];
+const SONY = ['', '', '', '', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3'];
+/** The cross. An arrow alone could mean a stick just as well. */
+const CROSS: Record<number, string> = { 12: '↑', 13: '↓', 14: '←', 15: '→' };
 /** The signs on these four have no letters, so their names are written out. */
 const SHAPES = ['pad.cross', 'pad.circle', 'pad.square', 'pad.triangle'];
 
 /** Name of a button of the standard gamepad layout, as it is printed on the pad with this id. */
 export function padLabel(button: number, id = ''): string {
+  if (CROSS[button]) return `${t('pad.way')} ${CROSS[button]}`;
   if (/sony|054c|dualshock|dualsense|playstation/i.test(id)) {
     const shape = SHAPES[button];
-    if (shape) return hasText(shape) ? t(shape) : XBOX[button];
+    if (shape) return t(shape);
     if (button === 8 && /dualsense|0ce6|0df2/i.test(id)) return 'Create';
     return SONY[button] ?? String(button);
   }

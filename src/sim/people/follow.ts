@@ -10,6 +10,7 @@ import { openLine } from '../reach.ts';
 import { say } from '../say.ts';
 import type { Sim } from '../sim.ts';
 import type { Person } from '../state.ts';
+import { leaveAcid } from './danger.ts';
 import type { Hearth, Mind } from './mind.ts';
 import { fact, isAtHome, moveIn, nameKey, note, RIDING } from './roster.ts';
 import { faceTo, paceOf, putAt, walkTo } from './walk.ts';
@@ -160,6 +161,7 @@ export function follow(sim: Sim, h: Hearth, p: Person, m: Mind, danger: boolean)
   if (reached) m.moving = false;
   else if (d > far + back || d < near + back) m.moving = true;
   if (!m.moving) {
+    if (leaveAcid(sim, p, m)) return;
     faceTo(p, player.x + dcos(player.angle) * 60, player.y + dsin(player.angle) * 60);
     return;
   }

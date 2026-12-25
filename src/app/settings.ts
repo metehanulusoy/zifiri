@@ -50,7 +50,8 @@ export interface Settings {
   aimAssist: 0 | 1 | 2;
   toggleRun: boolean;
   toggleCrouch: boolean;
-  toggleHold: boolean;
+  /** Searching and mending go on only while the key is held; otherwise one press is enough. */
+  holdWork: boolean;
   leftHanded: boolean;
   /** Play on the whole screen; asked for with every start, because a browser forgets it. */
   fullScreen: boolean;
@@ -85,7 +86,7 @@ export function defaultSettings(lang: 'tr' | 'en' = 'tr', calm = false, small = 
     aimAssist: 1,
     toggleRun: false,
     toggleCrouch: true,
-    toggleHold: false,
+    holdWork: false,
     leftHanded: false,
     fullScreen: small,
     subtitles: 'danger',

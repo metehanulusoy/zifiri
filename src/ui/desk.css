@@ -217,10 +217,12 @@
 }
 
 /* Table of keys. */
+/* However much the bar has to say, some of the table stays in sight. */
 .keys {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: max-content minmax(calc(3 * var(--tap)), 1fr) / minmax(0, 1fr);
   gap: var(--5);
+  overflow-y: auto;
 }
 .keys-bar {
   display: flex;

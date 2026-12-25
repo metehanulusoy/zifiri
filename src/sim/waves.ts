@@ -2,16 +2,20 @@ import { angleDiff, clamp, datan2, dcos, dsin, ipow, PI, TAU } from '../core/dma
 import { DIFFICULTY } from '../data/game.ts';
 import { ENDLESS, GIANT_WAVES, NIGHTS, WAVES } from '../data/nights.ts';
 import { HEAT } from '../data/player.ts';
-import { ZOMBIES, ZOMBIE_KINDS } from '../data/zombies.ts';
+import { ZOMBIES, ZOMBIE_KINDS, type ZombieKind } from '../data/zombies.ts';
 import { TILE } from '../world/grid.ts';
 import { Ev } from './bus.ts';
 import { FAR } from './flow.ts';
 import { glareFactor } from './glare.ts';
+import { From } from './noise.ts';
+import { makeRoom, nearestQuarter } from './population.ts';
 import { say } from './say.ts';
+import { LANDED } from './shots.ts';
 import type { Sim, System } from './sim.ts';
 import { countAlive, hidden, spawnZombie } from './spawn.ts';
 import { createNight, ZFlag, ZState, type GameState, type Wave } from './state.ts';
 import { DT, isFinal, isNight, isRed, nightLength, NIGHT_START, Part } from './time.ts';
+import { leaveTrail, quarry, shines } from './zombie/horde.ts';
 
 const KINDS = ZOMBIE_KINDS.length;
 const SHEPHERD = ZOMBIE_KINDS.indexOf('shepherd');
@@ -79,6 +83,7 @@ export function planNight(sim: Sim): void {
   const turn = rng.wave.range(0, TAU);
   const sides = [0, 1, 2, 3, 4].map(k => angleDiff(0, turn + (k * TAU) / 5));
   s.night = createNight();
+  leaveTrail(s);
   s.night.waves = plan.shares.map((share, k) => {
     const ways = rng.wave.shuffle([...sides]).slice(0, plan.ways);
     if (side >= 0 && k < 2) ways[0] = (side * PI) / 4;
@@ -86,32 +91,82 @@ export function planNight(sim: Sim): void {
   });
 }
 
+/** What a wave may spend before light and noise are counted. */
+const plain = (s: GameState, w: Wave): number => w.budget * nightBudget(s);
+
+/** Does this kind come tonight for the first time? */
+const isNew = (s: GameState, k: ZombieKind): boolean => ZOMBIES[k].firstDay === s.day && ZOMBIES[k].weight > 0;
+
+/** What one of each new kind costs beyond the share of the wave that has to show them all. */
+function missing(s: GameState, w: Wave): number {
+  let v = -plain(s, w);
+  for (const k of ZOMBIE_KINDS) if (isNew(s, k)) v += ZOMBIES[k].cost;
+  return Math.max(0, v);
+}
+
 /** May the wave that is `left` waves before the last one of the night bring a giant? */
 const giantsAllowed = (day: number, left: number): boolean =>
   left < GIANT_WAVES[Math.min(day, GIANT_WAVES.length) - 1];
 
 /**
- * Turns a budget into kinds, drawn by weight. What is left over goes to the next wave.
+ * Turns a budget into up to `most` kinds, drawn by weight, and tells what is left over.
  * `last` counts the waves still to come after this one: the final wave always shows what is new that night.
  */
-export function shop(sim: Sim, budget: number, last = 0): { kinds: number[]; left: number } {
+function shop(sim: Sim, budget: number, last: number, most: number): { kinds: number[]; left: number } {
   const { s, rng } = sim;
+  const { zombies: z } = s;
   const kinds: number[] = [];
+  /** Part of the wave may be waiting outside already. */
+  const out = new Set<number>();
+  for (let i = 0; i < z.n; i++) if (z.alive[i] === 1 && (z.flags[i] & ZFlag.Gathering) !== 0) out.add(z.kind[i]);
   const weights = ZOMBIE_KINDS.map(k => (ZOMBIES[k].firstDay <= s.day ? ZOMBIES[k].weight : 0));
   let left = budget;
   const buy = (k: number): boolean => {
     const { cost } = ZOMBIES[ZOMBIE_KINDS[k]];
-    if (cost > left) return false;
+    if (cost > left + 1e-6) return false;
     left -= cost;
     kinds.push(k);
     if (k === GIANT) weights[k] = 0;
     return true;
   };
-  if (!giantsAllowed(s.day, last)) weights[GIANT] = 0;
+  if (!giantsAllowed(s.day, last) || out.has(GIANT)) weights[GIANT] = 0;
   if (last === 0)
-    for (let k = 0; k < KINDS; k++) if (weights[k] > 0 && ZOMBIES[ZOMBIE_KINDS[k]].firstDay === s.day) buy(k);
-  for (let misses = 0; misses < 8 && left >= ZOMBIES.walker.cost;) if (!buy(rng.wave.weighted(weights))) misses++;
+    for (let k = 0; k < KINDS; k++) if (weights[k] > 0 && isNew(s, ZOMBIE_KINDS[k]) && !out.has(k)) buy(k);
+  for (let misses = 0; misses < 8 && left >= ZOMBIES.walker.cost && kinds.length < most;)
+    if (!buy(rng.wave.weighted(weights))) misses++;
   return { kinds, left };
+}
+
+/** Lets wave `k` shop with its share and whatever is on the account of the night, where the rest goes back to. */
+function buy(sim: Sim, k: number, share: number, most = Infinity): number[] {
+  const { night } = sim.s;
+  const last = night.waves.length - 1 - k;
+  // The last share alone may be too small for the new kinds, so the wave before it saves up for them.
+  const aside = last === 1 ? Math.min(share / 2, missing(sim.s, night.waves[k + 1])) : 0;
+  const { kinds, left } = shop(sim, share + night.carry - aside, last, most);
+  night.carry = left + aside;
+  return kinds;
+}
+
+/** How many more may step onto the stage; idle ones out of sight make room for up to `want`. */
+function places(sim: Sim, want: number): number {
+  const room = sim.s.cap - countAlive(sim);
+  return room < want ? room + makeRoom(sim, want - room) : room;
+}
+
+/**
+ * Long before a wave is announced most of it sets out, a few in every tick: what its share buys without light and
+ * noise. The account goes below zero by that much, so `warn` only adds what is missing.
+ */
+function muster(sim: Sim, k: number): void {
+  const { s, rng } = sim;
+  const { night } = s;
+  const w = night.waves[k];
+  const share = plain(s, w);
+  if (share + night.carry < ZOMBIES.walker.cost || places(sim, WAVES.perTick) <= 0) return;
+  for (const kind of buy(sim, k, share, WAVES.perTick))
+    if (!send(sim, w, kind, rng.wave.int(w.ways.length))) night.carry += ZOMBIES[ZOMBIE_KINDS[kind]].cost;
+  night.carry -= share;
 }
 
 function warn(sim: Sim, k: number): void {
@@ -121,14 +176,13 @@ function warn(sim: Sim, k: number): void {
   w.state = 1;
   night.warned = k + 1;
   const { near } = loudness(s);
-  const share = w.budget * nightBudget(s) * glareFactor(s) * (1 + (WAVES.heatShare * near) / HEAT.full);
+  const share = plain(s, w) * glareFactor(s) * (1 + (WAVES.heatShare * near) / HEAT.full);
   base.trace = 0;
   base.traceT = 0;
-  const bought = shop(sim, share + night.carry, night.waves.length - 1 - k);
-  night.carry = bought.left;
-  if (isFinal(s) && k === WAVES.bossWave - 1) bought.kinds.push(SHEPHERD);
-  rng.wave.shuffle(bought.kinds);
-  for (const kind of bought.kinds) night.queue.push(kind + rng.wave.int(w.ways.length) * KINDS);
+  const kinds = rng.wave.shuffle(buy(sim, k, share));
+  // With a full stage the end of the line may wait for long: the shepherd does not stand there.
+  if (isFinal(s) && k === WAVES.bossWave - 1) kinds.unshift(SHEPHERD);
+  for (const kind of kinds) night.queue.push(kind + rng.wave.int(w.ways.length) * KINDS);
   w.budget = share;
   for (const a of w.ways) {
     const x = base.x + dcos(a) * WAVES.near;
@@ -138,30 +192,24 @@ function warn(sim: Sim, k: number): void {
   }
 }
 
-/** The horde follows whoever is out at night; on the last night it only wants the player. */
+/** Part of the horde follows the trail of whoever is out at night; on the last night it only wants the player. */
 function centre(sim: Sim): { x: number; y: number; hunt: boolean } {
   const { s, rng } = sim;
-  const { player: p, base } = s;
-  const away = (p.x - base.x) ** 2 + (p.y - base.y) ** 2 > WAVES.awayAt * WAVES.awayAt;
-  const hunt = away && p.mode !== 'dead' && (isFinal(s) || rng.wave.chance(WAVES.hunters));
-  return hunt ? { x: p.x, y: p.y, hunt } : { x: base.x, y: base.y, hunt };
+  const { base } = s;
+  const { x, y } = quarry(s);
+  const away = (x - base.x) ** 2 + (y - base.y) ** 2 > WAVES.awayAt * WAVES.awayAt;
+  const hunt = away && s.player.mode !== 'dead' && (isFinal(s) || rng.wave.chance(WAVES.hunters));
+  return hunt ? { x, y, hunt } : { x: base.x, y: base.y, hunt };
 }
 
-function send(sim: Sim, code: number): boolean {
-  const { s, rng } = sim;
-  const w = s.night.waves[s.night.warned - 1];
-  const kind = code % KINDS;
-  const angle = w.ways[Math.floor(code / KINDS) % w.ways.length];
+/** Puts one of wave `w` into the world on one of its ways. False when there is no hidden place at the moment. */
+function send(sim: Sim, w: Wave, kind: number, way: number): boolean {
+  const { s } = sim;
   const c = centre(sim);
-  const at = wayPoint(sim, c.x, c.y, angle);
+  const at = wayPoint(sim, c.x, c.y, w.ways[way % w.ways.length]);
   if (!at) return false;
-  const waiting = w.state === 1 && !c.hunt;
-  const flags = ZFlag.Wave | (waiting ? ZFlag.Gathering : 0) | (c.hunt ? ZFlag.Hunter : 0);
-  const i = spawnZombie(sim, at.x, at.y, ZOMBIE_KINDS[kind], ZState.Wander, flags);
-  if (i < 0) return false;
-  const { zombies: z } = s;
-  z.tx[i] = c.x + dcos(angle) * WAVES.gather + rng.wave.range(-50, 50);
-  z.ty[i] = c.y + dsin(angle) * WAVES.gather + rng.wave.range(-50, 50);
+  const flags = ZFlag.Wave | (w.state === 2 ? 0 : ZFlag.Gathering) | (c.hunt ? ZFlag.Hunter : 0);
+  if (spawnZombie(sim, at.x, at.y, ZOMBIE_KINDS[kind], ZState.Wander, flags) < 0) return false;
   s.night.spawned++;
   if (kind === SHEPHERD) say(sim, 'say.shepherd');
   return true;
@@ -177,12 +225,12 @@ function start(sim: Sim, k: number): void {
 }
 
 function empty(sim: Sim): void {
-  const { s } = sim;
-  const { queue } = s.night;
-  let room = s.cap - countAlive(sim);
+  const { queue, waves, warned } = sim.s.night;
+  if (queue.length === 0) return;
+  let room = places(sim, queue.length);
   for (let k = 0; k < WAVES.perTick && queue.length > 0 && room > 0; k++) {
     const code = queue.shift()!;
-    if (send(sim, code)) room--;
+    if (send(sim, waves[warned - 1], code % KINDS, Math.floor(code / KINDS))) room--;
     // No hidden place this time: back to the end of the line.
     else queue.push(code);
   }
@@ -194,9 +242,11 @@ function tidy(sim: Sim): void {
   const { zombies: z, night, player: p } = s;
   let left = night.queue.length;
   let near = false;
+  const horn = night.waves.some(w => w.state === 1);
   for (let i = 0; i < z.n; i++) {
     if (z.alive[i] === 0) continue;
-    if ((z.flags[i] & ZFlag.Wave) !== 0) left++;
+    // Nobody knows yet about those who gather before the horn.
+    if ((z.flags[i] & ZFlag.Wave) !== 0 && (horn || (z.flags[i] & ZFlag.Gathering) === 0)) left++;
     const d2 = (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
     if (d2 < 340 * 340 && (z.state[i] === ZState.Chase || z.state[i] === ZState.Attack)) near = true;
   }
@@ -209,10 +259,12 @@ function byNight(sim: Sim): void {
   const { night, player: p, base } = s;
   if (night.waves.length === 0) planNight(sim);
   const now = nightTime(s);
+  if (s.tick % 30 === 0 && shines(sim)) leaveTrail(s);
   if ((p.x - base.x) ** 2 + (p.y - base.y) ** 2 < WAVES.awayAt * WAVES.awayAt && p.mode !== 'dead')
     night.home += DT;
   for (let k = 0; k < night.waves.length; k++) {
     const w = night.waves[k];
+    if (w.state === 0 && now >= w.at - WAVES.early && (k === 0 || night.waves[k - 1].state === 2)) muster(sim, k);
     if (w.state === 0 && now >= w.at - WAVES.warn) warn(sim, k);
     if (w.state === 1) {
       if (p.mode !== 'dead' && now >= w.at - WAVES.quiet && now < w.at - WAVES.quiet + DT)
@@ -226,7 +278,7 @@ function byNight(sim: Sim): void {
 
 /** At dawn the horde loses heart: who is not in a fight walks to the nearest quarter and lies down there. */
 function dawn(sim: Sim): void {
-  const { s, world } = sim;
+  const { s } = sim;
   const { zombies: z, player: p, night } = s;
   const last = s.day - 1;
   const held = night.waves.length > 0 && p.mode !== 'dead';
@@ -238,23 +290,14 @@ function dawn(sim: Sim): void {
     z.flags[i] &= ~(ZFlag.Wave | ZFlag.Hunter | ZFlag.Gathering);
     const d2 = (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
     if (d2 < WAVES.staysAt * WAVES.staysAt || z.state[i] === ZState.Attack) continue;
-    let best = -1;
-    let near = Infinity;
-    for (const a of world.areas) {
-      if (a.key === 'station' || a.key === 'lab') continue;
-      const x = (a.x + a.w / 2) * TILE;
-      const y = (a.y + a.l / 2) * TILE;
-      const d = (z.x[i] - x) ** 2 + (z.y[i] - y) ** 2;
-      if (d >= near) continue;
-      near = d;
-      best = a.id;
-      z.tx[i] = x;
-      z.ty[i] = y;
-    }
-    if (best < 0) continue;
-    z.region[i] = best;
+    const home = nearestQuarter(sim, z.x[i], z.y[i]);
+    if (!home) continue;
+    z.region[i] = home.id;
+    z.tx[i] = (home.x + home.w / 2) * TILE;
+    z.ty[i] = (home.y + home.l / 2) * TILE;
     z.state[i] = ZState.Wander;
     z.flags[i] |= ZFlag.Migrating;
+    z.t[i] = -WAVES.wayHome;
     z.goal[i] = 0;
   }
   s.night = createNight();
@@ -263,7 +306,14 @@ function dawn(sim: Sim): void {
 export const waves: System = {
   name: 'waves',
   step(sim) {
-    if (!sim.debug.noWaves && isNight(sim.s)) byNight(sim);
+    const { s } = sim;
+    if (sim.debug.noWaves) return;
+    if (isNight(s)) byNight(sim);
+    else if (s.night.waves.length > 0) {
+      // Until dark everybody sees where he goes. The first wave has to set out before nightfall.
+      leaveTrail(s);
+      if (nightTime(s) >= s.night.waves[0].at - WAVES.early) muster(sim, 0);
+    }
   },
   on: {
     [Ev.Phase](sim, e) {
@@ -279,6 +329,17 @@ export const waves: System = {
     [Ev.Killed](sim, e) {
       const i = sim.bus.a(e);
       if ((sim.s.zombies.flags[i] & ZFlag.Wave) !== 0) sim.s.night.killed++;
+    },
+    [Ev.Noise](sim, e) {
+      const { bus, s } = sim;
+      if (!isNight(s) || bus.a(e) <= WAVES.trailNoise || bus.b(e) === From.Zombie) return;
+      // Whatever is loud within the player's reach is his own doing.
+      if ((bus.x(e) - s.player.x) ** 2 + (bus.y(e) - s.player.y) ** 2 < 40 * 40) leaveTrail(s);
+    },
+    [Ev.Landed](sim, e) {
+      const { bus, s } = sim;
+      // What he throws burns or is loud where it comes down. Only the acid is not his.
+      if (isNight(s) && bus.a(e) !== LANDED.acid) leaveTrail(s, bus.x(e), bus.y(e));
     },
   },
 };
@@ -298,7 +359,9 @@ export function nextWave(s: GameState): Wave | undefined {
 /** Damage the rest of the night would have done, see death.ts. */
 export function restOfNight(s: GameState): number {
   let v = 0;
-  for (const w of s.night.waves) if (w.state === 0) v += w.budget * nightBudget(s);
+  for (const w of s.night.waves) if (w.state === 0) v += plain(s, w);
+  // Part of the next wave may stand outside already, paid from the account.
+  if (v > 0) v += s.night.carry;
   for (const code of s.night.queue) v += ZOMBIES[ZOMBIE_KINDS[code % KINDS]].cost;
   const { zombies: z } = s;
   for (let i = 0; i < z.n; i++)

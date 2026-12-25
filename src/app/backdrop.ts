@@ -55,7 +55,8 @@ export class Backdrop {
       on: true,
       powered: true,
       angle,
-      fuel: 1e6,
+      // For a projector this is how far it has warmed up.
+      fuel: kind === 'projector' ? 1 : 1e6,
       level: 1,
       uses: 8,
       t: 0,

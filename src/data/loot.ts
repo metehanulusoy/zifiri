@@ -32,6 +32,8 @@ export const LOOT: Record<ContainerKind, LootTable> = {
     ['candle', 1, 2, 7]),
   container: t(3, 2, 3, ['metal', 5, 8, 38], ['wood', 4, 7, 13], ['parts', 2, 4, 18], ['fuel', 1, 3, 17], ['nails', 15, 30, 6],
     ['chem', 1, 2, 6], ['cloth', 1, 3, 4]),
+  granary: t(2.6, 2, 3, ['food', 1, 2, 34], ['tea', 1, 2, 9], ['wood', 3, 6, 16], ['cloth', 1, 3, 13], ['metal', 2, 4, 12],
+    ['candle', 1, 2, 5]),
   // Homes.
   cupboard: t(1.6, 1, 2, ['wood', 2, 4, 18], ['metal', 2, 4, 34], ['food', 1, 1, 19], ['water', 1, 1, 17], ['tea', 1, 1, 4],
     ['candle', 1, 2, 4], ['chem', 1, 1, 10], ['fuel', 1, 1, 9], ['ammo9', 5, 8, 5], ['parts', 1, 1, 6]),
@@ -114,7 +116,7 @@ export const REGION_MIX: Record<RegionKey, Mix> = {
   school: { backpack: 24, bookshelf: 14, locker: 11, wardrobe: 7, medicine: 6, logs: 6, drawer: 6, desk: 4, cupboard: 4, crate: 4, barrel: 3, shelfGoods: 2, trunk: 2, toolbox: 2, shelfFood: 2, fridge: 2, body: 8 },
   forest: { logs: 19, cupboard: 14, shelfFood: 12, machine: 9, drawer: 7, wardrobe: 7, tackle: 6, crate: 5, backpack: 4, toolbox: 4, barrel: 3, desk: 3, locker: 2, body: 8 },
   industry: { shelfGoods: 22, crate: 19, desk: 13, logs: 10, toolbox: 8, machine: 6, trunk: 5, barrel: 5, bookshelf: 3, locker: 2, medicine: 2, fuelTank: 2, container: 1, body: 8 },
-  teaFactory: { teaSacks: 22, crate: 15, shelfGoods: 15, machine: 10, desk: 5, locker: 4, logs: 4, drawer: 4, wardrobe: 4, trunk: 4, toolbox: 4, cupboard: 3, medicine: 2, body: 8 },
+  teaFactory: { teaSacks: 19, crate: 14, shelfGoods: 12, machine: 7, labCabinet: 7, desk: 5, locker: 5, trunk: 4, logs: 4, drawer: 3, cupboard: 3, toolbox: 3, wardrobe: 3, medicine: 2, granary: 1, body: 8 },
   hospital: { medicine: 28, drawer: 18, hospitalCart: 16, desk: 6, cupboard: 6, logs: 4, trunk: 3, crate: 3, locker: 2, counter: 2, labCabinet: 2, fridge: 2, bin: 2, wardrobe: 2, body: 8 },
   checkpoint: { locker: 34, crate: 26, weaponRack: 9, cupboard: 7, trunk: 6, barrel: 3, fridge: 3, desk: 3, logs: 3, drawer: 2, medicine: 2, container: 2, body: 8 },
   tower: { crate: 17, desk: 14, toolbox: 14, logs: 14, barrel: 13, shelfGoods: 8, trunk: 5, machine: 5, shelfFood: 5, drawer: 3, body: 8 },

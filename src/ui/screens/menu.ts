@@ -151,7 +151,7 @@ export const makeMenu: MakeScreen = ui => {
   });
 
   /** Fills the big button once it is known whether somebody has played here before. */
-  const ready = (save: SaveInfo | null, free: number): void => {
+  const ready = (save: SaveInfo | null): void => {
     if (save) {
       setText(label, t('menu.continue'));
       setText(line, whereabouts(save));
@@ -160,9 +160,12 @@ export const makeMenu: MakeScreen = ui => {
       setText(label, t('menu.play'));
       setText(line, t('menu.playLine'));
       act = () =>
-        void begin(() =>
-          startNew(ui, { mode: 'story', difficulty: 'normal', seed: linkedSeed() }, free).then(() => true),
-        );
+        void begin(async () => {
+          // Asked only now: another tab may have begun a game since.
+          const { free } = await newestSave(ui.app.saves);
+          await startNew(ui, { mode: 'story', difficulty: 'normal', seed: linkedSeed() }, free);
+          return true;
+        });
     }
     const waiting = document.activeElement === el || document.activeElement === document.body;
     main.hidden = false;
@@ -183,13 +186,13 @@ export const makeMenu: MakeScreen = ui => {
     }
   };
 
-  void newestSave(ui.app.saves).then(({ save, free, available }) => {
+  void newestSave(ui.app.saves).then(({ save, available }) => {
     if (!available) fill(note, sign('warn'), ' ', t('menu.noStorage'));
     else if (save) note.hidden = true;
     if (save && warnOfForgetting()) ui.say('menu.forgets');
     // Nothing to look at yet on a first visit; the fewer doors, the sooner somebody plays.
     if (!save) post.querySelector('[data-key="achievements"]')?.remove();
-    ready(save, free);
+    ready(save);
   });
 
   return { el, frame: lights.frame, live: () => void (main.hidden || fit()), back: () => true };

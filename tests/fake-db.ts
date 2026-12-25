@@ -41,9 +41,11 @@ class Work {
   private open = 0;
   private done = false;
   private readonly shelf: Map<Key, unknown>;
+  private readonly before: ReadonlyMap<Key, unknown>;
 
   constructor(shelf: Map<Key, unknown>) {
     this.shelf = shelf;
+    this.before = new Map(shelf);
   }
 
   /** One request after the other; when none is left the transaction is over. */
@@ -61,8 +63,12 @@ class Work {
   private end(): void {
     if (this.open > 0 || this.done) return;
     this.done = true;
-    if (this.error) this.onabort?.();
-    else this.oncomplete?.();
+    if (this.error) {
+      // All or nothing: what the transaction has deleted is there again.
+      this.shelf.clear();
+      for (const [k, v] of this.before) this.shelf.set(k, v);
+      this.onabort?.();
+    } else this.oncomplete?.();
   }
 
   private keys(q: Query): Key[] {

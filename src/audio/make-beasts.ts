@@ -138,9 +138,9 @@ export const armoredIdle: Recipe = (sr, rng, v) => {
     v,
   );
   const o = resonate(inside, sr, [
-    [430, 3, 1],
-    [790, 5, 0.8],
-    [1540, 6, 0.4],
+    [430, 3, 0.75],
+    [790, 5, 1],
+    [1540, 6, 0.5],
   ]);
   normalize(o, -4);
   plates(o, sr, 0.1, 0.32, rng);

@@ -25,7 +25,7 @@ export function screenToWorld(dx: number, dy: number, angle: number, out: Vec = 
 export function deadzone(
   x: number,
   y: number,
-  inner: number = PAD.dead,
+  inner: number = PAD.deadMove,
   outer: number = PAD.full,
   out: Vec = { x: 0, y: 0 },
 ): Vec {

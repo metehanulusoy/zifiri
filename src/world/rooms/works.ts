@@ -81,6 +81,36 @@ const tea: Furnish = (s, h) => {
   litter(s, 'bucket', 1, 5);
 };
 
+/** Every batch was tasted and tested here: the benches, the cabinets of the chemist, cups on the table. */
+const teaLab: Furnish = (s, h) => {
+  const { rng } = s;
+  line(s, 'labCabinet', Math.max(2, Math.round(s.area / 11)), any(s, 4));
+  line(s, 'labBench', Math.max(1, Math.round(s.area / 16)), any(s, 3));
+  s.wall('kitchenSink', { variant: 5 });
+  if (s.area > 24) {
+    const t = s.open('longTable', s.room.w > s.room.l ? 1 : 0, {
+      variant: 1,
+      like: p => -(Math.abs(p.x - s.cx) + Math.abs(p.y - s.cy)) / 12,
+    });
+    if (t >= 0) chairs(s, t, { kind: 'stool', n: 2 });
+  }
+  hang(s, 'clockWall', 11, 11, 2);
+  calendar(s, h);
+  litter(s, 'papers', 2, 8);
+  litter(s, 'officeChair', rng.int(3), 6);
+};
+
+/** Racks of leaf that nobody turned any more, and the bag of somebody who went in without a light. */
+const oxidation: Furnish = s => {
+  s.wall('console', { variant: 1 });
+  rows(s, 'teaRack', Math.max(1, Math.floor(s.area / 7)), s.room.w > s.room.l ? 1 : 0, () => 2);
+  line(s, 'teaSacks', Math.max(1, Math.round(s.area / 20)), any(s, 4));
+  s.wall('cartons', { variant: 2 });
+  litter(s, 'satchel', 1, 4, (x, y) => Math.min(60, s.fromDoor(x, y)) / 2);
+  litter(s, 'teaBaskets', 1, 9);
+  litter(s, 'bucket', 1, 5);
+};
+
 const mill: Furnish = (s, h) => {
   const { rng } = s;
   if (
@@ -309,6 +339,8 @@ const watch: Furnish = (s, h) => {
 export const WORKS: Record<string, Furnish> = {
   repair,
   tea,
+  teaLab,
+  oxidation,
   mill,
   lab,
   control,

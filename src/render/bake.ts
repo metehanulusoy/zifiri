@@ -35,6 +35,51 @@ export interface BakeOptions {
   shadow?: boolean;
 }
 
+/** The filled part of a model, in cells. */
+interface Extent {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  top: number;
+}
+
+/** A model does not change any more once it is baked, so it is measured only once for all its views. */
+const EXTENTS = new WeakMap<Vox, Extent>();
+
+function extentOf(vox: Vox): Extent {
+  const known = EXTENTS.get(vox);
+  if (known) return known;
+  const e = { x0: vox.w, x1: 0, y0: vox.l, y1: 0, top: 1 };
+  for (let z = 0, i = 0; z < vox.h; z++)
+    for (let y = 0; y < vox.l; y++)
+      for (let x = 0; x < vox.w; x++, i++) {
+        if (vox.d[i] === 0) continue;
+        if (x < e.x0) e.x0 = x;
+        if (x >= e.x1) e.x1 = x + 1;
+        if (y < e.y0) e.y0 = y;
+        if (y >= e.y1) e.y1 = y + 1;
+        e.top = z + 1;
+      }
+  EXTENTS.set(vox, e);
+  return e;
+}
+
+/** The steps of a ray that can meet the model. Most rays pass beside it for more than half of their way. */
+const span = { from: 0, to: 0 };
+
+/** Cuts the span down to where a coordinate, `at` first and `step` more every time, lies between two borders. */
+function clip(at: number, step: number, lo: number, hi: number): void {
+  if (Math.abs(step) < 1e-6) {
+    if (at < lo || at > hi) span.to = -1;
+    return;
+  }
+  const p = (lo - at) / step;
+  const q = (hi - at) / step;
+  span.from = Math.max(span.from, Math.floor(p < q ? p : q));
+  span.to = Math.min(span.to, Math.ceil(p < q ? q : p));
+}
+
 /**
  * Renders a voxel model seen under an angle. For every pixel a ray walks down through the slices:
  * the first filled voxel is the visible one, because along a view ray higher always means nearer.
@@ -44,10 +89,11 @@ export function bake(vox: Vox, angle: number, opts: BakeOptions = {}): Sprite {
   const s = Math.sin(angle);
   const hw = vox.w / 2;
   const hl = vox.l / 2;
-  const box = screenBox(vox, c, s);
+  const e = extentOf(vox);
+  const box = screenBox(vox, e, c, s);
   const x0 = Math.floor(box.u0) - 1;
   const x1 = Math.ceil(box.u1) + 1;
-  const y0 = Math.floor(box.v0 - box.top) - 1;
+  const y0 = Math.floor(box.v0 - e.top) - 1;
   const y1 = Math.ceil(box.v1) + 1;
   const w = x1 - x0;
   const h = y1 - y0;
@@ -57,21 +103,26 @@ export function bake(vox: Vox, angle: number, opts: BakeOptions = {}): Sprite {
   const layer = vw * vl;
   const stepX = s / TILT;
   const stepY = c / TILT;
-  const zTop = box.top - 1;
+  const zTop = e.top - 1;
   for (let py = 0; py < h; py++) {
     for (let px = 0; px < w; px++) {
       const u = px + x0 + 0.5;
       const v = (py + y0 + 0.5 + zTop) / TILT;
-      let lx = u * c + v * s + hw;
-      let ly = -u * s + v * c + hl;
-      for (let z = zTop; z >= 0; z--, lx -= stepX, ly -= stepY) {
+      const lx = u * c + v * s + hw;
+      const ly = -u * s + v * c + hl;
+      span.from = 0;
+      span.to = zTop;
+      clip(lx, -stepX, e.x0 - 1, e.x1 + 1);
+      clip(ly, -stepY, e.y0 - 1, e.y1 + 1);
+      for (let k = span.from; k <= span.to; k++) {
+        const z = zTop - k;
         // Two samples per slice: one step of the ray is 1.39 voxels long and would skip thin parts.
-        let gx = Math.floor(lx + stepX * 0.5);
-        let gy = Math.floor(ly + stepY * 0.5);
+        let gx = Math.floor(lx - stepX * (k - 0.5));
+        let gy = Math.floor(ly - stepY * (k - 0.5));
         let slot = gx < 0 || gy < 0 || gx >= vw || gy >= vl ? 0 : d[z * layer + gy * vw + gx];
         if (slot === 0) {
-          gx = Math.floor(lx);
-          gy = Math.floor(ly);
+          gx = Math.floor(lx - stepX * k);
+          gy = Math.floor(ly - stepY * k);
           if (gx < 0 || gy < 0 || gx >= vw || gy >= vl) continue;
           slot = d[z * layer + gy * vw + gx];
           if (slot === 0) continue;
@@ -103,34 +154,15 @@ export function bake(vox: Vox, angle: number, opts: BakeOptions = {}): Sprite {
     z: zb,
     from,
     to,
-    shadow: opts.shadow === false ? null : castShadow(vox, c, s),
+    shadow: opts.shadow === false ? null : castShadow(vox, e, c, s),
   };
 }
 
-/** Extent of the filled part of a model on the view plane, so empty margins cost nothing. */
-function screenBox(
-  vox: Vox,
-  c: number,
-  s: number,
-): { u0: number; u1: number; v0: number; v1: number; top: number } {
-  let x0 = vox.w;
-  let x1 = 0;
-  let y0 = vox.l;
-  let y1 = 0;
-  let top = 1;
-  for (let z = 0, i = 0; z < vox.h; z++)
-    for (let y = 0; y < vox.l; y++)
-      for (let x = 0; x < vox.w; x++, i++) {
-        if (vox.d[i] === 0) continue;
-        if (x < x0) x0 = x;
-        if (x >= x1) x1 = x + 1;
-        if (y < y0) y0 = y;
-        if (y >= y1) y1 = y + 1;
-        top = z + 1;
-      }
-  const out = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity, top };
-  for (const x of [x0 - vox.w / 2, x1 - vox.w / 2])
-    for (const y of [y0 - vox.l / 2, y1 - vox.l / 2]) {
+/** The filled part of a model on the view plane, so empty margins cost nothing. */
+function screenBox(vox: Vox, e: Extent, c: number, s: number): { u0: number; u1: number; v0: number; v1: number } {
+  const out = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
+  for (const x of [e.x0 - vox.w / 2, e.x1 - vox.w / 2])
+    for (const y of [e.y0 - vox.l / 2, e.y1 - vox.l / 2]) {
       const u = x * c - y * s;
       const v = (x * s + y * c) * TILT;
       out.u0 = Math.min(out.u0, u);
@@ -187,28 +219,37 @@ function outline(idx: Uint8Array, z: Uint8Array, w: number, h: number): void {
     }
 }
 
-function castShadow(vox: Vox, c: number, s: number): Mask {
+function castShadow(vox: Vox, e: Extent, c: number, s: number): Mask {
   const hw = vox.w / 2;
   const hl = vox.l / 2;
-  const box = screenBox(vox, c, s);
+  const box = screenBox(vox, e, c, s);
   const x0 = Math.floor(box.u0);
   const y0 = Math.floor(box.v0);
-  const w = Math.ceil(box.u1 + box.top * SHADOW_X) - x0 + 1;
-  const h = Math.ceil(box.v1 + box.top * SHADOW_Y) - y0 + 1;
+  const w = Math.ceil(box.u1 + e.top * SHADOW_X) - x0 + 1;
+  const h = Math.ceil(box.v1 + e.top * SHADOW_Y) - y0 + 1;
   const m = new Uint8Array(w * h);
   const { d, w: vw, l: vl } = vox;
+  const stepX = -SHADOW_X * c - (SHADOW_Y / TILT) * s;
+  const stepY = SHADOW_X * s - (SHADOW_Y / TILT) * c;
   for (let py = 0; py < h; py++)
-    for (let px = 0; px < w; px++)
-      for (let z = 1; z < box.top; z++) {
-        const u = px + x0 + 0.5 - z * SHADOW_X;
-        const v = (py + y0 + 0.5 - z * SHADOW_Y) / TILT;
-        const lx = Math.floor(u * c + v * s + hw);
-        const ly = Math.floor(-u * s + v * c + hl);
-        if (lx < 0 || ly < 0 || lx >= vw || ly >= vl) continue;
-        if (d[(z * vl + ly) * vw + lx] !== 0) {
+    for (let px = 0; px < w; px++) {
+      const u = px + x0 + 0.5;
+      const v = (py + y0 + 0.5) / TILT;
+      const lx = u * c + v * s + hw;
+      const ly = -u * s + v * c + hl;
+      span.from = 1;
+      span.to = e.top - 1;
+      clip(lx, stepX, e.x0, e.x1);
+      clip(ly, stepY, e.y0, e.y1);
+      for (let z = span.from; z <= span.to; z++) {
+        const gx = Math.floor(lx + stepX * z);
+        const gy = Math.floor(ly + stepY * z);
+        if (gx < 0 || gy < 0 || gx >= vw || gy >= vl) continue;
+        if (d[(z * vl + gy) * vw + gx] !== 0) {
           m[py * w + px] = 1;
           break;
         }
       }
+    }
   return { w, h, ox: x0, oy: y0, m };
 }

@@ -2,8 +2,7 @@ import { RECIPES, TRUCK_UPGRADES } from '../../data/recipes.ts';
 import { t } from '../../i18n/index.ts';
 import { ITEM_IDS } from '../../sim/economy/ids.ts';
 import type { Sim } from '../../sim/sim.ts';
-import { button, fill, h, setAttr } from '../dom.ts';
-import { focusStart } from '../focus.ts';
+import { button, fill, h, only, setAttr } from '../dom.ts';
 import { icon, sign } from './bits.ts';
 import type { Ui } from '../types.ts';
 
@@ -36,11 +35,7 @@ export function busyLine(ui: Ui, sim: Sim): BusyLine {
       const used = a?.kind === 'use' ? ITEM_IDS[a.id] : undefined;
       const part = a?.kind === 'truck' ? PARTS[a.id] : undefined;
       const on = a !== null && (made !== undefined || used !== undefined || part !== undefined);
-      if (el.hidden === on) {
-        // Whoever pressed the button to stop stands on it; the focus must not vanish with it.
-        if (!on && el.contains(document.activeElement)) focusStart(el.closest<HTMLElement>('.scr') ?? el);
-        el.hidden = !on;
-      }
+      only(el, on);
       if (!on) {
         last = '';
         return;

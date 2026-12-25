@@ -57,6 +57,9 @@
 }
 .menu-note {
   max-width: calc(210 * var(--px));
+  padding: 0 calc(2 * var(--px));
+  /* On a phone the words lie right over the sign of the fire station. */
+  background: rgb(20 18 30 / 0.6);
   color: var(--cream);
   text-shadow:
     var(--fp) 0 0 var(--ink),

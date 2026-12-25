@@ -10,6 +10,7 @@ import type { Slots } from '../../sim/state.ts';
 import { panel } from '../art/panel.ts';
 import { crate, satchel, tag, workbench } from '../art/satchel.ts';
 import { button, fill, h, setText } from '../dom.ts';
+import { focusOn } from '../focus.ts';
 import { percent } from '../format.ts';
 import { caps, closeButton, icon, screen, sign } from '../parts/bits.ts';
 import { itemCard } from '../parts/card.ts';
@@ -43,6 +44,8 @@ export const makeBag: MakeScreen = (ui): Screen => {
   let chosen: SlotRef | null = null;
   let moving = false;
   let hadBox = p.box !== null;
+  /** Is the open box one of the cupboards and drawers of the town? */
+  let cupboard = p.box?.kind === 'prop';
   let side: Side = hadBox ? 'box' : 'craft';
   let boxSign = '';
   let cardSign = '';
@@ -166,7 +169,6 @@ export const makeBag: MakeScreen = (ui): Screen => {
     update();
   };
   const drawTabs = (): void => {
-    const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : '';
     tabs.replaceChildren();
     tab(
       'bag',
@@ -188,7 +190,6 @@ export const makeBag: MakeScreen = (ui): Screen => {
       () => show('side', 'craft'),
     );
     tabs.classList.toggle('lone', !hadBox);
-    if (focus?.startsWith('tab-')) tabs.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
     el.dataset.view = view;
   };
 
@@ -227,11 +228,17 @@ export const makeBag: MakeScreen = (ui): Screen => {
     const open = boxSlots(s);
     if ((open !== null) !== hadBox) {
       hadBox = open !== null;
+      // An empty cupboard shuts by itself, and the page about it with it: on to the next one.
+      if (!hadBox && cupboard && !moving) {
+        ui.close();
+        return;
+      }
       side = hadBox ? 'box' : 'craft';
       if (!hadBox && view === 'side') view = 'bag';
       if (chosen?.place === 'box') chosen = null;
       drawTabs();
     }
+    cupboard = p.box?.kind === 'prop';
     const size = p.slots.length - BAG.hot;
     if (chosen && !stackAt(chosen) && cardSign !== '?') chosen = null;
     main.update(p.slots, size, chosen, moving);
@@ -280,8 +287,9 @@ export const makeBag: MakeScreen = (ui): Screen => {
       ].join();
       if (now !== cardSign) {
         cardSign = now;
-        const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : '';
-        const inside = cardBody.contains(document.activeElement);
+        // When the thing is used up or put away, its label goes, and the focus back to the slot.
+        const home = `${chosen.place}-${chosen.i}`;
+        card.dataset.home = home;
         fill(
           cardBody,
           ...itemCard(ui, s, chosen, stack, {
@@ -290,10 +298,11 @@ export const makeBag: MakeScreen = (ui): Screen => {
               moving = !moving;
               cardSign = '';
               update();
+              // The next thing to be picked is a place, and the way there starts at the old one.
+              if (moving) focusOn(el.querySelector<HTMLElement>(`[data-key="${home}"]`));
             },
           }),
         );
-        if (inside && focus) cardBody.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`)?.focus();
       }
     }
   };

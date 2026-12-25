@@ -5,7 +5,8 @@ import { THROWN } from '../../data/weapons.ts';
 import { bagSize, fitBag, makeStack } from '../bag.ts';
 import { Ev } from '../bus.ts';
 import { maxHealth } from '../fitness.ts';
-import { addHeat, From, makeNoise } from '../noise.ts';
+import { flareHeat } from '../glare.ts';
+import { From, makeNoise } from '../noise.ts';
 import { say, tally } from '../say.ts';
 import type { Sim } from '../sim.ts';
 import type { Action, Patch, Stack } from '../state.ts';
@@ -131,7 +132,7 @@ function setDown(sim: Sim, i: number, id: 'candle' | 'flare' | 'clock'): void {
   if (id === 'candle') bus.emit(Ev.LightSwitch, at.x, at.y, 1);
   else bus.emit(Ev.Landed, at.x, at.y, LANDED[id]);
   if (id !== 'flare') return;
-  addHeat(sim, at.x, at.y, LIGHTS.flare.heat);
+  flareHeat(sim, at.x, at.y);
   makeNoise(sim, at.x, at.y, THROWN.flare.noise, From.Weapon);
 }
 

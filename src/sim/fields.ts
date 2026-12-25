@@ -4,11 +4,14 @@ import type { System } from './sim.ts';
 import { source } from './zombie/steer.ts';
 
 /** Tiles worked on per tick: a new map of ways is spread over some frames. */
-const PER_TICK = { player: 2400, base: 5000, lure: 2400 } as const;
+const PER_TICK = { player: 2400, base: 5000, lure: 2400, trail: 2400 } as const;
 
 let lureAt = -999;
 
-/** Three maps of ways that every zombie reads: to the player, to the base and to the last loud noise. */
+/**
+ * Maps of ways that every zombie reads: to the player, to the base and to the last loud noise. The fourth leads to the
+ * trail of the player and is only aimed when somebody hunts him, see zombie/horde.ts.
+ */
 export const fields: System = {
   name: 'fields',
   init(sim) {
@@ -31,6 +34,7 @@ export const fields: System = {
       base.aim(source(sim), s.base.x, s.base.y);
     base.run(PER_TICK.base);
     flow.lure.run(PER_TICK.lure);
+    flow.trail.run(PER_TICK.trail);
   },
   on: {
     [Ev.Noise](sim, e) {

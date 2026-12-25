@@ -116,3 +116,80 @@
     calc(-1 * var(--px)) 0 0 0 var(--ink),
     var(--px) 0 0 0 var(--ink);
 }
+
+/* The pages a pad leafs through, by name, below the one that is open. */
+.ring {
+  position: absolute;
+  inset: auto 0 calc(var(--safe-b) + 2 * var(--px));
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--px));
+  width: max-content;
+  height: calc(13 * var(--fp) + 4 * var(--px));
+  margin: 0 auto;
+  padding: 0 calc(5 * var(--px));
+  white-space: nowrap;
+  background: var(--coal);
+  color: var(--ash);
+  box-shadow: 0 0 0 var(--px) var(--ink);
+}
+.ring .here {
+  color: var(--cream);
+}
+.ring .keycap {
+  flex: none;
+  margin: 0;
+}
+.ring.few .far,
+.ring.two .here {
+  display: none;
+}
+.ring.two {
+  gap: calc(4 * var(--px));
+  max-width: 100%;
+}
+.ring.two .here + span {
+  padding-left: calc(4 * var(--px));
+  border-left: var(--px) solid;
+}
+.ring.small {
+  font-size: calc(10 * var(--px));
+}
+.ring.small span {
+  overflow: hidden;
+}
+.zui.leafs .scr {
+  padding-bottom: calc(var(--safe-b) + 13 * var(--fp) + 9 * var(--px));
+}
+
+/* A question before something is lost: a slip of paper beside the button that was pressed, the rest asleep. */
+.sure-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: var(--veil-thin) 0 0 / calc(4 * var(--px)) calc(4 * var(--px));
+  image-rendering: pixelated;
+}
+.sure {
+  position: absolute;
+  display: grid;
+  gap: var(--5);
+  width: min(100% - 16px, calc(168 * var(--px) * var(--g)));
+  padding: var(--14) var(--12) var(--12);
+}
+.sure-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--3);
+}
+.sure-acts .btn {
+  flex: 1 1 auto;
+}
+.sure.deaf .btn {
+  opacity: 0.5;
+}
+@media (max-height: 480px) {
+  .sure {
+    width: min(100% - 16px, calc(230 * var(--px) * var(--g)));
+  }
+}

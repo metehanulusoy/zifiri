@@ -49,6 +49,10 @@ function lightSwitch(st: Stage, e: number): void {
   const x = bus.x(e);
   const y = bus.y(e);
   const on = bus.a(e) === 1;
+  if (bus.b(e) === 1) {
+    st.voices.play('lampOff', x, y);
+    return;
+  }
   const { player: p } = s;
   const inHand = p.x === x && p.y === y;
   let flame = inHand && p.torch > 0;
@@ -229,6 +233,8 @@ export const WORLD: Reactions = {
     st.voices.press('hush');
     st.air.silence(st, 5);
   },
+  // The Shepherd stands at the edge of the picture and should sound farther away than that.
+  [Ev.Bell]: at('bell', -5),
   [Ev.NightWon](st, e) {
     st.music.sting('won');
     st.music.nights = st.sim.bus.a(e);

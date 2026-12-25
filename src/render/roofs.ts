@@ -1,11 +1,14 @@
 import { BASE } from '../data/palette.ts';
 import { MAP, TILE, type Building, type World } from '../world/grid.ts';
+import { TILT } from './bake.ts';
 import { FLAG, hex, shade } from './color.ts';
 import { ROUGH, SOFT, WHITE } from './noise.ts';
 import type { Plot } from './raster.ts';
 import { flat, gableAt, ROOF_SLOPE } from './walls.ts';
 
 const EAVE = 4;
+/** Height of a row of roof tiles, measured down the slope. */
+const TILE_ROW = 3.45;
 
 /** Four tones of a roof colour under a given brightness, marked as out of reach for ground lights. */
 function roofTones(b: Building, k: number): Uint32Array {
@@ -128,6 +131,20 @@ function innerRim(
     }
 }
 
+/**
+ * How a slope that falls towards (u, v) in the view shows its rows of tiles: pixels of the screen across the rows for one
+ * pixel down the slope, and pixels from one row to the next. Rows that lie closer together than three pixels melt into a
+ * comb, so a slope seen from the side shows only every second one, or every fourth.
+ */
+export function tileRows(u: number, v: number): [number, number] {
+  // Down the slope the picture moves by (u, down), along the ridge by (v, -u * TILT).
+  const down = v * TILT + ROOF_SLOPE;
+  const across = Math.abs(u * u * TILT + v * down) / Math.max(Math.abs(v), Math.abs(u) * TILT);
+  let row = TILE_ROW * across;
+  while (row < 3.4) row *= 2;
+  return [across, row];
+}
+
 /** Two tiled planes leaning against each other, with rows of tiles and a light ridge. */
 function gableRoof(b: Building, p: Plot): void {
   const alongX = b.roof === 'gableX';
@@ -141,13 +158,15 @@ function gableRoof(b: Building, p: Plot): void {
     const u = nx * p.cos - ny * p.sin;
     const v = nx * p.sin + ny * p.cos;
     const t = roofTones(b, 0.94 - u * 0.12 - v * 0.1);
+    const [across, row] = tileRows(u, v);
+    const seams = across > 1;
     p.slope(ax, ay, bx, by, half, ridge, ROOF_SLOPE, owner, (s, d) => {
-      const k = Math.floor((half - d) * 1.16);
-      const course = k >> 2;
+      const at = (half - d) * across;
+      const course = Math.floor(at / row);
       const li = Math.floor(s) + (course & 1) * 4;
       if (half - d < 1.4 || s < 1.2 || s > len * 2 - 1.2 || d < 1.3) return t[d < 1.3 ? 3 : 1];
-      if ((k & 3) === 0) return t[0];
-      if ((li & 7) === 0) return t[1];
+      if (at - course * row < 1) return t[0];
+      if (seams && (li & 7) === 0) return t[1];
       return WHITE[((course & 255) << 8) | ((li >> 3) & 255)] > 190 ? t[3] : t[2];
     });
   };

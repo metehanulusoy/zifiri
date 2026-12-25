@@ -45,16 +45,12 @@ export function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
-/** Slot of the game that is running, so that a lost last night can be played again. */
-let running = 0;
-
 export async function startNew(ui: Ui, o: Omit<NewGame, 'seed'> & { seed?: number }, slot: number): Promise<void> {
-  running = slot;
   await ui.app.start({ ...o, seed: o.seed ?? randomSeed() }, slot);
 }
 
-export async function resume(ui: Ui, slot: number = running): Promise<boolean> {
-  running = slot;
+/** Without a slot it is the running game once more, for a last night that was lost. */
+export async function resume(ui: Ui, slot: number = ui.app.slot): Promise<boolean> {
   try {
     return await ui.app.resume(slot);
   } catch {

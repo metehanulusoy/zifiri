@@ -173,6 +173,9 @@ function attack(sim: Sim, pressed: boolean): void {
   else fire(sim, stack!, isSteady(sim), pressed);
 }
 
+/** Sixty times a sixtieth is a hair more than one: a pause of whole ticks must not take one more. */
+const HAIR = 1e-6;
+
 export const combat: System = {
   name: 'combat',
   step(sim) {
@@ -189,7 +192,7 @@ export const combat: System = {
     reloading(sim, heldWeapon(p));
     if ((sim.pressed & Btn.Fire) !== 0) p.want = 0.22;
     if ((sim.pressed & Btn.Reload) !== 0) startReload(sim, heldWeapon(p));
-    if (p.cool > 0) return;
+    if (p.cool > HAIR) return;
     if ((sim.pressed & Btn.Alt) !== 0) {
       const item = p.slots[p.hot];
       if (item && ITEMS[item.id].group === 'thrown') throwItem(sim, p.hot);

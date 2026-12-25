@@ -11,11 +11,11 @@ import { fitBonus } from '../fitness.ts';
 import { linkStructure } from '../gridmap.ts';
 import { KIND_LIST } from '../hurt.ts';
 import type { Sim } from '../sim.ts';
-import type { GameState, Slots, Structure } from '../state.ts';
+import type { GameState, Slots, Stack, Structure } from '../state.ts';
 import { layDown } from './drops.ts';
 import { atHome, isHome, midX, midY } from './places.ts';
 import { receive, stow } from './slots.ts';
-import { costOf } from './site.ts';
+import { costOf, isCheap, paidFor } from './site.ts';
 
 export const chestSize = (s: GameState): number => BAG.chest + (s.base.level - 1) * BASE_LEVELS.chestSlots;
 
@@ -25,7 +25,9 @@ function firstDay(s: GameState, kind: StructureKind): Partial<Structure> {
     case 'chest':
       return { store: new Array<null>(chestSize(s)).fill(null) as Slots };
     case 'generator':
-      return { on: false };
+      return { on: false, uses: isCheap(s, kind) ? 1 : 0 };
+    case 'turret':
+      return { uses: isCheap(s, kind) ? 1 : 0 };
     case 'campfire':
       return { fuel: WORK.firstFire * BUILD.campfirePerWood };
     case 'torchStand':
@@ -90,8 +92,8 @@ export function repairRate(s: GameState, st: Structure): number {
 const debt = (m: MaterialId): string => 'owe.' + m;
 
 /** Everything that went into a structure, all levels of a work bench included. */
-export function valueOf(s: GameState, st: Structure): Cost {
-  const cost = costOf(s, st.kind);
+function valueOf(st: Structure): Cost {
+  const cost = paidFor(st);
   const out: Cost = {};
   for (const m of MATERIALS) if (cost[m]) out[m] = cost[m] * (st.kind === 'workbench' ? st.level : 1);
   return out;
@@ -141,10 +143,16 @@ export function handBack(sim: Sim, cost: Cost, x: number, y: number): void {
   }
 }
 
+/** What is waiting to be taken from a garden or a rain catcher, or null. */
+export function cropOf(st: Structure): Stack | null {
+  const id = st.kind === 'garden' ? 'food' : st.kind === 'rainCatcher' ? 'water' : null;
+  return id && st.uses >= 1 ? { id, n: Math.floor(st.uses) } : null;
+}
+
 /** Material that comes back when a structure is taken down. Damage lowers it, else rebuilding would beat repairing. */
 export function refundOf(s: GameState, st: Structure): Cost {
   const share = (hasSkill(s, 'salvager') ? SKILLS.salvager.value : BUILD.refund) * (st.hp / STRUCTURES[st.kind].hp);
-  const value = valueOf(s, st);
+  const value = valueOf(st);
   const out: Cost = {};
   for (const m of MATERIALS) if (value[m]) out[m] = Math.round(value[m] * share);
   return out;

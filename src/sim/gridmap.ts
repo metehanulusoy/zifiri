@@ -12,9 +12,9 @@ const SHIFT = 1 << 20;
 
 const N = MAP * MAP;
 
-/** Who wants to pass. */
-export const Who = { Friend: 0, Zombie: 1, Crawler: 2 } as const;
-export type WhoId = 0 | 1 | 2;
+/** Who wants to pass. Wheels take the own gates like a friend, and what is left of a broken pane does not hold them. */
+export const Who = { Friend: 0, Zombie: 1, Crawler: 2, Wheels: 3 } as const;
+export type WhoId = 0 | 1 | 2 | 3;
 
 /** Lookup tables that can always be rebuilt from the state. An edge key is the tile index, plus N for west edges. */
 export interface Grid {
@@ -82,7 +82,7 @@ export function edgeStops(sim: Sim, key: number, who: WhoId): boolean {
   const id = sim.grid.edge[key];
   if (id !== 0) {
     const st = sim.s.structures[id - 1];
-    if (st && !(st.kind === 'gate' && who === Who.Friend)) return true;
+    if (st && !(st.kind === 'gate' && (who === Who.Friend || who === Who.Wheels))) return true;
   }
   const kind = edgeKind(sim.world, key);
   if (EDGE_BLOCKS[kind] === 0) return false;

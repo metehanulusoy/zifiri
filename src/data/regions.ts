@@ -40,5 +40,10 @@ export const POPULATION = {
   refill: 0.6,
   /** Regions further than this from the player only exist as numbers. */
   liveRange: 900,
+  /**
+   * Whoever belongs to no quarter and has not seen the player for so many seconds joins one. Newcomers begin at 99,
+   * so a group that was sent somewhere has time to get there and to wait a while.
+   */
+  forgotten: 240,
   labOpens: 8,
 } as const;

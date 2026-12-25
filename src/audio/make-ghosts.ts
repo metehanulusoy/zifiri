@@ -134,6 +134,8 @@ export const shepherdIdle: Recipe = (sr, rng) => {
           uneven: 0.25,
           sub: 0.3,
           size: 0.74,
+          // The overtones of so deep a throat are all that a phone can play.
+          amps: [-6, -3, -4, -10, -20],
           rattle: { rate: 5.5, depth: 0.25 },
           env: hump(1, 0.5),
           drive: 2.4,

@@ -2,8 +2,9 @@ import { datan2, PI } from '../../core/dmath.ts';
 import type { PropKind } from '../../data/props.ts';
 import type { RegionKey } from '../../data/regions.ts';
 import { Ground, MAP, TILE } from '../grid.ts';
+import { lootOf } from '../rooms.ts';
 import { insideOf, isGood, isInReach, isOutside, isPlaza, mark, nearest, spread, type Marks } from './marks.ts';
-import { hasRoom, propDef, regionId, Use } from './site.ts';
+import { hasRoom, regionId, Use } from './site.ts';
 import { STATION } from './station.ts';
 
 /** Places under the open sky: where help lands, where the dead stand about, where water and game are. */
@@ -27,9 +28,10 @@ const PLAIN: Partial<Record<string, PropKind>> = { logs: 'stump', tackle: 'rock'
 
 /** Something to search where nobody gets to would only tease; a plain thing takes its place. */
 function untease(m: Marks): void {
-  for (const p of m.s.w.props) {
-    const { loot } = propDef(p.kind);
-    if (loot !== undefined && p.building === 0 && p.z === 0 && !isInReach(m, p)) p.kind = PLAIN[loot] ?? 'cone';
+  const { w } = m.s;
+  for (const p of w.props) {
+    const loot = lootOf(w, p.kind);
+    if (loot !== null && p.building === 0 && p.z === 0 && !isInReach(m, p)) p.kind = PLAIN[loot] ?? 'cone';
   }
 }
 

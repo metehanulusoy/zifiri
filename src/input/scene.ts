@@ -1,5 +1,5 @@
 import { ITEMS, type ItemId } from '../data/items.ts';
-import { getLang, hasText, t } from '../i18n/index.ts';
+import { getLang, t } from '../i18n/index.ts';
 import { maxHealth } from '../sim/fitness.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Player } from '../sim/state.ts';
@@ -86,12 +86,10 @@ export function readScene(sim: Sim, placing: boolean, out: Scene): void {
   out.can = true;
   out.offers = true;
   if (out.mode === 'place') out.words = t('hud.place');
-  else if (out.mode === 'drive') out.words = wordOr('touch.leave');
-  else if (out.mode === 'sleep') out.words = wordOr('touch.wake');
+  else if (out.mode === 'drive') out.words = t('touch.leave');
+  else if (out.mode === 'sleep') out.words = t('touch.wake');
   else readFocus(p, out);
 }
-
-const wordOr = (key: string): string => (hasText(key) ? t(key) : '');
 
 function readFocus(p: Player, out: Scene): void {
   const { focus: f, action: a } = p;

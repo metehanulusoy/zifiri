@@ -94,8 +94,9 @@ function openInside(sim: Sim): void {
 /** The base as it stands on that evening, with the bot inside. */
 export function openNight(task: Task, day: number): { sim: Sim; bot: Bot } {
   const s = createState({ seed: task.seed * 131 + day, mode: 'story', difficulty: task.difficulty, day });
-  s.custom.count = task.scale;
   const sim = openSim(s, freshTown(task.seed), NIGHT_SYSTEMS, true);
+  // The town has filled up as in any other game. From here on only the horde is counted.
+  s.custom.count = task.scale;
   equip(sim, day, GRADE[task.level]);
   openInside(sim);
   if (task.habit === 'torch') onlyFire(sim);

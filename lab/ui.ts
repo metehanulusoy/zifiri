@@ -64,6 +64,7 @@ const app: App = {
   get sim() {
     return sim;
   },
+  slot: 0,
   get paused() {
     return paused;
   },

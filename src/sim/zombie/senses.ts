@@ -5,9 +5,13 @@ import { Ev } from '../bus.ts';
 import { weather } from '../fitness.ts';
 import { inDaylight, lightAt } from '../light.ts';
 import type { Sim } from '../sim.ts';
-import { ZFlag, ZState, type Person } from '../state.ts';
+import { ZFlag, ZState, type Person, type Player } from '../state.ts';
 
 const LIGHT = ZFlag.Bright | ZFlag.Dark | ZFlag.Day;
+
+/** A flame or a beam in his hand. The lamp that is turned down does not count. */
+export const carriesLight = (p: Player): boolean =>
+  p.torch > 0 || (p.light.on && !p.light.dim && p.light.charge > 0);
 
 /** How far the player can be made out right now, before the watcher's own handicaps. */
 export function exposure(sim: Sim): number {
@@ -17,8 +21,7 @@ export function exposure(sim: Sim): number {
   if (p.vehicle >= 0) return SENSES.car * air;
   if (inDaylight(sim, p.x, p.y)) return SENSES.sight * (p.crouch ? SENSES.crouch : 1) * air;
   const light = lightAt(sim, p.x, p.y);
-  const own = p.torch > 0 || (p.light.on && !p.light.dim && p.light.charge > 0);
-  if (own || light > LIGHT_RULE.bright) return SENSES.sightLit * air;
+  if (carriesLight(p) || light > LIGHT_RULE.bright) return SENSES.sightLit * air;
   if (p.crouch) return (light < LIGHT_RULE.dark ? SENSES.sightHidden : SENSES.sight * SENSES.crouch) * air;
   return SENSES.sight * air;
 }
@@ -106,9 +109,13 @@ function stir(sim: Sim, from: number): void {
   }
 }
 
-/** Looks for the player and his people. `range` comes from exposure(), `dt` is the time since the last look. */
+/**
+ * Looks for the player and his people. `range` comes from exposure(), `dt` is the time since the last look.
+ * In the middle of a blow or dazed it only remembers whom it sees and goes for him afterwards.
+ */
 export function watch(sim: Sim, i: number, range: number, dt: number): void {
   const { zombies: z, player: p } = sim.s;
+  const busy = z.state[i] === ZState.Attack || z.state[i] === ZState.Stun;
   const day = (z.flags[i] & ZFlag.Day) !== 0;
   const seen = range > 0 && spots(sim, i, p.x, p.y, range * (day ? LIGHT_RULE.daySight : 1));
   const other = nearest(sim, i);
@@ -118,7 +125,7 @@ export function watch(sim: Sim, i: number, range: number, dt: number): void {
     if (!seen || dq < dp * 0.7) {
       z.prey[i] = other.id + 1;
       z.lost[i] = 0;
-      if (z.state[i] !== ZState.Attack) z.state[i] = ZState.Chase;
+      if (!busy) z.state[i] = ZState.Chase;
       return;
     }
   }
@@ -127,7 +134,7 @@ export function watch(sim: Sim, i: number, range: number, dt: number): void {
     if (z.prey[i] > 0) z.prey[i] = 0;
     return;
   }
-  const fresh = z.state[i] !== ZState.Chase && z.state[i] !== ZState.Attack;
+  const fresh = !busy && z.state[i] !== ZState.Chase;
   z.prey[i] = 0;
   z.lost[i] = 0;
   z.tx[i] = p.x;

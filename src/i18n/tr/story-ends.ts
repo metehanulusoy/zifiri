@@ -5,7 +5,7 @@ export const ends = {
 
   'ending.evacuation': 'Tahliye',
   'ending.evacuation.d':
-    'Şafak sökerken telsiz önce cızırdadı, sonra konuştu: Kule, sizi görüyoruz. Pervane sesi vadiyi doldurduğunda kimse kaçmadı, herkes başını kaldırdı. Helikopter itfaiyenin önüne indi, toz, yaprak ve on gecenin külü havaya kalktı. Önce herkesi bindirdin, en son sen bindin. Yükselirken kasabaya bir daha baktın: barikatlar, söndürülmüş projektörler, kapısı açık bırakılmış bakkal. Kule arkanızda küçücük kaldı ama lambası yanıyordu, çünkü bu defa onu gören doğru kişilerdi. Pilot dönüp sordu: Orada başka kimse kaldı mı? Telsizi eline aldın, cevap vermeden önce uzun uzun dinledin. Ses yoktu. Döneceğiz, dedin. Işığı açık bırakın.',
+    'Şafak sökerken telsiz önce cızırdadı, sonra konuştu: Kule, sizi görüyoruz. Pervane sesi vadiyi doldurduğunda kimse kaçmadı, herkes başını kaldırdı. Helikopter kapının önüne indi, toz, yaprak ve on gecenin külü havaya kalktı. Önce herkesi bindirdin, en son sen bindin. Yükselirken kasabaya bir daha baktın: barikatlar, söndürülmüş projektörler, kapısı açık bırakılmış bakkal. Kule arkanızda küçücük kaldı ama lambası yanıyordu, çünkü bu defa onu gören doğru kişilerdi. Pilot dönüp sordu: Orada başka kimse kaldı mı? Telsizi eline aldın, cevap vermeden önce uzun uzun dinledin. Ses yoktu. Döneceğiz, dedin. Işığı açık bırakın.',
   'ending.evacuation.line': 'Kule onarıldı, telsizci üste.',
   'ending.evacuation.cook': '{name} kampın mutfağına ilk gün girdi. Akşama sıra uzadı, kimse şikâyet etmedi.',
   'ending.evacuation.farmer': '{name} tohum kavanozlarını kucağında taşıdı. İlk filiz baharda bir pencerede çıktı.',
@@ -34,7 +34,7 @@ export const ends = {
   'ending.stay': 'Kalmak',
   'ending.stay.d':
     'Işık ne kadar tek başınaysa o kadar tehlikeli. Bunu öğrenmek on gecenizi aldı. Sabaha karşı her sokağa biri gitti: birinin elinde anahtar, birinde kablo, birinde yalnız umut vardı. Sen göl kıyısındaki santrale girdin. Ceket hâlâ askıdaydı, şalterin kolu yağlanmıştı. İki elinle tutup kaldırdın. Önce türbin uyandı, sonra duvarlar, sonra bütün kasaba aynı anda aydınlandı: fırının tabelası, okulun koridoru, kimsenin oturmadığı evlerin mutfakları. Sürü koşacak bir yer aradı, bulamadı, her sokakta biraz daha ağırlaştı ve durdu. Direkteki hoparlör cızırdadı: Dikkat, dikkat. Kasabamıza elektrik verilmiştir. Günaydın. Telsizden yaşlı bir ses ekledi: Gördüm. Yandı.',
-  'ending.stay.line': 'Üs beşinci seviyede, altı kişisiniz. Her sokağa yetersiniz.',
+  'ending.stay.line': 'Üs beşinci seviyede, yanında altı kişi var. Her sokağa biri düşüyor.',
   'ending.stay.cook': '{name} lokantayı yeniden açtı. İlk gün kimseden hesap almadı.',
   'ending.stay.farmer': '{name} sebze tarhlarını meydana kadar uzattı.',
   'ending.stay.mechanic': '{name} türbinin sesini duyunca ağladı. Sonra yağını kontrol etti.',
@@ -47,7 +47,7 @@ export const ends = {
 
   'ending.lonely': 'Yalnız Şafak',
   'ending.lonely.d':
-    'Onuncu sabah kimse gelmedi. Ne pervane sesi, ne çan, ne de kapıyı çalan biri. Levyeyi omzuna attın, feneri cebine koydun, itfaiyenin kapısını arkandan çektin. Kilitlemedin, belki biri sığınır. Çarşıdan geçerken bakkala selam verdin, tezgâha aldıklarının listesini bıraktın. Yol kasabanın çıkış levhasına kadar boştu. Levhanın üstündeki kırmızı çizgi sabah güneşinde parlıyordu. Dönüp baktın: on gece, sayamayacağın kadar çok karanlık ve hâlâ ayakta duran bir kasaba. Şalter yerinde, kolu yağlı. Bir gün biri onu kaldıracak. Belki sen dönersin. Feneri yakmadan yürüdün, çünkü artık sabahtı.',
+    'Onuncu sabah kimse gelmedi. Ne pervane sesi, ne çan, ne de kapıyı çalan biri. Levyeyi omzuna attın, feneri cebine koydun, kapıyı arkandan çektin. Kilitlemedin, belki biri sığınır. Çarşıdan geçerken bakkala selam verdin, tezgâha aldıklarının listesini bıraktın. Yol kasabanın çıkış levhasına kadar boştu. Levhanın üstündeki kırmızı çizgi sabah güneşinde parlıyordu. Dönüp baktın: on gece, sayamayacağın kadar çok karanlık ve hâlâ ayakta duran bir kasaba. Şalter yerinde, kolu yağlı. Bir gün biri onu kaldıracak. Belki sen dönersin. Feneri yakmadan yürüdün, çünkü artık sabahtı.',
   'ending.lonely.line': 'Yol açık. Yürümek kaldı.',
   'ending.lonely.cook': '{name} yoluna ekmek sardı, kendisi kaldı.',
   'ending.lonely.farmer': '{name} tohumlarını bırakamadı. Bahar gelince yaz, dedi.',

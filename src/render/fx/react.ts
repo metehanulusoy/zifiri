@@ -274,6 +274,9 @@ export class Effects {
   }
 
   private ring(x: number, y: number, r: number): void {
+    // Rapid fire spreads one ripple after the other, not a flicker of them.
+    const last = this.rings.at(-1);
+    if (last && last.t < 0.36 && last.r >= r) return;
     if (this.rings.length > 5) this.rings.shift();
     this.rings.push({ x, y, r, t: 0, loud: r > 200 });
   }
@@ -300,12 +303,12 @@ export class Effects {
     const my = y + Math.sin(angle) * 14;
     if (id === 'flamer') {
       this.parts.burst(Bit.Flame, mx, my, 10, 3, 190, angle, 0.34, 0.42, [0], 5);
-      this.lights.flash(mx + Math.cos(angle) * 20, my + Math.sin(angle) * 20, 110, FIRE, 0.12);
+      this.lights.muzzle(mx + Math.cos(angle) * 20, my + Math.sin(angle) * 20, 110, mine, true);
       return;
     }
     if (id === 'bow') return;
     if (k && k.light > 0 && !quiet) {
-      this.lights.muzzle(mx, my, k.light, !cfg.flash);
+      this.lights.muzzle(mx, my, k.light, mine);
       this.parts.burst(Bit.Spark, mx, my, 12, 3, 120, angle, 0.5, 0.1);
     }
     this.parts.burst(Bit.Smoke, mx, my, 12, quiet ? 1 : 2, 22, angle, 0.8, 0.5, CHIPS.steam, 1.6);

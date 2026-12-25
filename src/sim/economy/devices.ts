@@ -234,7 +234,7 @@ function takeTorch(s: GameState): number {
   return 0;
 }
 
-/** Puts up to n pieces in, or takes whole ones out again when n is negative. Returns how many moved. */
+/** Puts up to n whole pieces in, or takes some out again when n is negative. Returns how many moved. */
 export function fill(sim: Sim, st: Structure | null, n: number): number {
   const { s } = sim;
   const c = st && cargo(st.kind);
@@ -255,7 +255,7 @@ export function fill(sim: Sim, st: Structure | null, n: number): number {
     st.t = 0;
     return 1;
   }
-  const got = takeOwned(s, c.id, Math.min(Math.floor(n), free));
+  const got = takeOwned(s, c.id, Math.min(n, free));
   if (got === 0) return 0;
   if (embers > 0) st.t = 0;
   st.fuel = Math.min(c.most, st.fuel + embers + got * c.worth);
@@ -352,9 +352,10 @@ export const deviceCommands: NonNullable<System['commands']> = {
   },
   fuel(sim, { id, n }) {
     const st = structure(sim.s, id);
-    if (!st) return;
+    const pieces = Math.trunc(n) || 0;
+    if (!st || pieces === 0) return;
     if (!near(sim.s, st, BUILD.reach)) say(sim, 'why.far');
-    else if (fill(sim, st, n) === 0 && n > 0) say(sim, 'why.nothingFits');
+    else if (fill(sim, st, pieces) === 0 && pieces > 0) say(sim, 'why.nothingFits');
   },
   priority(sim, { order }) {
     const known = order.filter((k, i) => (POWER_ORDER as readonly string[]).includes(k) && order.indexOf(k) === i);

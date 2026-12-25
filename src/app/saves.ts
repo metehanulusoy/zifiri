@@ -2,11 +2,14 @@ import { fromText, toText } from '../core/codec.ts';
 import { pack, unpack } from '../core/save.ts';
 import { GAME, TICKS } from '../data/game.ts';
 import type { GameState } from '../sim/state.ts';
+import { claim } from './claim.ts';
 import type { SaveInfo, SaveStore } from './contracts.ts';
 import { COPIES, use } from './store.ts';
 import { clearSuspend, readSuspend } from './suspend.ts';
 
 const SLOTS = [0, 1, 2] as const;
+/** Not in the album. A game from the developer address lies here, where it cannot push out one of the player's. */
+export const SPARE = SLOTS.length;
 /** The newest save of a slot and the two before it, in case it cannot be read. */
 const KEEP = 3;
 /** Nobody's save is that large; reading a film into memory would only stall the page. */
@@ -176,6 +179,8 @@ class Shelf implements SaveStore {
   }
 
   async remove(slot: number): Promise<void> {
+    // Another tab may still have it open, and would write it down again.
+    claim(slot);
     await use(COPIES, 'readwrite', true, store => store.delete(shelfOf(slot)));
     // Or the moment the deleted game was left would come back with the next game from a file.
     clearSuspend(slot);
@@ -199,7 +204,7 @@ class Shelf implements SaveStore {
   }
 
   /** Nothing in the file is believed: the game in it is read like any other, and the rest is worked out anew. */
-  async importFile(slot: number, file: Blob): Promise<'ok' | 'damaged' | 'newer'> {
+  async importFile(slot: number, file: Blob): Promise<'ok' | 'damaged' | 'newer' | 'full'> {
     if (file.size > MOST_FILE) return 'damaged';
     let from: Partial<Record<keyof SaveFile, unknown>> | null;
     try {
@@ -215,7 +220,12 @@ class Shelf implements SaveStore {
     const place = typeof from.place === 'string' && /^\w{1,40}$/.test(from.place) ? from.place : '';
     // Packed again instead of kept as it came: an older version is up to date now.
     const info = infoOf(slot, state, picture, place);
-    await put({ turn: 0, tick: state.tick, info, bytes: pack(state) }, true);
+    try {
+      await put({ turn: 0, tick: state.tick, info, bytes: pack(state) }, true);
+    } catch {
+      return 'full';
+    }
+    claim(slot);
     clearSuspend(slot);
     return 'ok';
   }
@@ -245,7 +255,7 @@ class NoShelf implements SaveStore {
 }
 
 /** Beyond all slots, so that the trial at the start can never hurt a save. */
-const TRIAL = keyOf(SLOTS.length + 1, 0);
+const TRIAL = keyOf(SPARE + 1, 0);
 
 /** Tries storage out by using it: a browser that forbids it may say so in many ways, or not at all. */
 export async function createSaveStore(): Promise<SaveStore> {

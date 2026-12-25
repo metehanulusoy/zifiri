@@ -15,7 +15,8 @@ export function yardIsEmpty(s: GameState): boolean {
   if (night.queue.length > 0) return false;
   for (const w of night.waves) if (w.state === 1) return false;
   for (let i = 0; i < z.n; i++) {
-    if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Wave) === 0) continue;
+    // Whoever still waits in the dark for the others gives nothing away yet.
+    if (z.alive[i] === 0 || (z.flags[i] & (ZFlag.Wave | ZFlag.Gathering)) !== ZFlag.Wave) continue;
     const dx = z.x[i] - base.x;
     const dy = z.y[i] - base.y;
     if (dx * dx + dy * dy < GLARE.near * GLARE.near) return false;
@@ -54,6 +55,12 @@ function shine(sim: Sim): void {
   base.glow = now + Math.min(1, inside);
   base.traceT = yardIsEmpty(s) ? base.traceT + 1 : 0;
   if (isWasted(s)) base.trace += (base.glow - GLARE.free) * (1 - daylight(s));
+}
+
+/** A flare gives off all its heat when it is lit, but not at home, where its light is paid for as glare. */
+export function flareHeat(sim: Sim, x: number, y: number): void {
+  const { base } = sim.s;
+  if ((x - base.x) ** 2 + (y - base.y) ** 2 > GLARE.radius ** 2) addHeat(sim, x, y, LIGHTS.flare.heat);
 }
 
 /** True while light is being wasted: the next wave grows with every second of it. By day nobody sees a lamp. */

@@ -7,6 +7,7 @@ import { craft } from './craft.ts';
 import { death } from './death.ts';
 import { director } from './director.ts';
 import { doors } from './doors.ts';
+import { ease } from './ease.ts';
 import { fields } from './fields.ts';
 import { glare } from './glare.ts';
 import { happenings } from './happenings.ts';
@@ -39,6 +40,7 @@ import { zombies } from './zombies.ts';
  * Every system lives in its own file and may only talk to the others through the bus.
  */
 export const SYSTEMS: readonly System[] = [
+  ease,
   clock,
   sky,
   player,
@@ -117,7 +119,8 @@ function remember(s: GameState): void {
     }
 }
 
-function obey(sim: Sim, cmds: readonly Command[]): void {
+/** Carries out orders. On its own only for those that take no time, while the game stands still. */
+export function obey(sim: Sim, cmds: readonly Command[]): void {
   for (const cmd of cmds) for (const h of orders.get(cmd.type) ?? []) h(sim, cmd);
 }
 

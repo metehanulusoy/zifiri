@@ -9,6 +9,8 @@ interface Gift {
   at: string;
   in: readonly ContainerKind[];
   items: readonly (readonly [ItemId, number])[];
+  /** First edition of the town that has it. */
+  since?: number;
 }
 
 /** What is always there to be found, whatever the seed rolls for everything else. */
@@ -64,6 +66,7 @@ const GIFTS: readonly Gift[] = [
   { at: 'station', in: ['locker', 'cupboard', 'toolbox'], items: [['axe', 1]] },
   { at: 'station', in: ['toolbox', 'cupboard', 'locker', 'crate'], items: [['flare', 1]] },
   { at: 'teaFactory', in: ['toolbox', 'locker', 'machine'], items: [['machete', 1]] },
+  { at: 'teaFactory', in: ['labCabinet'], items: [['chem', 6]], since: 2 },
   { at: 'repair', in: ['toolbox', 'machine'], items: [['carBattery', 1]] },
   { at: 'depot', in: ['shelfGoods', 'crate'], items: [['carBattery', 1]] },
   { at: 'smith', in: ['machine', 'toolbox'], items: [['tyre', 1]] },
@@ -75,7 +78,7 @@ export function hideGifts(m: Marks): void {
   const { w, named } = m.s;
   for (const g of GIFTS) {
     const b = named.get(g.at);
-    if (!b) continue;
+    if (!b || w.plan < (g.since ?? 1)) continue;
     const free = (k: number): boolean => !w.gifts.has(k) && beforeProp(m, w.props[k]) >= 0;
     let k = g.in.flatMap(kind => findProp(w, b.id, kind)).find(free);
     // The furnisher had no room for it: any other thing with a lid will do.

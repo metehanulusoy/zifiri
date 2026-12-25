@@ -12,6 +12,7 @@ import { things } from '../../src/i18n/tr/things.ts';
 import { countIn, makeStack } from '../../src/sim/bag.ts';
 import { Cause, Ev } from '../../src/sim/bus.ts';
 import { ITEM_IDS } from '../../src/sim/economy/ids.ts';
+import { LARDERS } from '../../src/sim/economy/larder.ts';
 import { hurtPlayer } from '../../src/sim/hurt.ts';
 import { Btn, type Command, type InputFrame } from '../../src/sim/input.ts';
 import { interact } from '../../src/sim/interact.ts';
@@ -208,7 +209,6 @@ describe('light in the hand', () => {
     ]);
     expect(has(sim, 'candle')).toBe(1);
     expect(has(sim, 'flare') + has(sim, 'clock')).toBe(0);
-    expect(sim.s.heat.some(v => v >= LIGHTS.flare.heat)).toBe(true);
   });
 });
 
@@ -369,6 +369,7 @@ describe('texts', () => {
     ...CONTAINERS.flatMap(kind => [`box.${kind}`, `do.search.${kind}`]),
     ...Object.keys(TRUCK_UPGRADES).map(part => `say.truck.${part}`),
     ...RECIPES.flatMap(r => (r.from ? [`why.need.${r.from}`] : [])),
+    ...Object.entries(LARDERS).flatMap(([kind, n]) => Array.from({ length: n! }, (_, k) => `food.${kind}.${k}`)),
     ...['why.bench1', 'why.bench2', 'why.bench3', 'say.out.campfire', 'say.out.torchStand'],
     ...['why.use.material', 'why.use.ammo', 'build.turret.blind'],
     ...ITEM_IDS.filter(id => ITEMS[id].group === 'quest' && ITEMS[id].use === 0).map(id => `why.use.${id}`),

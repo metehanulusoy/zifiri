@@ -1,6 +1,6 @@
 import { datan2 } from '../core/dmath.ts';
 import { TICKS } from '../data/game.ts';
-import { LIGHTS, NOISE } from '../data/player.ts';
+import { NOISE } from '../data/player.ts';
 import { SPECIAL, ZOMBIES, ZOMBIE_KINDS } from '../data/zombies.ts';
 import { FIRE, THROWN } from '../data/weapons.ts';
 import { castRay } from '../world/cast.ts';
@@ -8,9 +8,10 @@ import { EDGE_BLOCKS, EDGE_BULLET, SUB, SUBS, TILE } from '../world/grid.ts';
 import { makeStack } from './bag.ts';
 import { Cause, Ev, HitKind } from './bus.ts';
 import { weather } from './fitness.ts';
-import { blast, By, hurtPlayer, hurtStructure, hurtZombie } from './hurt.ts';
+import { flareHeat } from './glare.ts';
+import { blast, By, hurtPerson, hurtPlayer, hurtStructure, hurtZombie } from './hurt.ts';
 import { isIndoors } from './light.ts';
-import { addHeat, From, makeNoise } from './noise.ts';
+import { From, makeNoise } from './noise.ts';
 import type { Sim, System } from './sim.ts';
 import type { Patch, Shot } from './state.ts';
 import { GRAVITY } from './throw.ts';
@@ -81,7 +82,8 @@ function arrow(sim: Sim, q: Shot): boolean {
   return true;
 }
 
-const LANDED = { molotov: 0, pipebomb: 1, clock: 2, flare: 3, acid: 4, arrow: 5 } as const;
+/** What Ev.Landed calls the things that come down. */
+export const LANDED = { molotov: 0, pipebomb: 1, clock: 2, flare: 3, acid: 4, arrow: 5 } as const;
 
 /** Things in the air come down where they were aimed, or in front of the wall they meet. */
 function lob(sim: Sim, q: Shot): boolean {
@@ -108,15 +110,23 @@ function lob(sim: Sim, q: Shot): boolean {
   return true;
 }
 
+/** Acid eats at the player's people as well, at everybody the zombies hunt. */
+function scald(sim: Sim, x: number, y: number, radius: number, damage: number): void {
+  for (const q of sim.s.people)
+    if ((q.state === 'base' || q.state === 'follow') && (q.x - x) ** 2 + (q.y - y) ** 2 < radius * radius)
+      hurtPerson(sim, q, damage * SPECIAL.acidPeople);
+}
+
 function touchDown(sim: Sim, q: Shot): void {
   const { x, y } = q;
   sim.bus.emit(Ev.Landed, x, y, LANDED[q.kind]);
   switch (q.kind) {
     case 'acid': {
       const { player: p } = sim.s;
+      const splash = SPECIAL.acidRadius + 5;
       const d2 = (p.x - x) ** 2 + (p.y - y) ** 2;
-      if (d2 < (SPECIAL.acidRadius + 5) ** 2)
-        hurtPlayer(sim, q.damage, Cause.Acid, datan2(p.y - y, p.x - x), q.from - 1);
+      if (d2 < splash ** 2) hurtPlayer(sim, q.damage, Cause.Acid, datan2(p.y - y, p.x - x), q.from - 1);
+      scald(sim, x, y, splash, q.damage);
       addPatch(sim, 'acid', x, y, SPECIAL.acidRadius, SPECIAL.acidTime);
       makeNoise(sim, x, y, NOISE.acid, From.Zombie);
       return;
@@ -134,7 +144,7 @@ function touchDown(sim: Sim, q: Shot): void {
       return;
     case 'flare':
       addPatch(sim, 'flare', x, y, 4, THROWN.flare.time);
-      addHeat(sim, x, y, LIGHTS.flare.heat);
+      flareHeat(sim, x, y);
       makeNoise(sim, x, y, THROWN.flare.noise, From.Weapon);
       return;
     default:
@@ -172,8 +182,10 @@ function patch(sim: Sim, q: Patch, k: number): boolean {
       if (beat) burn(sim, q);
       break;
     case 'acid':
-      if (beat && inside(q, s.player.x, s.player.y, 1) && s.player.mode !== 'roll')
+      if (!beat) break;
+      if (inside(q, s.player.x, s.player.y, 1) && s.player.mode !== 'roll')
         hurtPlayer(sim, SPECIAL.acidDamage * 0.25, Cause.Acid);
+      scald(sim, q.x, q.y, q.radius + 1, SPECIAL.acidDamage * 0.25);
       break;
     case 'clock':
       if (s.tick % TICKS === 0) makeNoise(sim, q.x, q.y, THROWN.clock.noise, From.Lure);

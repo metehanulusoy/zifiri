@@ -7,10 +7,10 @@ import { MAP } from '../world/grid.ts';
 import { canPay, pay } from './bag.ts';
 import { Ev } from './bus.ts';
 import { acting, advance, begin } from './economy/acts.ts';
-import { layDown } from './economy/drops.ts';
+import { handOver, layDown } from './economy/drops.ts';
 import { distance2, midX, midY, reaches, structure } from './economy/places.ts';
 import { canBuild, costOf, siteMiddle, WALLS } from './economy/site.ts';
-import { handBack, lacksFor, mend, raise, refundOf, repairRate } from './economy/works.ts';
+import { cropOf, handBack, lacksFor, mend, raise, refundOf, repairRate } from './economy/works.ts';
 import { edgeStructure, TILES } from './gridmap.ts';
 import { KIND_LIST, removeStructure } from './hurt.ts';
 import { From, makeNoise } from './noise.ts';
@@ -92,8 +92,11 @@ function finishDismantling(sim: Sim, id: number): void {
   const y = midY(st);
   if (st.kind === 'turret' && st.fuel >= 1)
     layDown(sim, s.player.x, s.player.y, { id: 'nails', n: Math.floor(st.fuel) });
+  // Nobody digs up a ripe bed or empties a full butt without taking what is in it.
+  const crop = cropOf(st);
   removeStructure(sim, st, false);
   handBack(sim, back, x, y);
+  if (crop) handOver(sim, crop);
 }
 
 function finishUpgrade(sim: Sim, id: number): void {

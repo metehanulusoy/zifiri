@@ -1,5 +1,6 @@
 import { AMBIENT } from '../data/palette.ts';
-import type { WeatherKind } from '../data/weather.ts';
+import { WEATHER, type WeatherKind } from '../data/weather.ts';
+import { weatherSight } from '../sim/sky.ts';
 import type { GameState } from '../sim/state.ts';
 import { daylight, isFinal, isRed, Part, partOf, partProgress } from '../sim/time.ts';
 import type { Mood } from './composite.ts';
@@ -22,6 +23,9 @@ const VEIL: Record<WeatherKind, Rgb> = {
 };
 const WHITE: Rgb = [255, 255, 255];
 const MIST: Record<WeatherKind, number> = { clear: 0, rain: 20, fog: 190, storm: 34, snow: 26 };
+
+/** As far as the player sees on a clear day: half a picture. */
+const SIGHT = 240;
 
 /** Colour of the night: blue, red on red nights, and almost colourless on the last one. */
 function nightColor(s: GameState): Rgb {
@@ -66,6 +70,8 @@ export class Sky {
     haze: 0,
     fog: 0,
     fogColor: [150, 160, 180],
+    reach: SIGHT,
+    veil: 0,
     flash: 0,
     wet: 0,
     snow: 0,
@@ -102,10 +108,13 @@ export class Sky {
     if (lift > 0) mood.indoor = mix(mood.indoor, WHITE, lift * 0.6);
     mood.wet = Math.floor(this.wet);
     mood.snow = Math.floor(this.snow);
-    mood.flash = flashes ? sky.flash : sky.flash * 0.15;
+    mood.flash = flashes ? sky.flash : 0;
     const part = partOf(s.t);
     const ground = part === Part.Dawn ? 60 * (1 - partProgress(s)) : isFinal(s) && part === Part.Night ? 70 : 0;
     mood.fog = Math.min(230, between(MIST) + ground);
+    const sight = weatherSight(s);
+    mood.reach = SIGHT * sight;
+    mood.veil = Math.min(1, (1 - sight) / (1 - WEATHER.fog.sight));
     mood.fogColor = open.map((v, i) => v * 0.78 + [6, 8, 16][i]);
     mood.haze = 14 + (1 - light) * 26 + mood.fog * 0.22 + this.rain * 14;
     return mood;

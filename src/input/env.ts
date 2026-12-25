@@ -5,6 +5,8 @@ export interface PadLike {
   readonly index: number;
   readonly id: string;
   readonly connected: boolean;
+  /** 'standard' when the browser knows which button is which. */
+  readonly mapping: string;
   readonly axes: readonly number[];
   readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
   readonly vibrationActuator?: {

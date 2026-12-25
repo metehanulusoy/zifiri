@@ -27,7 +27,7 @@ import {
   type Vehicle,
   type ZombiePool,
 } from '../sim/state.ts';
-import { MAP } from '../world/grid.ts';
+import { MAP, TOWN_PLAN } from '../world/grid.ts';
 import {
   bool,
   check,
@@ -280,10 +280,12 @@ const heat: Read<Float32Array> = v => {
 const state = obj<GameState>({
   version: int(SAVE_VERSION, SAVE_VERSION),
   seed: int(0, 0xffffffff),
+  town: int(1, TOWN_PLAN),
   mode: keyOf<Mode>({ story: 1, endless: 1, daily: 1, custom: 1 }),
   difficulty: keyOf(DIFFICULTY),
   oneLife: bool,
   custom: obj({ count: num(0.05, 10), speed: num(0.05, 5), loot: num(0, 20), night: num(0.1, 10) }),
+  harm: num(0.5, 1),
   cap: int(1, MAX_ZOMBIES),
   tick,
   day: int(1, 999),
@@ -359,6 +361,7 @@ const state = obj<GameState>({
     carry: amount,
     home: amount,
     calm: bool,
+    trail: obj({ x: point, y: point }),
   }),
   regions: list(obj({ asleep: amount, awake: amount, live: bool, cleared: count }), REGIONS + 1, REGIONS + 1),
   story: obj<GameState['story']>({

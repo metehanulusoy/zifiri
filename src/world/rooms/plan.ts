@@ -62,7 +62,7 @@ function draw(s: Shell, p: Program, rng: Rng, U: number, V: number, form: Form):
   const wishes: Wish[] = [];
   const deepest = Math.max(...d.strips.map(x => (x.alongU ? x.dv : x.du)));
   const fits = (w: Wish): boolean => w.min <= deepest;
-  const wanted = (d.set.some(a => a.wish === p.main) ? p.rest : [p.main, ...p.rest]).filter(fits);
+  const wanted = [p.main, ...p.rest].filter(x => fits(x) && !d.set.some(a => a.wish === x));
   const more = p.more.filter(fits);
   for (let i = 0; i < need; i++) {
     const w = wanted[i] ?? more[(i - wanted.length) % more.length];
@@ -140,6 +140,26 @@ const DRAFTS: Record<Form, Drafter> = {
     return {
       set: [{ slab: { u: 0, v: 0, du: U - wide, dv: V }, wish: p.main, open: false }],
       strips: [{ u: U - wide, v: 0, du: wide, dv: V, alongU: false, count: howMany(V, wide, 14, rng) }],
+    };
+  },
+  wing: (s, p, rng, U, V) => {
+    if (U < 22 || V < 11) return DRAFTS.end(s, p, rng, U, V);
+    const [front, inner, outer] = p.rest;
+    const end = 3;
+    const wide = rng.between(8, 9);
+    const deep = rng.between(4, 5);
+    const part = rng.between(4, 5);
+    const u = U - end - wide;
+    // The back door may be behind either of the two rooms, so they change places now and then.
+    const [near, far] = rng.chance(0.85) ? [inner, outer] : [outer, inner];
+    return {
+      set: [
+        { slab: { u: 0, v: 0, du: u, dv: V }, wish: p.main, open: false },
+        { slab: { u, v: 0, du: wide, dv: deep }, wish: front, open: false },
+        { slab: { u, v: deep, du: part, dv: V - deep }, wish: near, open: false },
+        { slab: { u: u + part, v: deep, du: wide - part, dv: V - deep }, wish: far, open: false },
+      ],
+      strips: [{ u: U - end, v: 0, du: end, dv: V, alongU: false, count: 3 }],
     };
   },
   cross: (_s, _p, rng, U, V) => {

@@ -6,7 +6,7 @@ export const ends: Record<keyof typeof reference, string> = {
 
   'ending.evacuation': 'Evacuation',
   'ending.evacuation.d':
-    "At first light the radio crackled, and then it spoke: Tower, we can see you. When the rotor filled the valley nobody ran. Everyone looked up. The helicopter came down in front of the fire station in a cloud of dust, leaves and the ash of ten nights. You put everyone on board and climbed in last. From the air you looked back once: the barricades, the dark floodlights, the grocer's door left open. The tower grew small behind you with its lamp still burning, because this time the right people had seen it. Is anyone left down there, the pilot asked. You listened for a long while. We will be back, you said. Leave the light on.",
+    "At first light the radio crackled, and then it spoke: Tower, we can see you. When the rotor filled the valley nobody ran. Everyone looked up. The helicopter came down outside the door in a cloud of dust, leaves and the ash of ten nights. You put everyone on board and climbed in last. From the air you looked back once: the barricades, the dark floodlights, the grocer's door left open. The tower grew small behind you with its lamp still burning, because this time the right people had seen it. Is anyone left down there, the pilot asked. You listened for a long while. We will be back, you said. Leave the light on.",
   'ending.evacuation.line': 'The tower is repaired and the operator is at the base.',
   'ending.evacuation.cook':
     '{name} walked into the camp kitchen on the first day. By evening the queue was long and nobody minded.',
@@ -24,7 +24,7 @@ export const ends: Record<keyof typeof reference, string> = {
 
   'ending.cure': 'The Cure',
   'ending.cure.d':
-    "As the sky paled the bell rang once more, then fell silent. The walkers in the square stopped and looked at each other, as if they had forgotten whom to follow. Three samples, one sleepless night and two steady hands: the little bottle had done its work. Towards noon somebody spoke. He wanted to know whether the dough had turned. By evening ten remembered their names, by the next day fifty. The shepherd's daughter hung the bell over the spring, because it had nobody left to call. The town will be a long time healing. Nobody asked about the nights. But that morning the windows opened one by one, and for once nobody was afraid of the light.",
+    "As the sky paled the bell rang once more, then fell silent. The walkers in the square stopped and looked at each other, as if they had forgotten whom to follow. Three samples, one sleepless night and two steady hands: the little bottle had done its work. Towards noon somebody spoke. He asked whether the dough had turned. By evening ten remembered their names, the next day fifty. The shepherd's daughter hung the bell over the spring, because it had nobody left to call. The town will be a long time healing. Nobody asked about the nights, and you did not tell. But that morning the windows opened one by one, and for once nobody was afraid of the light.",
   'ending.cure.line': 'Three samples came together, and the cure is ready.',
   'ending.cure.cook': '{name} set up a cauldron of soup in the square. Those who woke came for the smell first.',
   'ending.cure.farmer': '{name} went back to the tea gardens in spring. That year the whole town picked together.',
@@ -39,8 +39,8 @@ export const ends: Record<keyof typeof reference, string> = {
 
   'ending.stay': 'Staying',
   'ending.stay.d':
-    "A light is dangerous for as long as it is alone. It took ten nights to learn that. Before dawn somebody went to every street, one with a spanner, one with wire, one with nothing but hope. You went to the plant by the lake, took the oiled handle in both hands and lifted. The turbine woke first, and then the whole town lit up at once: the bakery sign, the school corridor, the kitchens of empty houses. The horde looked for somewhere to run, found nowhere, and slowed to a stop. The loudspeaker on the pole crackled: Attention, please. Power has been restored. Good morning. On the radio an old voice said: I saw it. It's lit.",
-  'ending.stay.line': 'The base is at level five and there are six of you. Enough for every street.',
+    "A light is dangerous for as long as it is alone. It took ten nights to learn that. Before dawn somebody went to every street, one with a spanner, one with wire, one with nothing but hope. In the plant by the lake a jacket still hung on its hook. You took the oiled handle in both hands and lifted. The turbine woke first, then the whole town lit up at once: the bakery sign, the school corridor, the kitchens of empty houses. The horde looked for somewhere to run, found nowhere, and slowed to a stop. The loudspeaker crackled: Attention, please. Power has been restored. Good morning. On the radio an old voice said: I saw it. It's lit.",
+  'ending.stay.line': 'The base is at level five and six people live there with you. One for every street.',
   'ending.stay.cook': '{name} opened the restaurant again, and sent nobody a bill on the first day.',
   'ending.stay.farmer': '{name} made the vegetable beds longer until they reached the square.',
   'ending.stay.mechanic': '{name} heard the turbine and wept. Then came a look at the oil.',
@@ -53,7 +53,7 @@ export const ends: Record<keyof typeof reference, string> = {
 
   'ending.lonely': 'Lonely Dawn',
   'ending.lonely.d':
-    'On the tenth morning nobody came. No rotor, no bell, no knock. You put the crowbar on your shoulder and pulled the station door shut behind you. You did not lock it. Somebody may need the roof. In the market you nodded to the empty grocery and left a list of what you had taken. The road was clear to the sign at the edge of town, its red line shining in the sun. You looked back: ten nights, more darkness than you could count, and a town still standing. The switch is still there, its handle oiled. One day somebody will lift it. Maybe you. You walked on without a light, because it was morning.',
+    'On the tenth morning nobody came. No rotor, no bell, no knock. You put the crowbar on your shoulder and pulled the door shut behind you. You did not lock it. Somebody may need the roof. In the market you nodded to the empty grocery and left a list of what you had taken. The road was clear to the sign at the edge of town, its red line shining in the sun. You looked back: ten nights, more darkness than you could count, and a town still standing. The switch is still there, its handle oiled. One day somebody will lift it. Maybe you. You walked on without a light, because it was morning.',
   'ending.lonely.line': 'The road is open. All that is left is to walk.',
   'ending.lonely.cook': '{name} wrapped up some bread for your journey, and stayed.',
   'ending.lonely.farmer': '{name} could not leave the seeds. Write when it is spring, were the words at the door.',

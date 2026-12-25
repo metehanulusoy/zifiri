@@ -1,5 +1,6 @@
 import { hash2 } from '../../core/rng.ts';
 import { DAY } from '../../data/game.ts';
+import { SKY } from '../../data/weather.ts';
 import { Ev } from '../bus.ts';
 import { distance2, isHome, midX, midY } from '../economy/places.ts';
 import { callText } from '../happenings/people.ts';
@@ -8,6 +9,7 @@ import { regionName } from '../happenings/place.ts';
 import { withinReach } from '../interact.ts';
 import { say } from '../say.ts';
 import type { Deed, Sim } from '../sim.ts';
+import { weatherOf } from '../sky.ts';
 import type { Dialog, GameState, Structure } from '../state.ts';
 
 /** Lines for the days after the tenth and for a repaired tower. */
@@ -29,7 +31,10 @@ function newsOf(s: GameState): string {
   const { day, story } = s;
   // The coast asks for the tower on day 4; once it works they talk about the bridge instead.
   if (day === 4 && story.flags.tower) return 'event.radio.more.1';
-  if (day <= DAY.storyDays && (s.mode !== 'endless' || day < DAY.storyDays)) return `event.radio.day.${day}`;
+  // Day 8 tells of the snow in the town. The endless mode does not promise it, so there it may be untrue.
+  const untrue = day === SKY.snowFrom && weatherOf(s, day) !== 'snow';
+  if (!untrue && day <= DAY.storyDays && (s.mode !== 'endless' || day < DAY.storyDays))
+    return `event.radio.day.${day}`;
   return `event.radio.more.${hash2(day, 41, s.seed) % MORE}`;
 }
 

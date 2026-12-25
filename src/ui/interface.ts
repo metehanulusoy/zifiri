@@ -1,16 +1,19 @@
 import type { App, Input } from '../app/contracts.ts';
 import type { ActionId } from '../app/settings.ts';
 import { getLang, setLang, type TextArgs } from '../i18n/index.ts';
+import { RING } from '../input/names.ts';
 import type { Sim } from '../sim/sim.ts';
 import { patterns } from './art/patterns.ts';
 import { Calls } from './auto.ts';
 import { h } from './dom.ts';
 import { explored } from './explored.ts';
 import { records } from './records.ts';
-import { focusOn, focusStart, onPage, pressFocus, pushFocus, trapTab } from './focus.ts';
+import { FocusKeeper, focusOn, focusStart, onPage, pressFocus, pushFocus, trapTab } from './focus.ts';
 import { Messages } from './messages.ts';
 import { Pad } from './pad.ts';
 import { actionsOf } from './keys.ts';
+import { takeBack } from './parts/sure.ts';
+import { RingBar } from './ring.ts';
 import { scaleFor, type Scale } from './scale.ts';
 import { SCREENS } from './screens/index.ts';
 import { applyTheme } from './theme.ts';
@@ -36,9 +39,6 @@ const PANELS: Partial<Record<ActionId, ScreenId>> = {
   switches: 'switches',
 };
 
-/** The same panels as a ring: the two camera buttons leaf through them, on a pad there is no other way. */
-const RING: readonly ScreenId[] = ['bag', 'build', 'switches', 'map', 'notebook'];
-
 const LIVE_EVERY = 0.12;
 /** Clicks meant for the game must not land on a card that has just appeared. */
 const WAIT_MS = 380;
@@ -62,6 +62,8 @@ export class Interface implements Ui {
   private readyAt = 0;
   private frames = 0;
   private readonly pad = new Pad();
+  private readonly keeper = new FocusKeeper();
+  private readonly ring = new RingBar();
 
   constructor(root: HTMLElement, app: App, input: Input) {
     this.app = app;
@@ -69,7 +71,9 @@ export class Interface implements Ui {
     this.root = root;
     root.classList.add('zui');
     root.append(this.stage);
+    this.stage.addEventListener('focusin', () => this.watchFocus());
     this.messages = new Messages(root);
+    root.append(this.ring.el);
     applyTheme(root);
     patterns(root);
     addEventListener('resize', () => this.measure());
@@ -83,6 +87,11 @@ export class Interface implements Ui {
 
   get current(): ScreenId | null {
     return this.stack.at(-1)?.id ?? null;
+  }
+
+  /** All open screens, the one on top last. */
+  get pages(): readonly ScreenId[] {
+    return this.stack.map(e => e.id);
   }
 
   get calm(): boolean {
@@ -125,6 +134,7 @@ export class Interface implements Ui {
   }
 
   say(key: string, args?: TextArgs): void {
+    this.meet();
     this.messages.say(key, args, this.app.settings.subtitles);
   }
 
@@ -147,7 +157,7 @@ export class Interface implements Ui {
       return;
     }
     const { current } = this;
-    const place = current ? RING.indexOf(current) : -1;
+    const place = (RING as readonly (ScreenId | null)[]).indexOf(current);
     if (place >= 0 && (action === 'turnLeft' || action === 'turnRight')) {
       const by = action === 'turnLeft' ? RING.length - 1 : 1;
       this.closeAll();
@@ -169,12 +179,8 @@ export class Interface implements Ui {
   /** Call once per drawn frame. */
   frame(dt: number): void {
     this.frames++;
-    const { sim } = this.app;
-    if (sim !== this.sim) {
-      this.sim = sim;
-      this.calls.reset();
-      this.messages.clear(sim?.s);
-    }
+    this.meet();
+    const { sim } = this;
     if (sim) {
       const call = this.calls.next(sim.s, this.current);
       if (call) {
@@ -187,6 +193,7 @@ export class Interface implements Ui {
     explored.frame(sim);
     records.frame(sim);
     this.messages.frame(sim, dt, this.app.paused, this.input.device === 'touch');
+    this.root.classList.toggle('leafs', this.ring.show(this, this.current));
     const top = this.stack.at(-1);
     if (!top) return;
     if (!this.calm) top.screen.frame?.(dt);
@@ -195,6 +202,21 @@ export class Interface implements Ui {
       this.live = 0;
       top.screen.live?.();
     }
+    this.watchFocus();
+  }
+
+  /** Another game, or none any more: what was said in the last one is no news. */
+  private meet(): void {
+    const { sim } = this.app;
+    if (sim === this.sim) return;
+    this.sim = sim;
+    this.calls.reset();
+    this.messages.clear(sim?.s);
+  }
+
+  private watchFocus(): void {
+    const top = this.stack.at(-1);
+    if (top) this.keeper.look(top.screen.el);
   }
 
   /**
@@ -302,6 +324,7 @@ export class Interface implements Ui {
   }
 
   private back(): void {
+    if (takeBack()) return;
     const top = this.stack.at(-1);
     if (!top || top.screen.back?.()) return;
     // The main menu is the ground floor, and some questions want an answer.
@@ -318,9 +341,9 @@ export class Interface implements Ui {
   private focusBack(key: string | null): void {
     const top = this.stack.at(-1);
     if (!top) return;
-    const e = key ? top.screen.el.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) : null;
-    if (e) focusOn(e);
-    else this.focusFirst(top);
+    const { el } = top.screen;
+    if (key) focusOn(el.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`));
+    if (!key || !el.contains(document.activeElement)) this.focusFirst(top);
   }
 
   private focusFirst(e: Entry): void {
@@ -340,7 +363,8 @@ export class Interface implements Ui {
       this.used(e);
       return;
     }
-    if (e.code === 'Enter' && onPage()) {
+    // A key that is held down presses nothing a second time.
+    if (e.code === 'Enter' && (e.repeat || onPage())) {
       if (!e.repeat) pressFocus(top.screen.el);
       this.used(e);
       return;

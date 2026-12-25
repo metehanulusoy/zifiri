@@ -1,5 +1,5 @@
 import { Loop } from '../core/loop.ts';
-import { GAME, type Difficulty } from '../data/game.ts';
+import { GAME } from '../data/game.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { WEAPONS } from '../data/weapons.ts';
 import { getLang, setLang } from '../i18n/index.ts';
@@ -7,11 +7,10 @@ import { createInput, onAway, onMenu, onTap, thumbRoom, watchGame } from '../inp
 import { Screen } from '../render/screen.ts';
 import { Stock, type StageView } from '../render/stage.ts';
 import { Ev } from '../sim/bus.ts';
-import { timeScale } from '../sim/clock.ts';
 import { isSteady } from '../sim/combat.ts';
 import { createState, openSim, type NewGame } from '../sim/create.ts';
 import { fireGlow } from '../sim/happenings/show.ts';
-import { step, SYSTEMS } from '../sim/index.ts';
+import { obey, step, SYSTEMS } from '../sim/index.ts';
 import { quantise, type Command, type InputFrame } from '../sim/input.ts';
 import type { Sim } from '../sim/sim.ts';
 import { isFinal, nightLength, Part } from '../sim/time.ts';
@@ -24,14 +23,18 @@ import { Backdrop } from './backdrop.ts';
 import type { AimContext, App, Input, SaveStore } from './contracts.ts';
 import { DebugView } from './debug.ts';
 import { AutoSwitch } from './autoswitch.ts';
+import { BackButton, goBack, stepsBack } from './back.ts';
 import { isHunted, shakeHands } from './feel.ts';
 import { Governor } from './governor.ts';
 import { keepSettings, loadSettings } from './keep.ts';
 import { Keeper } from './keeper.ts';
-import { armBack, disarmBack, fillScreen, onBack, stayAwake } from './phone.ts';
+import { pace } from './pace.ts';
+import { fillScreen, stayAwake } from './phone.ts';
 import { Placer } from './placer.ts';
+import { SPARE } from './saves.ts';
 import type { Settings } from './settings.ts';
 import { clearSuspend } from './suspend.ts';
+import { Wake } from './wake.ts';
 
 /** Zombies awake at the same time. */
 const CROWD = { large: 300, small: 120 } as const;
@@ -51,6 +54,7 @@ export class Game implements App {
   readonly input: Input;
   readonly sound: Sound;
   readonly ui: Interface;
+  private readonly wake: Wake;
   sim: Sim | null = null;
   paused = false;
   private readonly loop: Loop;
@@ -61,6 +65,7 @@ export class Game implements App {
   private readonly keeper: Keeper;
   private readonly auto = new AutoSwitch();
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly back = new BackButton(() => goBack(this.ui, this.isOver));
   private readonly queue: Command[] = [];
   private readonly aim: AimContext = { angle: 0, px: 0, py: 0, scale: 1, inVehicle: false };
   private readonly view: StageView;
@@ -88,6 +93,7 @@ export class Game implements App {
     this.sound = new Sound(this.settings);
     this.ui = new Interface(pick('ui'), this, this.input);
     this.sound.menus(pick('ui'));
+    this.wake = new Wake(pick('ui'), this.sound);
     this.view = {
       settings: this.settings,
       calm: false,
@@ -110,6 +116,10 @@ export class Game implements App {
     this.loop = new Loop({ step: () => this.step(), draw: (alpha, ms) => this.draw(alpha, ms) });
     this.listen();
     this.apply();
+  }
+
+  get slot(): number {
+    return this.keeper.slot;
   }
 
   get placing(): { kind: StructureKind; rot: number } | null {
@@ -151,11 +161,14 @@ export class Game implements App {
     const sim = this.found({ seed, mode: 'story', difficulty: 'normal', day: a.day });
     if (a.hour !== null) sim.s.t = ticksAt(a.hour, nightLength(sim.s));
     equip(sim, a.day);
-    this.enter(sim, 0);
+    clearSuspend(SPARE);
+    this.enter(sim, SPARE);
   }
 
   send(cmd: Command): void {
-    this.queue.push(cmd);
+    // The rules change while the game stands still, and whoever saves or leaves in the same pause takes them along.
+    if (cmd.type === 'ease' && this.sim) obey(this.sim, [cmd]);
+    else this.queue.push(cmd);
   }
 
   async start(options: NewGame, slot: number): Promise<void> {
@@ -185,7 +198,7 @@ export class Game implements App {
       await pause();
       const { state } = found;
       state.cap = this.cap;
-      const sim = openSim(state, generateTown(state.seed), SYSTEMS, false);
+      const sim = openSim(state, generateTown(state.seed, state.town), SYSTEMS, false);
       this.enter(sim, slot);
       if (found.repaired) this.ui.say('say.repaired');
       return true;
@@ -232,7 +245,6 @@ export class Game implements App {
     this.sim = null;
     this.paused = false;
     void stayAwake(false);
-    disarmBack();
     this.placer.start(null);
     this.backdrop = new Backdrop();
     this.stock.horde.forget();
@@ -247,7 +259,6 @@ export class Game implements App {
     if (on) this.keeper.putAside(this.sim);
     if (on || !this.sim) return;
     this.breath = isHunted(this.sim) ? BREATH : 0;
-    armBack();
     void fillScreen(this.settings.fullScreen);
   }
 
@@ -286,6 +297,8 @@ export class Game implements App {
       else {
         this.sound.resume();
         this.loop.start();
+        // Somebody may have played in another tab meanwhile.
+        if (this.ui.current === 'menu' || this.ui.current === 'slots') this.ui.redraw();
       }
     });
     addEventListener('pagehide', () => this.away());
@@ -294,17 +307,14 @@ export class Game implements App {
     matchMedia('(orientation: portrait)').addEventListener('change', () => {
       if (this.input.device === 'touch') this.interrupt();
     });
-    onBack(() => {
-      if (!this.sim) return;
-      this.ui.onAction('pause');
-      if (!this.paused) armBack();
-    });
-    const wake = (): void => void this.sound.unlock();
-    for (const name of ['pointerup', 'touchend', 'keydown']) addEventListener(name, wake, { once: true });
+  }
+
+  private get isOver(): boolean {
+    return this.sim !== null && this.sim.s.over !== '';
   }
 
   private interrupt(): void {
-    if (this.sim && !this.paused && this.sim.s.over === '') this.ui.open('pause');
+    if (this.sim && !this.paused && !this.isOver) this.ui.open('pause');
   }
 
   /** Nobody is looking: stop, keep the game, be quiet. */
@@ -370,12 +380,15 @@ export class Game implements App {
     this.stats.draw += (used - this.stats.draw) * 0.05;
     this.governor.frame(used, dt);
     this.ui.frame(dt);
+    this.wake.frame(this.input.device === 'pad', settings.volume.master > 0, dt);
+    this.back.hold(stepsBack(this.ui.pages, !sim ? 0 : this.placer.kind ? 2 : 1));
     if (sim) {
       this.watch(sim, dt);
       shakeHands(sim);
       sim.bus.clear();
     } else this.backdrop?.sim.bus.clear();
-    this.loop.speed = this.pace();
+    const { current } = this.ui;
+    this.loop.speed = sim && !this.paused ? pace(sim.s, settings.speed, current, this.placer.kind !== null) : 0;
   }
 
   private frame(sim: Sim, alpha: number, dt: number): void {
@@ -400,7 +413,8 @@ export class Game implements App {
     screen.draw(view, alpha, dt);
     this.arrange();
     const count = Math.ceil((this.breath / BREATH) * 3);
-    screen.display(sim, dt, this.time, view.plan !== null, count, a => input.labelOf(a));
+    // Everything that hops or blinks on the display goes by this clock.
+    screen.display(sim, dt, view.calm ? 0 : this.time, view.plan !== null, count, a => input.labelOf(a));
     const { stage } = screen;
     if (stage) {
       // Standing still is something the sound notices by itself, when nobody calls.
@@ -425,15 +439,13 @@ export class Game implements App {
     }
   }
 
-  private pace(): number {
-    const { sim, settings } = this;
-    if (!sim || this.paused) return 0;
-    const slow = this.placer.kind && EASY.has(sim.s.difficulty) ? 0.3 : 1;
-    return settings.speed * timeScale(sim.s) * slow;
-  }
-
-  /** Saves at dawn and before the last night. */
+  /** Saves at dawn and before the last night, and lets go of a game that goes on in another tab. */
   private watch(sim: Sim, dt: number): void {
+    if (this.keeper.lost) {
+      this.ui.toMenu();
+      this.ui.say('say.elsewhere');
+      return;
+    }
     const { s, bus } = sim;
     for (let e = 0; e < bus.n; e++) {
       if (bus.type[e] !== Ev.Phase) continue;
@@ -444,5 +456,4 @@ export class Game implements App {
   }
 }
 
-const EASY: ReadonlySet<Difficulty> = new Set<Difficulty>(['easy']);
 const QUALITY = { high: 0, medium: 1, low: 2 } as const;

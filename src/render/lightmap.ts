@@ -20,6 +20,8 @@ export interface Light {
   shadows: boolean;
   /** Shines on roofs instead of the ground. */
   high?: boolean;
+  /** Does not add up: it shows only where it is stronger than what is there already. */
+  most?: boolean;
   /** How it fades with the distance; without one a soft round glow. */
   fall?: Float32Array | null;
 }
@@ -35,28 +37,36 @@ for (let i = 0; i <= FALL_STEPS; i++) {
 
 const ruled = new Map<number, Float32Array>();
 
+/** Brightness of the picture: at the end of what the rule calls bright, in the middle of the lamp, and of a fire. */
+const GLOW = { rim: 0.38, core: 0.68, after: 0.27, fire: 0.42 } as const;
+
 /**
  * Brightness of a lamp the rules know, by its peak level. Where the rule says "bright" the picture is clearly
- * brighter, with a visible edge at exactly that distance: the player must see where zombies slow down.
+ * brighter, with a visible edge at exactly that distance: the player must see where zombies slow down. Even the
+ * middle of a floodlight stays well below daylight, or the night would lose its colours.
  */
 export function ruleFall(peak: number): Float32Array {
   let out = ruled.get(peak);
   if (!out) {
     out = new Float32Array(FALL_STEPS + 1);
+    const { bright } = LIGHT_RULE;
+    const dim = peak >= bright ? GLOW.after : GLOW.fire;
     for (let i = 0; i <= FALL_STEPS; i++) {
       const q = i / FALL_STEPS;
       const level = peak * (1 - 0.85 * q);
-      const { bright } = LIGHT_RULE;
       const edge = Math.min(1, (1 - Math.sqrt(q)) / 0.14);
       out[i] =
         level >= bright
-          ? 0.66 + (0.34 * (level - bright)) / (1 - bright)
-          : 0.55 * Math.pow(level / bright, 1.4) * edge;
+          ? GLOW.rim + ((GLOW.core - GLOW.rim) * (level - bright)) / (1 - bright)
+          : dim * Math.pow(level / bright, 1.4) * edge;
     }
     ruled.set(peak, out);
   }
   return out;
 }
+
+/** How bright the border of a beam is beside its middle, and over which part of the way inwards that changes. */
+const BEAM = { side: 0.62, within: 0.7 } as const;
 
 /** Light is computed on a coarse grid lying on the ground, then looked up per pixel with dithering. */
 export class LightMap {
@@ -130,8 +140,10 @@ export class LightMap {
     const du = l.dirX * cos - l.dirY * sin;
     const dw = l.dirX * sin + l.dirY * cos;
     const span = cone ? 1 / Math.max(0.001, l.cosInner - l.cosOuter) : 0;
+    const rise = cone ? (1 - BEAM.side) / ((1 - l.cosOuter) * BEAM.within) : 0;
     const scale = FALL_STEPS / (l.radius * l.radius);
     const fall = l.fall ?? roundFall;
+    const most = l.most === true;
     for (let j = r0; j <= r1; j++) {
       const y = ((j + this.cellV + 0.5) * cell) / TILT - lw;
       const row = j * cols;
@@ -143,9 +155,12 @@ export class LightMap {
         let v = fall[q | 0];
         const d = Math.sqrt(d2);
         if (cone) {
-          const k = (x * du + y * dw - l.cosOuter * d) * span;
-          if (k <= 0) continue;
-          if (k < d) v *= k / d;
+          const off = x * du + y * dw - l.cosOuter * d;
+          if (off <= 0) continue;
+          if (off * span < d) v *= (off * span) / d;
+          // The edge of the beam is where the rule has it, but the light gathers in the middle.
+          const m = BEAM.side + (off * rise) / (d + 1e-3);
+          if (m < 1) v *= m;
         }
         if (shadows && d > 6) {
           const reach = polar[pseudo(x, y)];
@@ -153,9 +168,9 @@ export class LightMap {
           if (d > reach - 4) v *= (reach + 4 - d) * 0.125;
         }
         const o = row + i;
-        const r = R[o] + v * l.r;
-        const g = G[o] + v * l.g;
-        const b = B[o] + v * l.b;
+        const r = most ? Math.max(R[o], v * l.r) : R[o] + v * l.r;
+        const g = most ? Math.max(G[o], v * l.g) : G[o] + v * l.g;
+        const b = most ? Math.max(B[o], v * l.b) : B[o] + v * l.b;
         R[o] = r > 255 ? 255 : r;
         G[o] = g > 255 ? 255 : g;
         B[o] = b > 255 ? 255 : b;

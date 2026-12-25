@@ -77,6 +77,8 @@ export function layTea(s: Site): void {
   claim(s, { ...lot, y: 217 }, Use.Lot, Ground.Grass);
   build(s, { style: 'timber', region, x: 57, y: 218, ...home, front: Side.E, name: 'teaHouse' }, rng);
   put(s, 'serender', 70, 222.6, { rot: 0 });
+  // The rows may not close up around the granary either.
+  if (s.w.plan >= 2) claim(s, { x: 67, y: 220, w: 6, l: 5 }, Use.Way, Ground.Grass);
   putNear(s, 'tractor', shed.x + shed.w + 3.5, shed.y - 1.5, 6, { rot: rng.int(4) as SideId, variant: rng.int(2) });
   scatter(s, { ...lot, y: 217 }, ['fruitTree', 'bush', 'flowers', 'hazel', 'stump'], 0.09, rng);
   terraces(s, rng);

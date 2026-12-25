@@ -1,5 +1,5 @@
 import type { AimContext, Input } from '../app/contracts.ts';
-import { ACTIONS, type ActionId, type Settings } from '../app/settings.ts';
+import { ACTIONS, defaultSettings, type ActionId, type Settings } from '../app/settings.ts';
 import type { InputFrame } from '../sim/input.ts';
 import type { Sim } from '../sim/sim.ts';
 import { Actions, outlastsMenu } from './actions.ts';
@@ -15,7 +15,7 @@ import { Rumble } from './rumble.ts';
 import { healingSlot, readScene } from './scene.ts';
 import { Thumbs, type ThumbHost } from './thumbs.ts';
 import type { Touch } from './touch.ts';
-import { MOUSE_MOVE, SWITCH_MS } from './tuning.ts';
+import { MOUSE_MOVE, PAD_KEEPS, SWITCH_MS } from './tuning.ts';
 import type { TouchView, ViewSource } from './view.ts';
 
 export type Device = Input['device'];
@@ -168,6 +168,8 @@ export class Controls implements Input, MouseListener, PadListener, FingerListen
     this.settings = settings;
     this.letGo();
     this.actions.apply(settings);
+    const usual = defaultSettings().pad;
+    for (const a of PAD_KEEPS) if (!settings.pad[a]?.length) settings.pad[a] = usual[a];
     this.byCode = new Map();
     this.byButton = [];
     for (const a of ACTIONS) {

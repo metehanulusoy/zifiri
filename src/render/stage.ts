@@ -12,15 +12,17 @@ import { Horde } from './actors/horde.ts';
 import { Library } from './actors/library.ts';
 import { Things } from './actors/things.ts';
 import type { Sprite } from './bake.ts';
-import { Camera } from './camera.ts';
+import { Camera, TURNS } from './camera.ts';
 import { FLAG, rimmed } from './color.ts';
 import { BAYER, Compositor } from './composite.ts';
 import type { Surface } from './font.ts';
 import { Frame } from './frame.ts';
+import { Blows } from './fx/blows.ts';
 import { Decals } from './fx/decals.ts';
 import { flames } from './fx/flames.ts';
 import { Life, smoulder } from './fx/life.ts';
 import { Particles } from './fx/particles.ts';
+import { Prints } from './fx/prints.ts';
 import { Effects } from './fx/react.ts';
 import { Vignette, Weather } from './fx/weather.ts';
 import { drawPlan, type Plan } from './ghost.ts';
@@ -29,7 +31,7 @@ import { LightMap } from './lightmap.ts';
 import { Lights } from './lights.ts';
 import { pools } from './pools.ts';
 import { Sky } from './mood.ts';
-import { Scenery, VIEW_ANGLES } from './scenery.ts';
+import { Scenery } from './scenery.ts';
 import { Signs, type AimDots } from './signs.ts';
 import { closeIn, curtain, dissolve } from './veils.ts';
 
@@ -75,6 +77,12 @@ interface Hero {
 const HERO = { left: 40, right: 52, up: 62, down: 30 } as const;
 const CAR = { left: 52, right: 62, up: 66, down: 46 } as const;
 const MY_RIM = 0xb98a4a;
+/** A turn of the camera waits at most so many seconds for its picture; what is missing then is drawn at once. */
+const PATIENCE = 0.8;
+/** Milliseconds of a quiet picture for chunks that nobody sees yet: around this one, and seen from the next sides. */
+const AHEAD = { rim: 4, side: 2 } as const;
+/** The camera stands still when it has not left a circle of so many pixels for so many seconds. */
+const STILL = { reach: 24, after: 0.4 } as const;
 const PARTS = [1400, 900, 480] as const;
 const SHARE = [1, 0.7, 0.45] as const;
 
@@ -93,8 +101,10 @@ export class Stage {
   private readonly map = new LightMap();
   private readonly compositor = new Compositor();
   private readonly decals = new Decals();
+  private readonly prints = new Prints();
   private readonly parts = new Particles(this.decals);
   private readonly lights = new Lights();
+  private readonly blows = new Blows();
   private readonly folk: Folk;
   private readonly things: Things;
   private readonly guests: Guests;
@@ -112,11 +122,16 @@ export class Stage {
   private saveZ = new Uint8Array(0);
   private inside = 0;
   private count = 0;
+  /** Seconds since the lamps were worked out last. */
+  private unlit = 0;
   /** The house with the names of the dead on its walls, and how many there are. */
   private readonly wall = { x: -1, y: -1, n: 0 };
-  /** The side the player asked for, and how long he has been waiting for it. */
+  /** The side the player asked for, how long he has been waiting for it, and which way he turned to get there. */
   private wanted = 0;
   private waited = 0;
+  private way = 1;
+  /** Where the camera stands, and for how many seconds. */
+  private readonly rest = { x: 0, y: 0, t: 0 };
   time = 0;
 
   constructor(sim: Sim, stock = new Stock()) {
@@ -168,16 +183,37 @@ export class Stage {
   turn(by: number): void {
     this.wanted = (this.wanted + by + TURNS) % TURNS;
     this.waited = 0;
+    this.way = Math.sign(by);
+  }
+
+  /** Works on the picture from one of the sides. True when all of it is there. */
+  private side(turn: number, ms: number): boolean {
+    const { cam } = this;
+    const { u, v } = cam.corner((turn + TURNS) % TURNS);
+    return this.scenery.prepare((turn + TURNS) % TURNS, u - 8, v - 8, cam.w + 16, cam.h + 16, ms);
+  }
+
+  /**
+   * What is left of a quiet picture goes into the rim around it, so that walking never waits. While the camera stands
+   * still, the two sides next to this one get ready too, and a turn needs no time at all.
+   */
+  private ahead(dt: number, sides: boolean): void {
+    const { cam, rest, way } = this;
+    if (Math.hypot(cam.midX - rest.x, cam.midY - rest.y) > STILL.reach)
+      Object.assign(rest, { x: cam.midX, y: cam.midY, t: 0 });
+    rest.t += dt;
+    if (!this.scenery.prepare(cam.turn, cam.u0 - 64, cam.v0 - 48, cam.w + 128, cam.h + 96, AHEAD.rim)) return;
+    if (!sides || rest.t < STILL.after) return;
+    if (this.side(cam.turn + way, AHEAD.side)) this.side(cam.turn - way, AHEAD.side);
   }
 
   /** Prepares the wanted side a little in every frame and changes over with the old picture as a cross-fade. */
   private approach(dt: number): void {
-    const { cam, scenery, wanted } = this;
+    const { cam, wanted } = this;
     if (wanted === cam.turn) return;
     this.waited += dt;
-    const { u, v } = cam.corner(wanted);
-    // Longer than a blink nobody waits: then the rest is drawn at once.
-    if (!scenery.prepare(wanted, u, v, cam.w, cam.h, 7) && this.waited < 0.3) return;
+    // The longer it takes, the more of every picture goes into it.
+    if (!this.side(wanted, 7 + this.waited * 20) && this.waited < PATIENCE) return;
     this.before.set(this.out.px);
     let by = wanted - cam.turn;
     if (by > TURNS / 2) by -= TURNS;
@@ -204,17 +240,25 @@ export class Stage {
     if (v.menu) cam.follow(v.menu.x, v.menu.y, 0, 0, dt, true);
     else cam.follow(x, y, v.leadX, v.leadY, dt, calm);
 
+    const { flares } = this.lights;
+    flares.on = cfg.flash;
+    flares.step(dt);
     this.fx.hold = 0;
     this.fx.react(sim, cfg);
+    this.blows.follow(sim, cam, dt);
     this.fx.update(dt);
-    this.life.update(sim, cam, this.parts, this.lights, this.time, dt, calm || !cfg.flash);
+    this.life.update(sim, cam, this.parts, this.time, dt);
     smoulder(sim, cam, this.parts, dt);
     this.parts.update(dt);
 
     this.remember();
     this.scenery.setTurn(cam.turn);
     const built = this.scenery.draw(frame, cam.u0, cam.v0, 2);
-    if (built === 0) this.scenery.ahead(cam.u0, cam.v0, cam.w, cam.h, 1);
+    if (built === 0 && this.wanted === cam.turn) this.ahead(dt, v.menu === null);
+    if (this.sky.mood.snow > 0) {
+      this.prints.follow(sim);
+      this.prints.draw(frame, cam);
+    } else this.prints.clear();
     this.weather.splashes(frame, cam, this.sky, this.parts, dt);
     pools(frame, cam, s, this.time);
     this.roofs(v, x, y, dt);
@@ -227,13 +271,19 @@ export class Stage {
     this.life.lamps(sim, frame, cam);
     this.scenery.drawUpper(frame, cam.u0, cam.v0, this.fade, BAYER);
 
-    const mood = this.sky.update(s, dt, v.fire, cfg.flash, NIGHT_LIFT[cfg.nightLight]);
+    const mood = this.sky.update(s, dt, v.fire, this.lights.lightning(s), NIGHT_LIFT[cfg.nightLight]);
+    this.unlit += dt;
     if (v.quality < 2 || (this.count & 1) === 0 || cam.fade > 0.9) {
       this.map.cell = v.quality === 2 ? 4 : 2;
       this.map.begin(cam.u0, cam.v0, cam.w, cam.h, cam.angle);
-      this.lights.build(this.map, cam, sim, this.time, dt, this.inside, calm, this.guests.glows);
+      this.lights.build(this.map, cam, sim, this.time, this.unlit, this.inside, calm, this.guests.glows);
+      this.unlit = 0;
     }
     const { needed } = this.lights;
+    // The picture behind the menu has nobody in it from whom anything could be hidden.
+    if (v.menu) mood.veil = 0;
+    this.compositor.eyeX = Math.round(cam.sx(x, y));
+    this.compositor.eyeY = Math.round(cam.sy(x, y));
     this.compositor.run(frame, this.map, mood, cam.u0, cam.v0, this.time, out.px, needed);
     this.figure(v, x, y, dt, car);
     this.weather.draw(frame, cam, this.sky, out.px, this.time);
@@ -394,7 +444,6 @@ export class Stage {
 const GHOST = paint(0xf4ead0);
 /** How much the four steps of the setting brighten the night. */
 const NIGHT_LIFT = [0, 0.12, 0.25, 0.4] as const;
-const TURNS = VIEW_ANGLES.length;
 
 function load(v: Vehicle): number {
   let used = 0;

@@ -47,8 +47,7 @@ export class Calls {
     if (mark === this.open && current === call.screen) return null;
     if (mark === this.answered) return null;
     // A menu the player opened on purpose may finish first, except when the story ends.
-    const ends = call.screen === 'death' || call.screen === 'result';
-    if (!ends && (current === 'pause' || current === 'settings')) return null;
+    if (s.over === '' && (current === 'pause' || current === 'settings')) return null;
     this.open = mark;
     return call;
   }

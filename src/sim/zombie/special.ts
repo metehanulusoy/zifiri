@@ -199,14 +199,14 @@ export function trick(sim: Sim, i: number): boolean {
   return act(sim, i, Math.sqrt(dx * dx + dy * dy));
 }
 
-/** A loud bang next to the shepherd breaks his roar. */
-export function breakRoar(sim: Sim, x: number, y: number, radius: number): void {
+/** A flare or a bang right beside the shepherd breaks his roar. */
+export function breakRoar(sim: Sim, x: number, y: number): void {
   const { s } = sim;
   const { zombies: z } = s;
   const boss = ZOMBIE_KINDS.indexOf('shepherd');
   for (let i = 0; i < z.n; i++) {
     if (z.alive[i] === 0 || z.kind[i] !== boss || (z.flags[i] & ZFlag.Preparing) === 0) continue;
-    if ((z.x[i] - x) ** 2 + (z.y[i] - y) ** 2 > (radius + 48) ** 2) continue;
+    if ((z.x[i] - x) ** 2 + (z.y[i] - y) ** 2 > SPECIAL.roarBreak ** 2) continue;
     z.flags[i] &= ~ZFlag.Preparing;
     s.story.flags.roars = (s.story.flags.roars ?? 0) + 1;
     z.state[i] = ZState.Stun;

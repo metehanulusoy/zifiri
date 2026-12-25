@@ -1,8 +1,8 @@
 import { dcos, dsin } from '../../core/dmath.ts';
 import { BIKE, TRUCK } from '../../data/vehicles.ts';
-import { Edge, TILE, WALL_T } from '../../world/grid.ts';
+import { TILE, WALL_T } from '../../world/grid.ts';
 import { contact, settle } from '../collide.ts';
-import { edgeKind, Who } from '../gridmap.ts';
+import { Who } from '../gridmap.ts';
 import type { Sim } from '../sim.ts';
 import type { Vehicle } from '../state.ts';
 
@@ -30,14 +30,6 @@ export const SHAPES: Record<Vehicle['kind'], Shape> = {
   bike: shape(BIKE.length, BIKE.width, 3),
 };
 
-/** `settle`, but a built gate opens for its owner and a broken shop front or window is a hole, not a wall. */
-function squeeze(sim: Sim, x: number, y: number, r: number): void {
-  settle(sim, x, y, r, Who.Friend);
-  if (contact.edge < 0 || sim.grid.edge[contact.edge] !== 0) return;
-  const kind = edgeKind(sim.world, contact.edge);
-  if (kind === Edge.WindowBroken || kind === Edge.ShopBroken) settle(sim, x, y, r, Who.Zombie);
-}
-
 /** `settle` only looks at the nearest grid line; up to this radius nothing further away can touch. */
 const FINE = (TILE - WALL_T) / 2;
 
@@ -49,7 +41,7 @@ const offLine = (v: number): number => v - Math.round(v / TILE) * TILE;
  * For wide circles the second nearest line is checked with a small circle at the far rim.
  */
 export function touch(sim: Sim, x: number, y: number, r: number): void {
-  squeeze(sim, x, y, r);
+  settle(sim, x, y, r, Who.Wheels);
   const rim = r - FINE;
   if (rim <= 0) return;
   let { edge, solid } = contact;
@@ -57,7 +49,7 @@ export function touch(sim: Sim, x: number, y: number, r: number): void {
   const dy = offLine(contact.y);
   if (Math.abs(dy) > reach) {
     const o = dy > 0 ? rim : -rim;
-    squeeze(sim, contact.x, contact.y + o, FINE);
+    settle(sim, contact.x, contact.y + o, FINE, Who.Wheels);
     contact.y -= o;
     if (contact.edge >= 0) edge = contact.edge;
     solid ||= contact.solid;
@@ -65,7 +57,7 @@ export function touch(sim: Sim, x: number, y: number, r: number): void {
   const dx = offLine(contact.x);
   if (Math.abs(dx) > reach) {
     const o = dx > 0 ? rim : -rim;
-    squeeze(sim, contact.x + o, contact.y, FINE);
+    settle(sim, contact.x + o, contact.y, FINE, Who.Wheels);
     contact.x -= o;
     if (contact.edge >= 0) edge = contact.edge;
     solid ||= contact.solid;

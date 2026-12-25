@@ -27,7 +27,7 @@ function fits(sim: Sim, v: Vehicle, side: number): boolean {
     const x = v.x + lx * c - ly * s;
     const y = v.y + lx * s + ly * c;
     const a = v.angle + turned * side;
-    for (const k of at) if (!isFree(sim, x + dcos(a) * k, y + dsin(a) * k, r, Who.Friend)) return false;
+    for (const k of at) if (!isFree(sim, x + dcos(a) * k, y + dsin(a) * k, r, Who.Wheels)) return false;
   }
   return true;
 }

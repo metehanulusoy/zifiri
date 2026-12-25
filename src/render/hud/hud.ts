@@ -30,17 +30,25 @@ export interface HudView {
   corner: { w: number; h: number };
   /** Notches and rounded corners, in pixels of the display. */
   inset: { top: number; right: number; bottom: number; left: number };
+  /** Moves what hops and blinks; it stands still for somebody who wants less motion. */
   time: number;
   placing: boolean;
   /** Three, two, one before the game goes on after a pause, else 0. */
   count?: number;
   /** How bright the picture is behind the day and the clock, 0..1: snow swallows letters. */
   bright: number;
+  /** What to press for it on the device in use. Between presses that follow each other stands a line break. */
   key(action: ActionId): string;
 }
 
 const SLOT = 19;
 const GAP = 3;
+/** The bars in the lower left corner: where they begin, how long they are, and how short large letters make them. */
+const BARS = { x: 12, sign: 10, long: 70, least: 42, gap: 3 } as const;
+/** What the rounds need in the lower right corner. */
+const ROUNDS = 84;
+/** The signs of need above the bars end here. */
+const NEEDY = 86;
 const AMMO_ART: Record<string, ArtId> = {
   ammo9: 'round',
   shells: 'shell',
@@ -55,6 +63,8 @@ export class Hud {
   readonly s: Surface = { w: 0, h: 0, px: new Uint32Array(0) };
   private readonly edges = new Edges();
   private slots = { x: 0, y: 0, size: SLOT, gap: GAP };
+  /** The bars stand below the clock and the rounds above the quick slots: the thumbs have the lower corners. */
+  private piled = false;
 
   resize(w: number, h: number): void {
     if (w === this.s.w && h === this.s.h) return;
@@ -75,21 +85,24 @@ export class Hud {
     const { s } = this;
     s.px.fill(0);
     const { player: p } = v.sim.s;
+    this.piled = v.touch || s.h > s.w;
     if (v.bright > 0.02) this.shade(v);
     this.edges.draw(s, v, this.corners(v));
     const below = this.top(v);
     if (p.mode === 'dead') return;
-    this.body(v, below);
     this.quick(v);
-    drawGoal(s, v);
+    this.body(v, below);
+    // While something is placed nobody shoots. On glass the buttons say themselves what they do then.
+    const keys = v.placing && !v.touch;
+    if (!keys || !this.hints(v)) drawGoal(s, v);
     if (p.vehicle >= 0) this.dash(v);
-    else this.ammo(v);
-    if (v.placing) this.hints(v);
+    else if (!keys) this.ammo(v);
     if (v.count) {
       // Below the player's feet: news, captions and the names of things have the rest of the picture.
       const text = String(v.count);
       const k = s.h > s.w ? 3 : 5;
-      const y = s.h > s.w ? this.slots.y - 7 * k - 6 : Math.round(s.h * 0.6);
+      const low = this.slots.y - 7 * k - 6;
+      const y = s.h > s.w ? low : Math.min(low, Math.round(s.h * 0.6));
       drawText(s, text, (s.w - textWidth(text, k)) >> 1, y, INK.text, k, INK.dark);
     }
   }
@@ -99,7 +112,7 @@ export class Hud {
     const { s, slots: q } = this;
     const { left, right, top, bottom } = v.inset;
     const end = q.x + BAG.hot * (q.size + q.gap);
-    if (v.touch)
+    if (this.piled)
       return [
         [0, 0, 100 + left, 92 + top],
         [s.w - v.corner.w, 0, s.w, v.corner.h],
@@ -109,7 +122,7 @@ export class Hud {
       [0, 0, 112 + left, 62 + top],
       [0, s.h - 58 - bottom, 98 + left, s.h],
       [q.x, q.y, end, s.h],
-      [s.w - 78 - right, s.h - 62 - bottom, s.w, s.h],
+      [s.w - 78 - right, this.rounds(v).y - 36, s.w, s.h],
     ];
   }
 
@@ -213,14 +226,16 @@ export class Hud {
     const { s } = this;
     const g = v.sim.s;
     const { player: p } = g;
-    const x = 12 + v.inset.left;
-    const w = v.touch ? 58 : 70;
-    const y = v.touch ? below + 2 : s.h - 29 - v.inset.bottom;
-    const step = v.touch ? 9 : 11;
+    const { piled } = this;
+    const x = BARS.x + v.inset.left;
+    const from = x + BARS.sign;
+    const w = piled ? 58 : Math.min(BARS.long, this.slots.x - BARS.gap - from);
+    const y = piled ? below + 2 : s.h - 29 - v.inset.bottom;
+    const step = piled ? 9 : 11;
     this.art('heart', x, y - 1);
-    gauge(s, x + 10, y, w, 5, p.hp / maxHealth(g), INK.hp, INK.hpTop);
+    gauge(s, from, y, w, 5, p.hp / maxHealth(g), INK.hp, INK.hpTop);
     this.art('bolt', x, y + step - 1);
-    gauge(s, x + 10, y + step, w, 5, p.stamina / maxStamina(g), INK.stamina, INK.staminaTop);
+    gauge(s, from, y + step, w, 5, p.stamina / maxStamina(g), INK.stamina, INK.staminaTop);
     const list: { icon?: IconId; art?: ArtId; level: number }[] = [];
     const need = (icon: IconId, value: number): void => {
       if (value <= NEEDS.warnAt) list.push({ icon, level: value <= 0 ? 3 : value <= NEEDS.badAt ? 2 : 1 });
@@ -234,7 +249,7 @@ export class Hud {
     if (isCold(g)) list.push({ icon: 'snow', level: 2 });
     if (isAfraid(g)) list.push({ art: 'eye', level: 2 });
     let cx = x;
-    const cy = v.touch ? y + step + 9 : y - 22;
+    const cy = piled ? y + step + 9 : y - 22;
     for (const q of list) {
       const wide = q.icon ? this.icon(q.icon, cx, cy) : this.art(q.art!, cx, cy + 2);
       // Dots under the picture say how bad it is.
@@ -255,7 +270,10 @@ export class Hud {
     const want = v.touch ? Math.ceil(44 / v.css) : SLOT;
     const gap = v.touch ? 2 : GAP;
     const size = Math.max(SLOT, Math.min(want, Math.floor((free - 8) / n) - gap));
-    const x = v.inset.left + ((free - n * (size + gap) + gap) >> 1);
+    const middle = (free - n * (size + gap) + gap) >> 1;
+    // In a narrow display the slots move over for the bars.
+    const beside = BARS.x + BARS.sign + BARS.least + BARS.gap;
+    const x = v.inset.left + (this.piled ? middle : Math.max(middle, beside));
     const y = s.h - 9 - size - v.inset.bottom + (v.touch ? 5 : 0);
     this.slots = { x, y, size, gap };
     for (let i = 0; i < n; i++) {
@@ -280,14 +298,20 @@ export class Hud {
     }
   }
 
+  /** Right end and height of the rounds: in the corner, or above the quick slots where these reach so far. */
+  private rounds(v: HudView): { right: number; y: number } {
+    const { s, slots: q } = this;
+    const end = q.x + BAG.hot * (q.size + q.gap) - 2;
+    const right = this.piled ? end : s.w - 11 - v.inset.right;
+    return { right, y: right - ROUNDS < end ? q.y - 20 : s.h - 26 - v.inset.bottom };
+  }
+
   private ammo(v: HudView): void {
     const { s } = this;
     const { player: p } = v.sim.s;
     const st = p.slots[p.hot];
-    const right = v.touch
-      ? this.slots.x + BAG.hot * (this.slots.size + this.slots.gap) - 2
-      : s.w - 11 - v.inset.right;
-    let y = v.touch ? this.slots.y - 20 : s.h - 26 - v.inset.bottom;
+    const { right, y: from } = this.rounds(v);
+    let y = from;
     const w = st && ITEMS[st.id].group === 'weapon' ? WEAPONS[st.id as WeaponId] : null;
     if (st && w?.type === 'gun') {
       const spare = countIn(p.slots, w.ammo);
@@ -328,10 +352,8 @@ export class Hud {
     const { s } = this;
     const car = v.sim.s.vehicles[v.sim.s.player.vehicle];
     if (!car) return;
-    const right = v.touch
-      ? this.slots.x + BAG.hot * (this.slots.size + this.slots.gap) - 2
-      : s.w - 11 - v.inset.right;
-    const y = v.touch ? this.slots.y - 34 : s.h - 26 - v.inset.bottom;
+    const { right, y: from } = this.rounds(v);
+    const y = this.piled ? from - 14 : from;
     const unit = t('hud.speed');
     const speed = String(Math.round(Math.abs(car.speed) * 0.3));
     const x = right - textWidth(unit) - 4 - textWidth(speed, 2);
@@ -357,7 +379,9 @@ export class Hud {
     line('truck', car.hp / TRUCK.hp, 1);
   }
 
-  private hints(v: HudView): void {
+  /** The keys while something is placed. In a narrow display they take the place of the goal, then it says so. */
+  private hints(v: HudView): boolean {
+    const { s } = this;
     const parts = [
       `${v.key('fire')}: ${t('hud.place')}`,
       `${v.key('reload')}: ${t('hud.rotate')}`,
@@ -365,7 +389,15 @@ export class Hud {
     ];
     const text = parts.join('   ');
     const w = textWidth(text);
-    const x = (this.s.w - w) >> 1;
-    drawText(this.s, text, x, this.slots.y - 14, INK.text, 1, INK.dark);
+    if (NEEDY + w + 8 <= s.w) {
+      drawText(s, text, Math.max(NEEDY, (s.w - w) >> 1), this.slots.y - 14, INK.text, 1, INK.dark);
+      return false;
+    }
+    const wide = Math.max(...parts.map(q => textWidth(q)));
+    const right = s.w - 8 - v.inset.right;
+    const y = 12 + v.inset.top;
+    veil(s, right - wide - 5, y - 4, wide + 10, parts.length * 11 + 5, INK.dark, 150);
+    parts.forEach((q, i) => drawText(s, q, right - textWidth(q), y + i * 11, INK.text, 1, INK.dark));
+    return true;
   }
 }

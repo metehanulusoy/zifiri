@@ -1,35 +1,58 @@
 import { clamp, dcos, dsin, TAU } from '../core/dmath.ts';
-import { BAG } from '../data/items.ts';
+import { BAG, ITEMS } from '../data/items.ts';
 import { DAY, TICKS } from '../data/game.ts';
 import { WAKE } from '../data/player.ts';
+import { STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { Edge, MAP, TILE } from '../world/grid.ts';
-import { makeStack } from './bag.ts';
+import { fitBag, makeStack } from './bag.ts';
 import { Ev } from './bus.ts';
 import { leap } from './clock.ts';
 import { isFree } from './collide.ts';
 import { layDown } from './economy/drops.ts';
+import { isHome } from './economy/places.ts';
 import { edgeKind, structureKey, TILES, Who } from './gridmap.ts';
-import { hurtStructure, hurtEdge, hurtPerson } from './hurt.ts';
+import { hurtStructure, hurtEdge, hurtPerson, kindIndex } from './hurt.ts';
+import { lastWords } from './quest/chain.ts';
 import { say, tally } from './say.ts';
 import type { Sim, System } from './sim.ts';
-import { spawnZombie } from './spawn.ts';
-import { createNight, ZFlag, ZState, type Structure } from './state.ts';
+import { countAlive, spawnZombie } from './spawn.ts';
+import { createNight, MAX_ZOMBIES, ZFlag, ZState, type Relic, type Structure } from './state.ts';
 import { dayLength, DT, isFinal, isNight, Part, partOf } from './time.ts';
 import { restOfNight } from './waves.ts';
 
 /** Seconds between the last blow and the black screen. */
 const FALL = 2.2;
 
+const SHEPHERD = kindIndex('shepherd');
+
+/** When the town is as full as it can be, whoever is farthest away makes room for the old body. Never the Shepherd. */
+function makeRoom(sim: Sim): void {
+  if (countAlive(sim) < MAX_ZOMBIES) return;
+  const { zombies: z, player: p } = sim.s;
+  let best = -1;
+  let far = -1;
+  for (let i = 0; i < z.n; i++) {
+    const d = (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
+    if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Old) !== 0 || z.kind[i] === SHEPHERD || d <= far) continue;
+    far = d;
+    best = i;
+  }
+  z.alive[best] = 0;
+}
+
 /** The body gets up again with everything the player carried. */
 function leaveBody(sim: Sim): void {
   const { s } = sim;
   const { player: p, relics } = s;
-  const i = spawnZombie(sim, p.x, p.y, 'walker', ZState.Wander, ZFlag.Old);
-  if (i < 0) return;
-  relics.push({ zombie: i, day: s.day, slots: p.slots, gear: p.gear, bag: p.bag });
+  makeRoom(sim);
+  const zombie = spawnZombie(sim, p.x, p.y, 'walker', ZState.Wander, ZFlag.Old);
+  const body: Relic = { zombie, day: s.day, slots: p.slots, gear: p.gear, bag: p.bag };
+  relics.push(body);
   while (relics.length > WAKE.bodies) {
     const old = relics.shift()!;
-    if (s.zombies.alive[old.zombie] === 1) s.zombies.alive[old.zombie] = 0;
+    s.zombies.alive[old.zombie] = 0;
+    // The oldest one goes with his bag, but what there is only one of turns up with the newest.
+    body.slots.push(...old.slots.filter(q => q && ITEMS[q.id].group === 'quest'));
   }
   say(sim, 'say.relic');
 }
@@ -85,17 +108,27 @@ function revive(sim: Sim): void {
     bag: null,
     slots: new Array(BAG.hot + BAG.sizes[0]).fill(null),
   });
+  // The skill for a bigger bag outlives the bag.
+  fitBag(s);
   p.slots[0] = makeStack('crowbar');
   p.slots[1] = makeStack('bandage');
   p.light.on = false;
   p.light.charge = Math.max(p.light.charge, 120);
 }
 
-/** Everything that keeps the horde out, the weakest first. */
-function openings(sim: Sim): Structure[] {
-  return sim.s.structures
-    .filter((st): st is Structure => st !== null && st.hp > 0 && st.kind !== 'bed' && st.kind !== 'chest')
-    .sort((a, b) => a.hp - b.hp || a.id - b.id);
+/** Without a bed nobody would wake, and what lies in a chest was saved for the day after. */
+const SPARED: ReadonlySet<StructureKind> = new Set(['bed', 'chest']);
+
+/**
+ * What the horde breaks in the base, in this order: the walls, gates and fences, the weakest first. Only when none of
+ * them is left does it get at the lamps, the wire, the engines and whatever else stands there.
+ */
+function breach(sim: Sim): Structure[] {
+  const { s } = sim;
+  const late = (st: Structure): number => (STRUCTURES[st.kind].place === 'edge' ? 0 : 1);
+  return s.structures
+    .filter((st): st is Structure => st !== null && st.hp > 0 && !SPARED.has(st.kind) && isHome(s, st))
+    .sort((a, b) => late(a) - late(b) || a.hp - b.hp || a.id - b.id);
 }
 
 /** Dying early in the night does not save the walls: the horde takes the rest of its time out on them. */
@@ -103,7 +136,7 @@ function nightGoesOn(sim: Sim): void {
   const { s, rng } = sim;
   const { zombies: z } = s;
   let harm = restOfNight(s) * WAKE.nightHarm;
-  for (const st of openings(sim)) {
+  for (const st of breach(sim)) {
     if (harm <= 0) break;
     const d = Math.min(harm, st.hp);
     harm -= d;
@@ -180,7 +213,7 @@ export const death: System = {
       s.over = 'dead';
       return;
     }
-    s.dialog = { kind: 'death', id: p.action.id, options: 1, data: { day: s.day } };
+    s.dialog = { kind: 'death', id: p.action.id, options: 1, data: { day: s.day, ...lastWords(s) } };
   },
   on: {
     [Ev.Died](sim, e) {

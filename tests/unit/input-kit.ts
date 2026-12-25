@@ -126,13 +126,18 @@ export class Desk {
   }
 
   /** A pad with this state of its sticks and buttons; the browser tells of it once. */
-  pad(axes: number[], pressed: Record<number, number> = {}, id = 'Xbox Wireless Controller'): void {
+  pad(
+    axes: number[],
+    pressed: Record<number, number> = {},
+    id = 'Xbox Wireless Controller',
+    mapping = 'standard',
+  ): void {
     const buttons = Array.from({ length: 17 }, (_, i) => ({
       value: pressed[i] ?? 0,
       pressed: (pressed[i] ?? 0) > 0.5,
     }));
     const fresh = !this.pads[0];
-    this.pads[0] = { index: 0, id, connected: true, axes, buttons };
+    this.pads[0] = { index: 0, id, connected: true, mapping, axes, buttons };
     if (fresh) send([this.page], 'gamepadconnected', { gamepad: this.pads[0] });
   }
 

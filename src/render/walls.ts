@@ -2,7 +2,6 @@ import { BASE, type Color } from '../data/palette.ts';
 import { Edge, EDGE_IS_WALL, MAP, TILE, WALL_H, type Building, type SideId, type World } from '../world/grid.ts';
 import type { Chalk } from './chalk.ts';
 import { FACE_LIGHT, FLAG, hex, shade } from './color.ts';
-import { glyphOf } from './font.ts';
 import { ROUGH, WHITE } from './noise.ts';
 import type { Plot } from './raster.ts';
 
@@ -12,22 +11,19 @@ export const STUB = 8;
 export const PARTITION_H = 12;
 /** Rise of gable roofs per pixel. */
 export const ROOF_SLOPE = 0.6;
+/** So far below the tiles of a gable roof end the walls under it, or their upper edge would show through. */
+const UNDER = 2;
 
 type Shader = (s: number, z: number, face: number) => number;
 
-const cache = new Map<string, Uint32Array>();
+const cache: Partial<Record<Color, Uint32Array[]>> = {};
 
 /** Four tones of a colour for one wall direction: joint, dark, plain, light. */
-function tones(color: Color, face: number, flags = 0): Uint32Array {
-  const key = `${color}|${face}|${flags}`;
-  let t = cache.get(key);
-  if (!t) {
-    const k = FACE_LIGHT[face];
-    const f = ((flags | face) << 24) >>> 0;
-    t = new Uint32Array([0.68, 0.9, 1, 1.09].map(l => (hex(shade(BASE[color], k * l)) | f) >>> 0));
-    cache.set(key, t);
-  }
-  return t;
+export function tones(color: Color, face: number): Uint32Array {
+  const known = (cache[color] ??= []);
+  return (known[face] ??= new Uint32Array(
+    [0.68, 0.9, 1, 1.09].map(l => (hex(shade(BASE[color], FACE_LIGHT[face] * l)) | (face << 24)) >>> 0),
+  ));
 }
 
 export function flat(color: Color, k: number, flags: number): number {
@@ -216,6 +212,8 @@ export function drawEdge(
   const gx = tx * TILE;
   const gy = ty * TILE;
   const owner = id * 4 + 1;
+  // Low huts have lower rooms: a wall as high as elsewhere would come out through the roof.
+  const full = Math.min(WALL_H, b.height - UNDER);
   const same = (k: number): boolean => k === kind;
 
   // Left-to-right as seen from each side; the side with the larger coordinate runs forwards.
@@ -233,7 +231,7 @@ export function drawEdge(
     const lead = forward ? e0 : e1;
     const along = forward ? run : -run - TILE;
     const partition = here !== 0 && there !== 0;
-    const height = partition ? PARTITION_H : WALL_H;
+    const height = partition ? PARTITION_H : full;
     const sh = wallShader(
       b,
       kind,
@@ -255,7 +253,8 @@ export function drawEdge(
     } else {
       base.face(...p, 0, STUB, owner, shader);
       const slope = gableTop(b, north, forward, lead, run);
-      upper.face(...p, 0, slope ? 200 : b.height, owner, shader, slope);
+      const top = slope ? 200 : b.roof === 'flat' ? b.height : b.height - UNDER;
+      upper.face(...p, 0, top, owner, shader, slope);
     }
   }
   // Cut surfaces and free ends.
@@ -265,7 +264,7 @@ export function drawEdge(
   const y1 = north ? gy + HALF : gy + TILE + e1;
   const partition = here !== 0 && there !== 0;
   const nearSide = north ? (here === 0 ? 1 : -1) * base.cos : (here === 0 ? 1 : -1) * base.sin;
-  const h = partition ? PARTITION_H : nearSide > 0 ? STUB : WALL_H;
+  const h = partition ? PARTITION_H : nearSide > 0 ? STUB : full;
   const open = kind === Edge.DoorOpen || kind === Edge.DoorBroken || kind === Edge.GarageOpen;
   const capTone = flat(partition ? 'ash' : 'slate', partition ? 0.95 : 0.7, 0);
   if (open) {
@@ -311,101 +310,8 @@ function gableTop(
   const mid = b.roof === 'gableX' ? (b.y + b.l / 2) * TILE : (b.x + b.w / 2) * TILE;
   return s => {
     const at = forward ? run - lead + s : run + TILE + lead - s;
-    return gableAt(b, at - mid);
+    return gableAt(b, at - mid) - UNDER;
   };
-}
-
-/** Sign board with its lettering, standing on the edge of the roof. */
-export function drawSigns(b: Building, upper: Plot): void {
-  for (const sign of b.signs) {
-    const [ax, ay, bx, by] = sideLine(b, sign.side, 0);
-    const len = Math.hypot(bx - ax, by - ay);
-    const dx = (bx - ax) / len;
-    const dy = (by - ay) / len;
-    const nx = -dy * 5;
-    const ny = dx * 5;
-    const s0 = sign.from * TILE;
-    const width = sign.width * TILE;
-    const text = sign.text;
-    // Letters twice as large where the board is long enough for them.
-    const small = letterColumns(text);
-    const big = small.length * 2 - 2 <= width - 6;
-    const k = big ? 2 : 1;
-    const rows = big ? BIG_ROWS : LETTER_ROWS;
-    const z0 = b.height - 5;
-    const z1 = z0 + rows.length + 2;
-    const cols = big ? doubled(text) : small;
-    const lead = Math.floor((width - cols.length + k) / 2);
-    const glow = sign.lit ? FLAG.GLOW : 0;
-    upper.face(
-      ax + dx * s0 + nx,
-      ay + dy * s0 + ny,
-      ax + dx * (s0 + width) + nx,
-      ay + dy * (s0 + width) + ny,
-      z0,
-      z1,
-      b.id * 4 + 3,
-      (s, z, f) => {
-        const x = Math.floor(s) - lead;
-        const row = rows[z1 - 2 - z] ?? -1;
-        if (x >= 0 && x < cols.length && row >= 0 && (cols[x] >> row) & 1)
-          return flat(sign.ink, sign.lit ? 1 : 0.96, f | glow);
-        const t = tones(sign.back, f);
-        return z === z0 || z === z1 - 1 ? t[0] : t[2];
-      },
-    );
-    const lo = Math.min(ax + dx * s0, ax + dx * (s0 + width));
-    const hi = Math.max(ax + dx * s0, ax + dx * (s0 + width));
-    const lo2 = Math.min(ay + dy * s0, ay + dy * (s0 + width));
-    const hi2 = Math.max(ay + dy * s0, ay + dy * (s0 + width));
-    upper.top(
-      Math.min(lo, lo + nx),
-      Math.min(lo2, lo2 + ny),
-      Math.max(hi, hi + nx),
-      Math.max(hi2, hi2 + ny),
-      z1 - 1,
-      b.id * 4 + 3,
-      () => flat(sign.back, 0.8, 0),
-    );
-  }
-}
-
-/** Glyph row for each pixel below the top of a sign: capitals are stretched from seven to ten rows. */
-const LETTER_ROWS = [0, 1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 9, 10];
-
-/** The same for large letters: every row twice, accents and tails once. */
-const BIG_ROWS = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10];
-
-/** Large lettering with strokes two pixels wide. */
-function doubled(text: string): number[] {
-  const out: number[] = [];
-  for (const ch of text) {
-    const g = glyphOf(ch);
-    for (let c = 0; c < g.w; c++) {
-      let bits = 0;
-      for (let r = 0; r < g.rows.length; r++) if ((g.rows[r] >> c) & 1) bits |= 1 << r;
-      out.push(bits, bits);
-    }
-    out.push(0, 0);
-  }
-  return out;
-}
-
-/** Bold lettering: every glyph column is drawn twice as wide. Returns one bit mask per column. */
-function letterColumns(text: string): number[] {
-  const out: number[] = [];
-  for (const ch of text) {
-    const g = glyphOf(ch);
-    const start = out.length;
-    for (let c = 0; c <= g.w; c++) {
-      let bits = 0;
-      for (let r = 0; r < g.rows.length; r++)
-        if ((g.rows[r] >> c) & 1 || (c > 0 && (g.rows[r] >> (c - 1)) & 1)) bits |= 1 << r;
-      out[start + c] = bits;
-    }
-    out.push(0);
-  }
-  return out;
 }
 
 /** Striped cloth over a shop front with a scalloped hem. */

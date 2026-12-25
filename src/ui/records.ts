@@ -27,23 +27,27 @@ export function readRecords(text: string | null): Kept {
   return out;
 }
 
+/** The achievements of both and the better game. */
+function together(a: Kept, b: Kept): Kept {
+  const { nights, kills } = b.nights > a.nights ? b : a;
+  return { nights, kills, done: ACHIEVEMENT_IDS.filter(id => a.done.includes(id) || b.done.includes(id)) };
+}
+
 /**
  * What outlives a single game: the achievements of all games together and the best endless one. The game
  * itself only knows its own.
  */
-class Records {
-  private kept: Kept | null = null;
+export class Records {
+  /** What this page knows. Without storage nothing else is left to ask. */
+  private kept = readRecords(null);
   private seen = '';
 
+  /** Read every time: a game in another tab may have added something. */
   private get now(): Kept {
-    if (!this.kept) {
-      let text: string | null = null;
-      try {
-        text = localStorage.getItem(KEY);
-      } catch {
-        // No storage: the records last as long as the page.
-      }
-      this.kept = readRecords(text);
+    try {
+      this.kept = together(readRecords(localStorage.getItem(KEY)), this.kept);
+    } catch {
+      // No storage: the records last as long as the page.
     }
     return this.kept;
   }
@@ -54,10 +58,6 @@ class Records {
 
   get nights(): number {
     return this.now.nights;
-  }
-
-  get kills(): number {
-    return this.now.kills;
   }
 
   /** Looks at the running game; writes only when there is something new. */
@@ -72,17 +72,13 @@ class Records {
 
   private take(s: GameState): void {
     const { now } = this;
-    const done = ACHIEVEMENT_IDS.filter(id => now.done.includes(id) || s.achievements.includes(id));
     const nights = s.mode === 'endless' ? s.day - 1 : 0;
-    const better = nights > now.nights;
-    if (!better && done.length === now.done.length) return;
-    this.kept = {
-      nights: better ? nights : now.nights,
-      kills: better ? Math.floor(s.player.stats.kills ?? 0) : now.kills,
-      done,
-    };
+    const kills = Math.floor(s.player.stats.kills ?? 0);
+    const next = together(now, { nights, kills, done: s.achievements as AchievementId[] });
+    if (next.nights === now.nights && next.done.length === now.done.length) return;
+    this.kept = next;
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.kept));
+      localStorage.setItem(KEY, JSON.stringify(next));
     } catch {
       // Same as above.
     }

@@ -1,3 +1,4 @@
+import type { Difficulty } from '../data/game.ts';
 import type { StructureKind } from '../data/structures.ts';
 import type { Job } from '../data/people.ts';
 
@@ -56,6 +57,8 @@ export type Command =
   | { type: 'horn' }
   | { type: 'leave' }
   | { type: 'cancel' }
+  /** How hard the running game is, and which share of every blow counts. */
+  | { type: 'ease'; difficulty: Difficulty; harm: number }
   | { type: 'debug'; what: string; n?: number };
 
 /** One tick of input. Movement and aim are in world space; aim is relative to the player, in pixels. */

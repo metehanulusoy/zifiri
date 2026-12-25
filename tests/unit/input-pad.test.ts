@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ActionId } from '../../src/app/settings.ts';
 import { onAway, onMenu, rumble, watchGame } from '../../src/input/index.ts';
 import { Btn } from '../../src/sim/input.ts';
 import { testSim } from '../helpers.ts';
@@ -15,9 +16,9 @@ describe('pad', () => {
     p.pad([0.1, 0.1, 0, 0]);
     p.frames();
     expect([p.speed, p.input.device]).toEqual([0, 'keyboard']);
-    p.pad([0.6, 0, 0, -0.8]);
+    p.pad([0.57, 0, 0, -0.8]);
     p.frames(2);
-    expect(p.speed).toBeCloseTo((0.6 - 0.18) / (0.95 - 0.18), 6);
+    expect(p.speed).toBeCloseTo(0.5, 6);
     expect(p.facing).toBeCloseTo(-Math.PI / 2, 1);
     expect(p.input.device).toBe('pad');
     p.pad([0, 0, 0, 0]);
@@ -27,6 +28,25 @@ describe('pad', () => {
     p.pad([1, 0, 0, 0]);
     p.frames(30);
     expect(p.facing).toBeCloseTo(0, 6);
+  });
+
+  it('does not look away because a thumb lies on the stick', () => {
+    const p = new Desk();
+    p.pad([0, 0, 0, -1]);
+    p.frames(2);
+    p.pad([0, 0, 0.18, 0.18]);
+    p.frames(60);
+    expect(p.facing).toBeCloseTo(-Math.PI / 2, 1);
+  });
+
+  it('reaches the full speed in every direction with a worn stick', () => {
+    const p = new Desk();
+    for (let deg = 0; deg < 360; deg += 15) {
+      const a = (deg * Math.PI) / 180;
+      p.pad([Math.cos(a) * 0.91, Math.sin(a) * 0.91, 0, 0]);
+      p.frames();
+      expect(p.speed, `${deg} degrees`).toBeCloseTo(1, 6);
+    }
   });
 
   it('pulls a trigger once although it trembles', () => {
@@ -87,6 +107,60 @@ describe('pad', () => {
     expect([p.f.buttons, p.input.labelOf('fire'), p.input.labelOf('pause')]).toEqual([Btn.Fire, 'A', 'B']);
     p.pad([0, 0, 0, 0], { 1: 1 });
     expect(p.frames()).toEqual(['pause']);
+  });
+
+  describe('that the browser does not know', () => {
+    /** Triggers on the axes 2 and 5, the cross on the last two, as Linux gives an Xbox pad out. */
+    const axes = (x: number, y: number, ax: number, ay: number): number[] => [x, y, -1, ax, ay, -1, 0, 0];
+    const lay = (p: Desk, to: number[], pressed: Record<number, number> = {}): ActionId[] => {
+      p.pad(to, pressed, '045e-028e-Xbox 360 Wired Controller', '');
+      return p.frames(2);
+    };
+
+    it('waits for its first button', () => {
+      const p = new Desk();
+      const before = p.facing;
+      lay(p, axes(0, 0, 0, 0));
+      lay(p, axes(0, -1, 0, 0));
+      expect([p.input.device, p.speed, p.facing]).toEqual(['keyboard', 0, before]);
+      lay(p, axes(0, 0, 0, 0), { 2: 1 });
+      expect(p.input.device).toBe('pad');
+    });
+
+    it('is heard at once, even if the browser has not announced it', () => {
+      const p = new Desk();
+      lay(p, axes(0, 0, 0, 0));
+      // One that never came has gone, so the count says that there is none.
+      send([p.page], 'gamepaddisconnected', { gamepad: { index: 3 } });
+      p.frames(200);
+      lay(p, axes(0, 0, 0, 0), { 2: 1 });
+      expect(p.input.device).toBe('pad');
+    });
+
+    it('takes the triggers for no stick', () => {
+      const p = new Desk();
+      lay(p, axes(0, 0, 0, 0), { 2: 1 });
+      lay(p, axes(0, 0, 0, 0));
+      p.frames(60);
+      const { ax, ay } = p.f;
+      lay(p, axes(0, 0, 0, 0));
+      expect([p.f.ax, p.f.ay, p.speed]).toEqual([ax, ay, 0]);
+      lay(p, axes(0, -1, 0, 1));
+      expect(p.f.my).toBeCloseTo(-1, 6);
+      expect(p.facing).toBeCloseTo(Math.PI / 2, 1);
+      // Pulled all the way a trigger is still none.
+      lay(p, [0, 0, 1, 1, 0, 1, 0, 0]);
+      expect(p.facing).toBeCloseTo(0, 1);
+    });
+
+    it('gives a stick back that was held with the first button', () => {
+      const p = new Desk();
+      lay(p, axes(0, -1, 0, 0), { 0: 1 });
+      lay(p, axes(0, 0, 0, 0));
+      p.frames(60);
+      lay(p, axes(0, -1, 0, 0));
+      expect(p.f.my).toBeCloseTo(-1, 6);
+    });
   });
 
   it('comes and goes, and shakes only when that is wanted', () => {

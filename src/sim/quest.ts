@@ -2,8 +2,10 @@ import { DAY } from '../data/game.ts';
 import { GLARE } from '../data/player.ts';
 import { QUEST_IDS, QUESTS, STEP } from '../data/quests.ts';
 import { Ev } from './bus.ts';
+import { traces } from './quest/chain.ts';
 import { chooseEnding, lastDawn } from './quest/endings.ts';
 import { noteDeed } from './quest/notes.ts';
+import { plantDeed } from './quest/plant.ts';
 import { listen, radioDeed } from './quest/radio.ts';
 import { LOW, sleeperNear, STEPS, WON } from './quest/steps.ts';
 import { labDeed, mindSamples, openLab, sampleDeed, towerDeed } from './quest/tower.ts';
@@ -103,6 +105,7 @@ export const quest: System = {
     mindLamps(s);
   },
   on: {
+    ...traces,
     [Ev.Phase](sim, e) {
       if (sim.bus.a(e) === Part.Dawn) dawn(sim);
     },
@@ -120,5 +123,5 @@ export const quest: System = {
     },
     radio: listen,
   },
-  deeds: [noteDeed, radioDeed, towerDeed, sampleDeed, labDeed],
+  deeds: [noteDeed, radioDeed, towerDeed, sampleDeed, labDeed, plantDeed],
 };

@@ -192,7 +192,6 @@ export const makeSwitches: MakeScreen = ui => {
   };
 
   const draw = (): void => {
-    const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
     const reach = canSwitch(s, null);
     const mine = KINDS.map(k => s.structures.filter((st): st is Structure => st?.kind === k && isHome(s, st)));
     fill(list, ...mine.flatMap(some => some.map((st, i) => row(st, i + 1, some.length > 1, reach))), street(reach));
@@ -223,7 +222,6 @@ export const makeSwitches: MakeScreen = ui => {
     else if (!reach) fill(news, sign('warn'), ' ', t('why.switchFar'));
     else fill(news);
     only(news, news.childNodes.length > 0);
-    if (focus) el.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]:not([disabled])`)?.focus();
   };
 
   const live = (): void => {

@@ -1,5 +1,5 @@
 import type { SaveInfo } from '../../app/contracts.ts';
-import { GAME, type Difficulty, type Mode } from '../../data/game.ts';
+import { GAME, LEVELS, type Difficulty, type Mode } from '../../data/game.ts';
 import { t } from '../../i18n/index.ts';
 import { panel } from '../art/panel.ts';
 import { formPaper } from '../art/papers.ts';
@@ -11,7 +11,6 @@ import type { MakeScreen } from '../types.ts';
 import { chooseSlot, dailyDone, dailySeed, linkedSeed, markDaily, randomSeed, SLOTS, startNew } from './start.ts';
 
 const MODES: readonly Mode[] = ['story', 'endless', 'daily', 'custom'];
-const LEVELS: readonly Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
 
 /** Limits of the custom game: what each slider multiplies. */
 const RULES = [
@@ -32,6 +31,7 @@ export const makeNewGame: MakeScreen = (ui, data) => {
   let saves: (SaveInfo | null)[] = [];
   const custom = { count: 1, speed: 1, loot: 1, night: 1 };
   const today = dailySeed(new Date());
+  const listed = (): Promise<(SaveInfo | null)[]> => ui.app.saves.list().catch(() => []);
 
   const modes = tickGroup(
     'mode',
@@ -114,6 +114,15 @@ export const makeNewGame: MakeScreen = (ui, data) => {
   const start = async (): Promise<void> => {
     if (go.getAttribute('aria-busy') === 'true') return;
     go.setAttribute('aria-busy', 'true');
+    const now = await listed();
+    if (now[slot] && !saves[slot]) {
+      // Another tab has begun a game here since. Nobody loses one without having seen the warning.
+      go.removeAttribute('aria-busy');
+      saves = now;
+      drawPlaces();
+      update();
+      return;
+    }
     const daily = mode === 'daily';
     if (daily) markDaily(today);
     await startNew(
@@ -142,7 +151,6 @@ export const makeNewGame: MakeScreen = (ui, data) => {
             slot = i;
             drawPlaces();
             update();
-            places.querySelector<HTMLElement>(`[data-key="place-${i}"]`)?.focus();
           },
           {
             kind: 'paper',
@@ -212,15 +220,11 @@ export const makeNewGame: MakeScreen = (ui, data) => {
   });
   drawPlaces();
   update();
-  if (ui.app.saves.available)
-    void ui.app.saves
-      .list()
-      .catch(() => [])
-      .then(list => {
-        saves = list;
-        if (want < 0) slot = chooseSlot(list).free;
-        drawPlaces();
-        update();
-      });
+  void listed().then(list => {
+    saves = list;
+    if (want < 0) slot = chooseSlot(list).free;
+    drawPlaces();
+    update();
+  });
   return { el };
 };

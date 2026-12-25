@@ -8,7 +8,7 @@ import { Btn, idleInput } from '../../src/sim/input.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { MAX_ZOMBIES, SAVE_VERSION, type GameState } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
-import { TILE } from '../../src/world/grid.ts';
+import { TILE, TOWN_PLAN } from '../../src/world/grid.ts';
 import { HOUSE, order, place, run, testSim, testWorld } from '../helpers.ts';
 
 type Loose = Record<string, unknown>;
@@ -217,6 +217,20 @@ describe('saved game', () => {
     expect(lifted.base.resting).toEqual([]);
     expect(lifted.night.calm).toBe(false);
     expect(lifted.player.slots).toEqual(s.player.slots);
+  });
+
+  it('lifts a game of version 1 and leaves it in its own town', () => {
+    const s = loose();
+    const old = { ...s, version: 1 } as Loose;
+    const without = (v: object, ...keys: string[]): Loose =>
+      Object.fromEntries(Object.entries(v).filter(([k]) => !keys.includes(k)));
+    const bare = { ...without(old, 'town', 'harm'), night: without(s.night, 'trail') };
+    expect(() => validate(bare)).toThrow();
+
+    const lifted = unpack(pack(bare as unknown as GameState)) as GameState;
+    expect(lifted).toMatchObject({ version: SAVE_VERSION, town: 1, harm: 1 });
+    expect(lifted.night.trail).toEqual({ x: s.player.x, y: s.player.y });
+    expect(s.town).toBe(TOWN_PLAN);
   });
 
   it('knows the way up from every version there ever was', () => {

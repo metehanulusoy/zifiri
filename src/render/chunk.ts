@@ -20,7 +20,22 @@ export interface Chunk {
   upZ: Uint8Array | null;
   upId: Uint8Array | null;
   used: number;
+  /** Painted to the end; and whether the world has changed since. */
+  ready: boolean;
   stale: boolean;
+}
+
+export function blank(): Chunk {
+  return {
+    C: new Uint32Array(CHUNK * CHUNK),
+    Z: new Uint8Array(CHUNK * CHUNK),
+    upC: null,
+    upZ: null,
+    upId: null,
+    used: 0,
+    ready: false,
+    stale: false,
+  };
 }
 
 export interface Placed {
@@ -96,10 +111,11 @@ export function merge(P: Plot, C: Uint32Array, Z: Uint8Array): void {
   }
 }
 
-export function roofLayer(P: Plot, chunk: Chunk, old: Chunk | undefined, buildings: Building[]): void {
-  const C = old?.upC ?? new Uint32Array(CHUNK * CHUNK);
-  const Z = old?.upZ ?? new Uint8Array(CHUNK * CHUNK);
-  const I = old?.upId ?? new Uint8Array(CHUNK * CHUNK);
+export function roofLayer(P: Plot, chunk: Chunk, buildings: Building[]): void {
+  const C = chunk.upC ?? new Uint32Array(CHUNK * CHUNK);
+  const Z = chunk.upZ ?? new Uint8Array(CHUNK * CHUNK);
+  const I = chunk.upId ?? new Uint8Array(CHUNK * CHUNK);
+  chunk.upC = chunk.upZ = chunk.upId = null;
   C.fill(0);
   let any = false;
   let last = 0;

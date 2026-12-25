@@ -25,7 +25,7 @@ export const outdoors: Record<keyof typeof reference, string> = {
   'say.truckDark': 'The headlights have drained the battery.',
   'say.truckDied': 'Smoke pours from under the hood. It is not going anywhere without repairs.',
   'say.truckBroken': 'The engine is still smoking. Bring metal and patch it up.',
-  'say.armsFull': 'You cannot ride with somebody in your arms.',
+  'say.armsFull': 'You cannot ride with somebody on your back.',
   'say.noRoom': 'No room to open a door. Move it a little.',
   'say.fell': 'Off you go, over the handlebars. Sore knees, nothing broken.',
 

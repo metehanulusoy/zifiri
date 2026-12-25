@@ -67,7 +67,9 @@ export async function update(save?: () => Promise<unknown>): Promise<void> {
 /** Started from the home screen or as an installed app. */
 export function isInstalled(): boolean {
   const { standalone } = navigator as { standalone?: boolean };
-  return standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const shown = (mode: string): boolean => matchMedia(`(display-mode: ${mode})`).matches;
+  // A page in a tab counts as "fullscreen" too, once it has filled the screen by itself.
+  return standalone === true || shown('standalone') || (shown('fullscreen') && !document.fullscreenElement);
 }
 
 /**

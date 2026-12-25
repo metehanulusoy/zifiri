@@ -156,7 +156,7 @@ export const items: System = {
       if (!inRange(i, p.slots) || p.mode === 'dead') return;
       const stack = p.slots[i];
       if (!stack) return;
-      const k = Math.max(1, Math.min(stack.n, Math.floor(n ?? stack.n)));
+      const k = Math.max(1, Math.min(stack.n, Math.floor(n ?? stack.n) || 1));
       const at = inFront(sim, HANDS.candleGap);
       steadyHands(sim, i);
       if (k < stack.n) {

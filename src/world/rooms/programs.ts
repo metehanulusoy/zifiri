@@ -1,6 +1,6 @@
 import type { Rng } from '../../core/rng.ts';
 import type { ContainerKind } from '../../data/loot-def.ts';
-import type { Building, RoomKind } from '../grid.ts';
+import { TOWN_PLAN, type Building, type RoomKind } from '../grid.ts';
 
 /** A room somebody would want in a building of this kind. */
 export interface Wish {
@@ -19,9 +19,11 @@ export interface Wish {
 
 /**
  * How the floor is cut. `front`: one big room at the street, small ones behind it. `end`: a big hall with
- * a strip of rooms at one end. `cross`: two rows of rooms. `corridor`: rooms on both sides of a passage.
+ * a strip of rooms at one end. `wing`: as `end`, but between hall and strip lie a room at the street and two
+ * behind it that never see a window: the first three of `rest`. `cross`: two rows of rooms. `corridor`:
+ * rooms on both sides of a passage.
  */
-export type Form = 'front' | 'end' | 'cross' | 'corridor';
+export type Form = 'front' | 'end' | 'wing' | 'cross' | 'corridor';
 
 export interface Program {
   main: Wish;
@@ -67,7 +69,7 @@ const make = (main: Wish, rest: Wish[], more: Wish[], forms: Form[], need: Conta
 const trade = (role: string, rest: Wish[], need: ContainerKind[], more: Wish[] = [STOCK, OFFICE]): Program =>
   make(shop(role), rest, more, ['front', 'front', 'end'], need);
 
-const PROGRAMS: Record<string, (rng: Rng) => Program> = {
+const PROGRAMS: Record<string, (rng: Rng, plan: number) => Program> = {
   station: () =>
     make(
       wish('garage', 'station', 40, 4, 0.2, 6),
@@ -216,20 +218,34 @@ const PROGRAMS: Record<string, (rng: Rng) => Program> = {
       ['medicine', 'hospitalCart', 'labCabinet', 'locker'],
     );
   },
-  teaFactory: () =>
-    make(
-      wish('workshop', 'tea', 200, 5, 0.2, 8),
+  teaFactory: (_rng, plan) => {
+    const main = wish('workshop', 'tea', 200, 5, 0.2, 8);
+    const store = wish('storage', 'teaStore', 30, 3, -1.5, 0);
+    const changing = wish('hall', 'changing', 14, 2, 0, 0);
+    // The factory of the first edition had one hall for everything.
+    if (plan < 2)
+      return make(
+        main,
+        [store, OFFICE, changing, BATH, wish('kitchen', 'mess', 14, 3, 0.8, -1)],
+        [STOCK, OFFICE],
+        ['end'],
+        ['machine', 'teaSacks', 'desk', 'locker'],
+      );
+    return make(
+      main,
       [
-        wish('storage', 'teaStore', 30, 3, -1.5, 0),
+        wish('workshop', 'teaLab', 36, 3, 1, -3),
+        wish('storage', 'oxidation', 40, 3, -4, -30),
+        store,
         OFFICE,
-        wish('hall', 'changing', 14, 2, 0, 0),
+        changing,
         BATH,
-        wish('kitchen', 'mess', 14, 3, 0.8, -1),
       ],
       [STOCK, OFFICE],
-      ['end'],
-      ['machine', 'teaSacks', 'desk', 'locker'],
-    ),
+      ['wing'],
+      ['labCabinet', 'machine', 'teaSacks', 'desk', 'locker'],
+    );
+  },
   workshop: () =>
     make(
       wish('workshop', 'repair', 80, 4, 0.4, 8),
@@ -374,9 +390,9 @@ const TRADES: Readonly<Record<string, string>> = {
   'PİDE SALONU': 'pide',
 };
 
-export function programFor(b: Building, rng: Rng): Program {
+export function programFor(b: Building, rng: Rng, plan: number = TOWN_PLAN): Program {
   const board = b.signs.find(s => TRADES[s.text] !== undefined);
-  return (PROGRAMS[board ? TRADES[board.text] : b.kind] ?? PROGRAMS[b.kind] ?? ANY)(rng);
+  return (PROGRAMS[board ? TRADES[board.text] : b.kind] ?? PROGRAMS[b.kind] ?? ANY)(rng, plan);
 }
 
 /** What a one-room building of a kind that normally has a corridor consists of. */

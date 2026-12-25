@@ -169,6 +169,8 @@ function photo(world: World, b: Building, turn: number, open: boolean): Surface 
     haze: 40,
     fog: 0,
     fogColor: [150, 160, 180],
+    reach: 240,
+    veil: 0,
     flash: 0,
     wet: 0,
     snow: 0,

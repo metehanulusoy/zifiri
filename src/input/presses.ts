@@ -36,6 +36,12 @@ export class Presses {
     return out;
   }
 
+  /** A step in which nothing new begins: only what was held before goes on. */
+  still(held: number): number {
+    this.sent &= held;
+    return this.sent;
+  }
+
   /** A step in which nothing is pressed. */
   rest(): void {
     this.sent = 0;

@@ -50,6 +50,7 @@ describe('share card', () => {
     const s = lost(x => {
       x.over = 'won';
       x.ending = 'cure';
+      x.day = 11;
       x.report = Array.from({ length: 10 }, (_, i) => ({
         day: i + 1,
         kills: 0,
@@ -59,7 +60,7 @@ describe('share card', () => {
         searched: 0,
       }));
     });
-    expect(factsOf(s)).toMatchObject({ won: true, title: 'Panzehir', line: '10 gece dayandın.' });
+    expect(factsOf(s)).toMatchObject({ won: true, day: 10, title: 'Panzehir', line: '10 gece dayandın.' });
   });
 
   it('breaks lines at spaces and never in a word', () => {

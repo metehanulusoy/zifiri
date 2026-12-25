@@ -24,7 +24,7 @@ export const outdoors = {
   'say.truckDark': 'Farlar kamyonetin aküsünü bitirdi.',
   'say.truckDied': 'Kaputtan duman çıkıyor. Onarılmadan bir yere gitmez.',
   'say.truckBroken': 'Motor hâlâ tütüyor. Metal bulup onarman gerek.',
-  'say.armsFull': 'Kucağında biri varken bisiklete binilmez.',
+  'say.armsFull': 'Sırtında biri varken bisiklete binilmez.',
   'say.noRoom': 'Kapılar açılmıyor, yer yok. Biraz ileri al.',
   'say.fell': 'Bisikletten düştün. Dizlerin sızlıyor ama kırık yok.',
 

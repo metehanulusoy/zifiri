@@ -15,6 +15,11 @@ export function strikes(sim: Sim, x0: number, y0: number, x1: number, y1: number
   return march(x0, y0, x1, y1, (a, b) => !closed(sim, edgeBetween(a, b)));
 }
 
+/** Is no wall, fence or closed door on the straight line? Trees and furniture do not count. */
+export function noWall(sim: Sim, x0: number, y0: number, x1: number, y1: number, who: WhoId): boolean {
+  return march(x0, y0, x1, y1, (a, b) => !edgeStops(sim, edgeBetween(a, b), who));
+}
+
 /** Walks from tile to tile along a short line; `pass` is asked for every border crossed. */
 function march(
   x0: number,
@@ -77,10 +82,9 @@ export function openLine(sim: Sim, x0: number, y0: number, x1: number, y1: numbe
       tile = t;
     }
     if (sim.grid.tile[t] !== 0) return false;
-    for (const side of [-1, 1]) {
-      const i = Math.floor((y + sy * side) / SUB) * SUBS + Math.floor((x + sx * side) / SUB);
-      if (solidStops(solid[i] ?? 1, who)) return false;
-    }
+    const left = Math.floor((y - sy) / SUB) * SUBS + Math.floor((x - sx) / SUB);
+    const right = Math.floor((y + sy) / SUB) * SUBS + Math.floor((x + sx) / SUB);
+    if (solidStops(solid[left] ?? 1, who) || solidStops(solid[right] ?? 1, who)) return false;
   }
   return true;
 }

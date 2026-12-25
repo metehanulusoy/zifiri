@@ -39,7 +39,7 @@ export const TOWN_PROPS = {
   woodpile: d(8, 24, 1, 'logs'),
   wheelbarrow: d(16, 8, 1),
   /** Granary on stilts, the pride of an old farmyard. */
-  serender: d(40, 40, 2),
+  serender: d(40, 40, 2, 'granary'),
   tractor: d(32, 16, 1, 'trunk'),
   trailer: d(32, 16, 1, 'crate'),
   greenhouse: d(32, 48, 1),

@@ -6,6 +6,8 @@ import { EDGE_BLOCKS, MAP, SUB, SUBS } from '../../src/world/grid.ts';
 /** Cells of half a tile along one side of the piece of ground the bot thinks about. */
 export const SPAN = 72;
 const N = SPAN * SPAN;
+/** Tiles that the piece of ground touches along one side. */
+const WIDE = SPAN / 2 + 1;
 export const NEVER = 255;
 const ABOUT_TO_FALL = 45;
 
@@ -15,6 +17,8 @@ export class Steps {
   readonly from = new Int16Array(N);
   private readonly queue = new Int16Array(N);
   private readonly free = new Uint8Array(N);
+  /** What is known about the northern and western borders of the tiles: 0 nothing yet, 1 open, 2 closed. */
+  private readonly borders = new Uint8Array(WIDE * WIDE * 2);
   private readonly who: WhoId;
   private version = -1;
   private x0 = -1;
@@ -72,14 +76,25 @@ export class Steps {
     return !st || st.hp > ABOUT_TO_FALL || EDGE_BLOCKS[edgeKind(sim.world, key)] === 1;
   }
 
-  private tile(x: number, y: number): number {
-    return ((y + this.y0) >> 1) * MAP + ((x + this.x0) >> 1);
+  /** Is the border closed between two cells that lie beside each other in different tiles? */
+  private closed(sim: Sim, x: number, y: number, nx: number, ny: number): boolean {
+    const { x0, y0, borders } = this;
+    const west = nx !== x ? 1 : 0;
+    const tx = (Math.max(x, nx) + x0) >> 1;
+    const ty = (Math.max(y, ny) + y0) >> 1;
+    const k = ((ty - (y0 >> 1)) * WIDE + tx - (x0 >> 1)) * 2 + west;
+    if (borders[k] === 0) {
+      const here = ty * MAP + tx;
+      borders[k] = this.stops(sim, edgeBetween(west ? here - 1 : here - MAP, here)) ? 2 : 1;
+    }
+    return borders[k] === 2;
   }
 
   /** `crowd` holds the steps of others: cells they stand on are no way through. */
   spread(sim: Sim, starts: readonly number[], crowd?: Uint8Array): void {
-    const { at, from, queue, free } = this;
+    const { at, from, queue, free, x0, y0 } = this;
     at.fill(NEVER);
+    this.borders.fill(0);
     let head = 0;
     let tail = 0;
     for (const i of starts) {
@@ -94,15 +109,14 @@ export class Steps {
       if (d >= NEVER) continue;
       const x = i % SPAN;
       const y = (i - x) / SPAN;
-      const t = this.tile(x, y);
       for (let k = 0; k < 4; k++) {
         const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
         const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
         if (nx < 0 || ny < 0 || nx >= SPAN || ny >= SPAN) continue;
         const j = ny * SPAN + nx;
         if (at[j] <= d || free[j] === 0 || (crowd && crowd[j] <= 1)) continue;
-        const u = this.tile(nx, ny);
-        if (u !== t && this.stops(sim, edgeBetween(t, u))) continue;
+        const crosses = (x + x0) >> 1 !== (nx + x0) >> 1 || (y + y0) >> 1 !== (ny + y0) >> 1;
+        if (crosses && this.closed(sim, x, y, nx, ny)) continue;
         at[j] = d;
         from[j] = i;
         queue[tail++] = j;

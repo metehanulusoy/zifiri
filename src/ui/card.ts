@@ -43,7 +43,8 @@ export function factsOf(s: GameState): Facts {
   if (s.oneLife && s.mode !== 'daily') mode.push(t('ui.oneLife'));
   return {
     won,
-    day: s.day,
+    // A story won ends with the day it finished, not with the dawn after it.
+    day: (won ? s.report.at(-1)?.day : undefined) ?? s.day,
     title: won ? t('ending.' + s.ending) : t('ui.result.lost'),
     mode: mode.join(', '),
     line: won ? t('ui.result.lost.d', { n: nights }) : t(deathKeys(causeOf(s)).text),

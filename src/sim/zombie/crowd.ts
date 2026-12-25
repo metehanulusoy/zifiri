@@ -19,8 +19,11 @@ const MAX_SPEED = 300;
 const MAX_SHOVE = 2.5;
 /** Rounds of pushing apart; a crowd at a door needs more than one. */
 const ROUNDS = 4;
-/** Big ones still fit through a door, if only just. */
-const DOOR = 6.5;
+/**
+ * Walls and things feel nobody as thicker than this, or one big body would close an alley for all behind it.
+ * The narrowest gap the ways lead through is half a tile, between two things that stand corner to corner.
+ */
+const SLIM = 3.9;
 
 const RADIUS = ZOMBIE_KINDS.map(k => ZOMBIES[k].radius);
 const MASS = ZOMBIE_KINDS.map(k => ZOMBIES[k].mass);
@@ -133,7 +136,7 @@ export function crowd(sim: Sim, speed: Float32Array): void {
         z.y[i] += (dy / d) * (min - d) * 0.6;
       }
     }
-    settle(sim, z.x[i], z.y[i], Math.min(r, DOOR), walker(z.kind[i]));
+    settle(sim, z.x[i], z.y[i], Math.min(r, SLIM), walker(z.kind[i]));
     z.x[i] = contact.x;
     z.y[i] = contact.y;
     if ((z.flags[i] & ZFlag.Charging) !== 0) crash(sim, i);

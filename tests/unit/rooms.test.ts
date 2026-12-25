@@ -167,7 +167,7 @@ describe('the checks above', () => {
 describe('the furnished town', () => {
   let towns: World[] = [];
   beforeAll(() => {
-    towns = [1, 2, 3].map(generateTown);
+    towns = [1, 2, 3].map(seed => generateTown(seed));
   });
 
   it('has no fault in any building', () => {

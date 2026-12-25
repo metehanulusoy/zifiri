@@ -1,4 +1,4 @@
-import { createWorld, Edge, MAP, setEdge, Side, type World } from './grid.ts';
+import { createWorld, Edge, MAP, setEdge, Side, TOWN_PLAN, type World } from './grid.ts';
 import { furnishBuilding } from './rooms.ts';
 import { layCheckpoint } from './town/checkpoint.ts';
 import { dressStreets, layCommons } from './town/dress.ts';
@@ -25,9 +25,9 @@ import { layTracks } from './town/tracks.ts';
 import { layLandslide, layWilds } from './town/wilds.ts';
 import { growWoods } from './town/woods.ts';
 
-/** The whole map for a seed. The same seed gives the same map in every browser. */
-export function generateTown(seed: number): World {
-  const s = openSite(createWorld(seed));
+/** The whole map for a seed. The same seed and the same edition of the town give the same map in every browser. */
+export function generateTown(seed: number, plan = TOWN_PLAN): World {
+  const s = openSite(createWorld(seed, plan));
   // Land and ways first: everything else keeps clear of them.
   layGround(s);
   paintRegions(s);

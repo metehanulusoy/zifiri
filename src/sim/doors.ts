@@ -1,6 +1,6 @@
 import { dcos, dsin } from '../core/dmath.ts';
 import { NOISE, PLAYER } from '../data/player.ts';
-import { Edge, EDGE_IS_GLASS, EDGE_VAULT, MAP, TILE } from '../world/grid.ts';
+import { Edge, EDGE_IS_GLASS, EDGE_VAULT, MAP, TILE, WALL_T } from '../world/grid.ts';
 import { countIn } from './bag.ts';
 import { Ev } from './bus.ts';
 import { isFree } from './collide.ts';
@@ -10,7 +10,8 @@ import { withinReach } from './interact.ts';
 import { From, makeNoise } from './noise.ts';
 import { say } from './say.ts';
 import type { Deed, Sim, System } from './sim.ts';
-import type { Focus } from './state.ts';
+import type { Focus, Vehicle } from './state.ts';
+import { distanceTo } from './vehicle/body.ts';
 
 const OPENS: Partial<Record<number, number>> = {
   [Edge.Door]: Edge.DoorOpen,
@@ -60,11 +61,20 @@ function together(sim: Sim, key: number): number[] {
   return keys;
 }
 
+/** Does any part of a vehicle reach into the doorway? One that is parked along the wall is not in the way. */
+function blocks(v: Vehicle, key: number): boolean {
+  const [x, y] = edgeCentre(key);
+  const north = key < TILES;
+  return [-6, 0, 6].some(k => distanceTo(v, north ? x + k : x, north ? y : y + k) < WALL_T / 2);
+}
+
+/** Does somebody or something stand in the doorway, so that the door cannot fall shut? */
 function occupied(sim: Sim, key: number): boolean {
   const [x, y] = edgeCentre(key);
-  const { player: p, zombies: z, people } = sim.s;
+  const { player: p, zombies: z, people, vehicles } = sim.s;
   const near = (ax: number, ay: number): boolean => Math.abs(ax - x) < 11 && Math.abs(ay - y) < 11;
-  if (near(p.x, p.y) || people.some(q => q.state === 'base' && near(q.x, q.y))) return true;
+  if (near(p.x, p.y) || vehicles.some(v => blocks(v, key))) return true;
+  if (people.some(q => (q.state === 'base' || q.state === 'follow') && near(q.x, q.y))) return true;
   for (let i = 0; i < z.n; i++) if (z.alive[i] === 1 && near(z.x[i], z.y[i])) return true;
   return false;
 }

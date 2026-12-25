@@ -142,8 +142,8 @@ export const generatorStop: Recipe = (sr, rng) => {
   let gap = 0.042;
   while (t < 1.3) {
     const a = Math.exp(-t * 1.5);
-    sweep(o, sr, t, 0.05, 160 - t * 50, 66, 0.022, 0.9 * a);
-    grain(o, sr, t, 0.022, 880 - t * 260, 1, 1.2 * a, rng);
+    sweep(o, sr, t, 0.05, 160 - t * 50, 66, 0.022, 0.85 * a);
+    grain(o, sr, t, 0.022, 920 - t * 260, 1, 1.35 * a, rng);
     t += gap;
     gap *= 1.17;
   }

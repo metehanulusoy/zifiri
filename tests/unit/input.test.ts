@@ -8,6 +8,7 @@ import { AIM } from '../../src/input/tuning.ts';
 import { TILT as DRAWN_TILT } from '../../src/render/bake.ts';
 import { Camera } from '../../src/render/camera.ts';
 import { Btn } from '../../src/sim/input.ts';
+import type { Player } from '../../src/sim/state.ts';
 import { testSim } from '../helpers.ts';
 import { Desk, edges, send } from './input-kit.ts';
 
@@ -30,8 +31,8 @@ describe('screen and world', () => {
   });
 
   it('rescales a stick after its dead zone', () => {
-    expect(deadzone(0.1, 0.14)).toEqual({ x: 0, y: 0 });
-    expect(deadzone(0.19, 0).x).toBeLessThan(0.02);
+    expect(deadzone(0.14, 0.18)).toEqual({ x: 0, y: 0 });
+    expect(deadzone(0.25, 0).x).toBeLessThan(0.02);
     expect(deadzone(0.6, 0.8)).toEqual({ x: expect.closeTo(0.6, 9), y: expect.closeTo(0.8, 9) });
   });
 });
@@ -114,26 +115,75 @@ describe('keyboard and mouse', () => {
     expect(p.steps(1)[0]).toBe(0);
   });
 
-  it('keeps the hands at work with one press when asked to', () => {
-    const p = new Desk({ toggleHold: true });
-    const sim = testSim();
-    watchGame(sim, false);
-    p.press('KeyE');
-    expect(edges(p.steps(3), Btn.Interact)).toBe(1);
-    sim.s.player.action = { kind: 'deed:search', id: 1, t: 0, total: 2, slot: -1 };
-    expect(p.steps(90).every(b => (b & Btn.Interact) !== 0)).toBe(true);
-    sim.s.player.action = null;
-    expect(p.steps(2)[1]).toBe(0);
-    // Doors open at once. The next press must not be swallowed.
-    p.press('KeyE');
-    p.steps(4);
-    p.press('KeyE');
-    expect(edges(p.steps(4), Btn.Interact)).toBe(1);
-    // Walking on ends the work.
-    sim.s.player.action = { kind: 'deed:search', id: 1, t: 0, total: 2, slot: -1 };
-    p.steps(2);
-    p.down('KeyD');
-    expect(p.steps(2)[1] & Btn.Interact).toBe(0);
+  describe('at work', () => {
+    const work = { kind: 'deed:search', id: 1, t: 0, total: 2, slot: -1 };
+    /** A search that has begun with one short press. */
+    const search = (settings = {}): { p: Desk; player: Player } => {
+      const p = new Desk(settings);
+      const sim = testSim();
+      watchGame(sim, false);
+      p.press('KeyE');
+      expect(edges(p.steps(3), Btn.Interact)).toBe(1);
+      sim.s.player.action = { ...work };
+      return { p, player: sim.s.player };
+    };
+    const holds = (list: number[]): boolean => list.every(b => (b & Btn.Interact) !== 0);
+
+    it('goes on after one press until it is done', () => {
+      const { p, player } = search();
+      expect(holds(p.steps(90))).toBe(true);
+      player.action = null;
+      expect(p.steps(2)[1]).toBe(0);
+      // Doors open at once. The next press must not be swallowed.
+      p.press('KeyE');
+      p.steps(4);
+      p.press('KeyE');
+      expect(edges(p.steps(4), Btn.Interact)).toBe(1);
+    });
+
+    it('ends when the feet set off and with a second press', () => {
+      const one = search();
+      one.p.steps(2);
+      one.p.down('KeyD');
+      expect(one.p.steps(2)[1] & Btn.Interact).toBe(0);
+      const two = search();
+      two.p.steps(20);
+      two.p.press('KeyE');
+      expect(two.p.steps(20).some(b => (b & Btn.Interact) !== 0)).toBe(false);
+    });
+
+    it('makes way for whatever else the hands are to do, once they are free', () => {
+      for (const [code, bit] of [
+        ['Space', Btn.Roll],
+        ['KeyR', Btn.Reload],
+      ] as const) {
+        const { p } = search();
+        p.steps(2);
+        p.press(code);
+        // One empty step in between, or the simulation would still see the hands at work.
+        expect(p.steps(3)).toEqual([0, bit, 0]);
+      }
+      const { p } = search();
+      p.steps(2);
+      p.press('Digit3');
+      p.steps(1);
+      expect(p.f.cmds).toEqual([]);
+      p.steps(1);
+      expect(p.f.cmds).toEqual([{ type: 'slot', i: 2 }]);
+      // The lamp and the camera disturb nobody.
+      const other = search();
+      for (const code of ['KeyF', 'KeyX', 'KeyC']) other.p.press(code);
+      expect(holds(other.p.steps(10))).toBe(true);
+    });
+
+    it('lasts only as long as the key is held for those who want it so', () => {
+      const { p } = search({ holdWork: true });
+      expect(p.steps(2)).toEqual([0, 0]);
+      p.down('KeyE');
+      expect(holds(p.steps(90))).toBe(true);
+      p.up('KeyE');
+      expect(p.steps(1)).toEqual([0]);
+    });
   });
 
   it('lets go when the page loses the keyboard', () => {

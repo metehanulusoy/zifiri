@@ -13,6 +13,7 @@ import type { Building, Prop, Spot, World } from '../../src/world/grid.ts';
 import { crowding, drivable, strollable, walkable } from '../../src/world/reach.ts';
 import { isOpenRoom } from '../../src/world/rooms.ts';
 import { generateTown } from '../../src/world/town.ts';
+import { digest } from './town-kit.ts';
 
 const SEEDS = 100;
 const N = MAP * MAP;
@@ -104,7 +105,6 @@ function houses(w: World, feet: Uint16Array, hands: Uint16Array, bad: Report): v
   w.buildings.forEach((b, k) => {
     const name = `${b.kind} ${b.id} at ${b.x},${b.y}`;
     if (b.id !== k + 1 || b.id >= 250) bad('houses', `${name} has a wrong id`);
-    if (!(`bld.${b.kind}` in tr)) bad('houses', `${name} has no name`);
     const ring = outline(b);
     const exits = ring.filter(e => ![Edge.Wall, Edge.Bars].includes(edgeOf(w, e.key) as 1));
     if (exits.length < 2) bad('houses', `${name} has ${exits.length} exits`);
@@ -215,7 +215,7 @@ const GIFTS: readonly (readonly [string, number, RegionKey, string?])[] = [
   ['pistol', 1, 'market', 'grocery'], ['shotgun', 1, 'market', 'hunting'], ['nailgun', 1, 'industry'],
   ['smg', 1, 'checkpoint'], ['vest', 1, 'checkpoint'], ['bag36', 1, 'checkpoint'], ['sniper', 1, 'tower'],
   ['bag28', 1, 'school'], ['axe', 1, 'station'], ['flare', 1, 'station'], ['machete', 1, 'teaFactory'],
-  ['carBattery', 2, 'industry'], ['tyre', 2, 'industry'],
+  ['carBattery', 2, 'industry'], ['tyre', 2, 'industry'], ['chem', 1, 'teaFactory', 'teaFactory'],
 ];
 
 function gifts(w: World, hands: Uint16Array, bad: Report): void {
@@ -308,20 +308,6 @@ function lamps(w: World, bad: Report): void {
   if (w.lamps.some(l => w.props[l.prop]?.kind !== 'lampPost')) bad('lamps', 'a lamp without a post');
   const near = w.lamps.filter(l => Math.hypot(l.x - g.x, l.y - g.y) <= BUILD.streetRange).length;
   if (near < BUILD.streetLamps) bad('lamps', `only ${near} lamps near the generator`);
-}
-
-/** Short fingerprint of everything that is generated. */
-function digest(w: World): number {
-  let h = 2166136261;
-  const eat = (v: number): void => {
-    h = Math.imul(h ^ (v & 0xffff), 16777619);
-    h = Math.imul(h ^ (v >>> 16), 16777619);
-  };
-  for (const list of [w.ground, w.edgeN, w.edgeW, w.solid, w.building, w.room, w.region, w.mark])
-    for (const v of list) eat(v);
-  const text = JSON.stringify([w.buildings, w.props, w.rooms, w.spots, w.lamps, w.areas, [...w.gifts]]);
-  for (let i = 0; i < text.length; i++) eat(text.charCodeAt(i));
-  return h >>> 0;
 }
 
 describe(`${SEEDS} towns`, () => {

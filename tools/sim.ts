@@ -1,8 +1,8 @@
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
-import { Worker } from 'node:worker_threads';
 import type { Difficulty } from '../src/data/game.ts';
 import { ZOMBIE_KINDS } from '../src/data/zombies.ts';
+import { playAll } from './bot/crew.ts';
 import type { Level, LightHabit } from './bot/skill.ts';
 import type { NightResult, Task } from './bot/night.ts';
 
@@ -12,7 +12,7 @@ const HELP = `Plays the nights of the story without drawing them and counts who 
 
   --days        nights of one game (10)
   --runs        games per line (40)
-  --difficulty  novice | easy | normal | hard | nightmare (normal)
+  --difficulty  easy | normal | hard | nightmare (normal)
   --skill       novice | average | expert, several with commas (average)
   --light       timed | on | off | torch, several with commas (timed)
   --from        first night to play (1)
@@ -43,36 +43,6 @@ const from = Number(v.from);
 const days = Number(v.days) - from + 1;
 const runs = Number(v.runs);
 
-/** Hands the tasks to the workers one by one, so no core waits for a long game at the end. */
-function playAll(tasks: Task[]): Promise<NightResult[][]> {
-  const out: NightResult[][] = new Array(tasks.length);
-  let next = 0;
-  let open = 0;
-  return new Promise((resolve, reject) => {
-    for (let k = 0; k < Math.min(Number(v.workers), tasks.length); k++) {
-      const worker = new Worker(new URL('./bot/worker.ts', import.meta.url));
-      let current = -1;
-      const feed = (): void => {
-        if (next === tasks.length) {
-          void worker.terminate();
-          if (open === 0) resolve(out);
-          return;
-        }
-        current = next++;
-        open++;
-        worker.postMessage(tasks[current]);
-      };
-      worker.on('message', (r: NightResult[]) => {
-        out[current] = r;
-        open--;
-        feed();
-      });
-      worker.on('error', reject);
-      feed();
-    }
-  });
-}
-
 /** In the order of By. */
 const KILLERS = ['player', 'guard', 'turret', 'wire', 'fire', 'blast'];
 
@@ -94,7 +64,7 @@ const tasks: Task[] = lines.flatMap(({ level, habit }) =>
 );
 
 const started = performance.now();
-const results = await playAll(tasks);
+const results = await playAll(tasks, Number(v.workers));
 console.log(
   `${runs} games of ${days} nights, ${v.difficulty}, budget x${v.scale}${v.each ? ', every night on its own' : ''}`,
 );

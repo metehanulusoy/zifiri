@@ -11,6 +11,7 @@ export const CONTAINERS = [
   'barrel',
   'stall',
   'container',
+  'granary',
   'cupboard',
   'drawer',
   'fridge',

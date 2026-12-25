@@ -39,6 +39,8 @@ const mood: Mood = {
   haze: 40,
   fog: when === 'fog' ? 150 : 0,
   fogColor: [150, 160, 180],
+  reach: 240,
+  veil: 0,
   flash: 0,
   wet: when === 'rain' ? 4 : 0,
   snow: when === 'snow' ? 150 : 0,

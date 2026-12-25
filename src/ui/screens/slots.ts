@@ -8,6 +8,7 @@ import { album, emptyMount, mount } from '../art/papers.ts';
 import { button, fill, h } from '../dom.ts';
 import { playTime, savedAt } from '../format.ts';
 import { caps, closeButton, screen, sign } from '../parts/bits.ts';
+import { sureButton } from '../parts/sure.ts';
 import type { MakeScreen } from '../types.ts';
 import { newestSave, resume, SLOTS } from './start.ts';
 
@@ -39,19 +40,27 @@ export const makeSlots: MakeScreen = ui => {
     at: { type: 'file', accept: '.json,.zifiri,application/json', tabindex: -1 },
   });
   let target = 0;
-  let sure = -1;
 
   const say = (key: string, warn = false): void => fill(note, warn && sign('warn'), warn && ' ', t(key));
 
   picker.addEventListener('change', () => {
     const file = picker.files?.[0];
     picker.value = '';
-    if (!file) return;
-    void saves.importFile(target, file).then(async r => {
-      await load();
-      say('ui.slots.file.' + r, r !== 'ok');
-    });
+    if (file) void take(file);
   });
+  const take = async (file: File): Promise<void> => {
+    const free = !list[target];
+    await load();
+    // Another tab has begun a game here since. Now the player sees it, and may still replace it.
+    if (free && list[target]) return;
+    const r = await saves.importFile(target, file);
+    await load();
+    say('ui.slots.file.' + r, r !== 'ok');
+  };
+  const pick = (i: number): void => {
+    target = i;
+    picker.click();
+  };
 
   const save = async (s: SaveInfo): Promise<void> => {
     const blob = await saves.exportFile(s.slot);
@@ -96,14 +105,7 @@ export const makeSlots: MakeScreen = ui => {
           'div',
           'page-acts',
           button(t('ui.slots.new'), () => ui.open('newgame', { slot: i }), { kind: 'wood', key: key('new') }),
-          button(
-            [sign('into'), t('ui.slots.import')],
-            () => {
-              target = i;
-              picker.click();
-            },
-            { kind: 'plain', key: key('import') },
-          ),
+          button([sign('into'), t('ui.slots.import')], () => pick(i), { kind: 'plain', key: key('import') }),
         ),
       );
     const words = h(
@@ -114,55 +116,56 @@ export const makeSlots: MakeScreen = ui => {
       s.oneLife && h('p', 'page-life', sign('heart'), ' ', t('ui.oneLife')),
       h('p', 'dim', h('span', 'page-long', playTime(s.playSeconds) + ', '), h('span', 'page-when', savedAt(s.at))),
     );
-    const acts =
-      sure === i
-        ? h(
-            'div',
-            { class: 'page-acts', at: { role: 'alertdialog', 'aria-label': t('ui.slots.sure', { n: s.day }) } },
-            h('p', {}, t('ui.slots.sure', { n: s.day })),
-            button(
-              [sign('trash'), t('ui.slots.yes')],
-              () => {
-                sure = -1;
-                void saves.remove(i).then(load);
-              },
-              { kind: 'red', key: key('yes') },
-            ),
-            button(t('ui.no'), () => ask(-1, key('delete')), { kind: 'tin', key: key('no'), first: true }),
-          )
-        : h(
-            'div',
-            'page-acts',
-            button(t('menu.continue'), () => void go(s), { kind: 'wood', key: key('go') }),
-            h(
-              'div',
-              'row',
-              button([sign('out'), t('ui.slots.export')], () => void save(s), {
-                kind: 'plain',
-                key: key('export'),
-              }),
-              button([sign('trash'), t('ui.slots.delete')], () => ask(i, key('no')), {
-                kind: 'plain',
-                key: key('delete'),
-              }),
-            ),
-          );
-    return h('article', { class: 'page', at: { 'aria-label': t('ui.day', { n: s.day }) } }, photo(s), words, acts);
+    const acts = h(
+      'div',
+      'page-acts',
+      button(t('menu.continue'), () => void go(s), { kind: 'wood', key: key('go') }),
+      h(
+        'div',
+        'row wrap',
+        button([sign('out'), t('ui.slots.export')], () => void save(s), { kind: 'plain', key: key('export') }),
+        sureButton(
+          ui,
+          [sign('into'), t('ui.slots.import')],
+          {
+            text: t('ui.slots.over', { n: s.day }),
+            yes: [sign('into'), t('ui.slots.choose')],
+            run: () => pick(i),
+          },
+          { kind: 'plain', key: key('import') },
+        ),
+        sureButton(
+          ui,
+          [sign('trash'), t('ui.slots.delete')],
+          {
+            text: t('ui.slots.sure', { n: s.day }),
+            yes: [sign('trash'), t('ui.slots.yes')],
+            run: () =>
+              void saves
+                .remove(i)
+                .catch(() => undefined)
+                .then(load),
+          },
+          { kind: 'plain', key: key('delete') },
+        ),
+      ),
+    );
+    return h(
+      'article',
+      { class: 'page', at: { 'aria-label': t('ui.day', { n: s.day }) }, data: { home: key('new') } },
+      photo(s),
+      words,
+      acts,
+    );
   };
 
   let list: (SaveInfo | null)[] = [];
-  const draw = (focus?: string): void => {
+  const draw = (): void =>
     fill(
       pages,
       ...Array.from({ length: SLOTS }, (_, i) => page(list[i] ?? null, i)),
       forgetsSaves() && h('p', 'pages-note', sign('warn'), ' ', t('ui.slots.forgets')),
     );
-    if (focus) pages.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
-  };
-  const ask = (i: number, focus: string): void => {
-    sure = i;
-    draw(focus);
-  };
   const load = async (): Promise<void> => {
     if (!saves.available) {
       say('menu.noStorage', true);
@@ -196,12 +199,5 @@ export const makeSlots: MakeScreen = ui => {
     const first = pages.querySelector<HTMLElement>(last ? `[data-key="go-${last.slot}"]` : '[data-key="new-0"]');
     if (first && el.isConnected && !pages.contains(document.activeElement)) first.focus({ preventScroll: true });
   });
-  return {
-    el,
-    back() {
-      if (sure < 0) return false;
-      ask(-1, `delete-${sure}`);
-      return true;
-    },
-  };
+  return { el };
 };

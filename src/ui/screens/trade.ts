@@ -94,7 +94,6 @@ export const makeTrade: MakeScreen = ui => {
 
   const update = (): void => {
     const offers = tradeOffers(s);
-    const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
     for (const i of [...give]) if (!p.slots[i]) give.delete(i);
     for (const k of [...take]) if (!offers[k]) take.delete(k);
     fill(
@@ -147,7 +146,6 @@ export const makeTrade: MakeScreen = ui => {
       }),
       goods.length === 0 && h('p', 'dim', t('ui.trade.none')),
     );
-    if (focus) el.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`)?.focus();
     weigh();
   };
 

@@ -1,5 +1,6 @@
 import type { Frame } from './frame.ts';
 import type { LightMap } from './lightmap.ts';
+import { TILT } from './bake.ts';
 import { FLAG } from './color.ts';
 import { ROUGH, SOFT } from './noise.ts';
 
@@ -35,6 +36,9 @@ export interface Mood {
   /** 0..255 fog density and its colour. */
   fog: number;
   fogColor: readonly number[];
+  /** How far the player sees in this weather, in world pixels, and how much of what lies beyond is hidden, 0..1. */
+  reach: number;
+  veil: number;
   /** 0..1 lightning flash. */
   flash: number;
   /** 0 dry to 6 flooded: how many puddles there are. */
@@ -56,6 +60,8 @@ const SNOWY = 1;
 const RIM = 2;
 const DEEP = 3;
 
+/** How much of the light of the sky a full lamp takes away, of 256. */
+const GIVE_WAY = 210;
 /** From here on lit snow gets brighter much more slowly. */
 const KNEE = 196;
 /** What a puddle gives back of the lit air above it: little on the whole, much on the crests of its ripples. */
@@ -63,6 +69,18 @@ const GLEAM = Uint8Array.from({ length: 512 }, (_, v) =>
   v < 256 ? Math.min(14, v >> 2) : Math.min(96, (v - 256) * 2),
 );
 const CREST = 256;
+const IN = FLAG.INDOOR << 24;
+/** One step brighter in all three channels at once. */
+const GREY = 0x010101;
+/** How high the mist on the ground reaches, and the fog between the player and what is far away from him. */
+const LOW = 26;
+const TALL = 85;
+/** How thick the far fog is: up to the height of a head it hides as much as it may. */
+const WALL = 285;
+/** Thick fog gets so much brighter and darker in its billows. */
+const BILLOW = 8;
+/** Squared distances are looked up in steps of this many bits. */
+const NEARER = 9;
 
 /** Turns colour + height + light into the final picture. Everything visible passes through here. */
 export class Compositor {
@@ -73,13 +91,23 @@ export class Compositor {
   private air = new Int32Array(0);
   private target: Uint32Array = new Uint32Array(0);
   private signed: Int32Array = new Int32Array(0);
-  private readonly fogOfZ = new Uint8Array(256);
+  /** Where the player stands in the picture. Fog gets thicker with the distance from there. */
+  eyeX = 0;
+  eyeY = 0;
+  /** Fog by height, close to the player and far from him, and the share of the far one by squared distance. */
+  private readonly mist = new Uint8Array(256);
+  private readonly wall = new Uint8Array(256);
+  private readonly away = new Uint16Array(4096);
+  private awayX = new Int32Array(0);
+  private awayY = new Int32Array(0);
+  /** Colour of the fog per cell of the light map, and what each strength of a lamp makes of it per channel. */
+  private tint = new Int32Array(0);
+  private readonly lit = new Int32Array(768);
   private readonly side = new Uint8Array(256);
   private readonly table = new Int32Array(256);
   private readonly extra = new Uint8Array(256);
 
   constructor() {
-    for (let z = 0; z < 256; z++) this.fogOfZ[z] = Math.round(255 * Math.exp(-z / 26));
     for (let f = 0; f < 256; f++) this.side[f] = (f & FLAG.GROUND) !== 0 ? 0 : (f & 7) << 4;
   }
 
@@ -97,6 +125,35 @@ export class Compositor {
     }
   }
 
+  /** Prepares the fog for this picture: how thick it is at every height and in every distance, and its colours. */
+  private measure(f: Frame, lm: LightMap, mood: Mood, cells: number): void {
+    const { mist, wall, away, eyeX, eyeY } = this;
+    for (let z = 0; z < 256; z++) {
+      mist[z] = mood.fog * Math.exp(-z / LOW);
+      wall[z] = Math.min(255, WALL * Math.exp(-z / TALL));
+    }
+    for (let k = 0; k < away.length; k++) {
+      const t = Math.min(1, Math.max(0, Math.sqrt(k << NEARER) / mood.reach - 0.5) / 0.6);
+      away[k] = 256 * mood.veil * t * t * (3 - 2 * t);
+    }
+    if (this.awayX.length !== f.w) this.awayX = new Int32Array(f.w);
+    if (this.awayY.length !== f.h + 256) this.awayY = new Int32Array(f.h + 256);
+    const most = (away.length << NEARER) / 2 - 1;
+    for (let x = 0; x < f.w; x++) this.awayX[x] = Math.min(most, (x - eyeX) ** 2);
+    for (let y = 0; y < f.h + 256; y++) this.awayY[y] = Math.min(most, ((y - eyeY) / TILT) ** 2);
+
+    // Lamps make the fog glow, but only where the day has left it dark.
+    const { lit } = this;
+    mood.fogColor.forEach((v, k) => {
+      for (let q = 0; q < 256; q++)
+        lit[k * 256 + q] = Math.min(255 - BILLOW, Math.max(BILLOW, v + ((q * (255 - v)) >> 9))) << (k * 8);
+    });
+    if (this.tint.length !== cells) this.tint = new Int32Array(cells);
+    const { tint } = this;
+    const { R, G, B } = lm;
+    for (let i = 0; i < cells; i++) tint[i] = lit[R[i]] | lit[256 + G[i]] | lit[512 + B[i]];
+  }
+
   /** Works out per flag byte which light table it reads and whether water or snow changes it. */
   private rules(mood: Mood, cells: number): void {
     const { HIGH, INDOOR, GROUND, GLOW, SHADE } = FLAG;
@@ -104,7 +161,8 @@ export class Compositor {
       const flat = (fl & GROUND) !== 0;
       const level = fl & 7;
       let extra = PLAIN;
-      let table: number = (fl & INDOOR) !== 0 ? TABLE.ROOM : (fl & HIGH) !== 0 ? TABLE.ROOF : TABLE.SKY;
+      const roof = !flat && (fl & HIGH) !== 0;
+      let table: number = (fl & INDOOR) !== 0 ? TABLE.ROOM : roof ? TABLE.ROOF : TABLE.SKY;
       if (fl < GLOW) {
         if (mood.snow > 0 && (fl & INDOOR) === 0) {
           if (flat ? level !== 7 : (fl & (7 | SHADE)) === 0) extra = SNOWY;
@@ -155,10 +213,12 @@ export class Compositor {
       const g = G[i];
       const b = B[i];
       if ((r | g | b) === 0) continue;
+      // The blue of the night gives way to the lamp, or every light would turn white.
+      const left = 256 - ((r * GIVE_WAY) >> 8);
       light[o] =
-        READY[(ar + ((r * share) >> 8)) | 0] |
-        (READY[(ag + ((g * share) >> 8)) | 0] << 10) |
-        (READY[(ab + ((b * share) >> 8)) | 0] << 20);
+        READY[(((ar * left) >> 8) + ((r * share) >> 8)) | 0] |
+        (READY[(((ag * left) >> 8) + ((g * share) >> 8)) | 0] << 10) |
+        (READY[(((ab * left) >> 8) + ((b * share) >> 8)) | 0] << 20);
       air[o] = ((r * haze) >> 8) | (((g * haze) >> 8) << 8) | (((b * haze) >> 8) << 16);
     }
   }
@@ -199,9 +259,10 @@ export class Compositor {
       this.places(f, lm, u0, v0);
       this.rules(mood, cells);
       this.mix(lm, mood, needLight, cells);
+      if (mood.fog > 0) this.measure(f, lm, mood, cells);
     }
     this.shade(f, mood, u0, v0, time, out, bright ? STILL : DITHER, x0, y0, x1, y1);
-    if (mood.fog > 0) this.fog(f, lm, mood, u0, v0, time, out, x0, y0, x1, y1);
+    if (mood.fog > 0) this.fog(f, u0, v0, time, x0, y0, x1, y1);
   }
 
   private shade(
@@ -283,29 +344,25 @@ export class Compositor {
     }
   }
 
-  /** Lays fog over the finished picture: thick on the ground, thin at the roofs, glowing around lamps. */
+  /**
+   * Lays fog over the finished picture: thick on the ground, thin at the roofs, glowing around lamps. What is far
+   * from the player drowns in it, and only things that shine come through. Works on what `shade` has just drawn.
+   */
   private fog(
     f: Frame,
-    lm: LightMap,
-    mood: Mood,
     u0: number,
     v0: number,
     time: number,
-    out: Uint32Array,
     x0: number,
     y0: number,
     x1: number,
     y1: number,
   ): void {
-    const { C, Z, w, stride } = f;
-    const { colOf, rowOf, fogOfZ } = this;
-    const { R, G, B } = lm;
+    const { I, Z, w, stride } = f;
+    const { colOf, rowOf, mist, wall, away, awayX, awayY, tint, signed } = this;
     const bx = ((u0 % 4) + 4) % 4;
     const by = ((v0 % 4) + 4) % 4;
     const drift = Math.floor(time * 7);
-    const [fr, fg, fb] = mood.fogColor;
-    // Lamps make the fog glow, but only where the day has left it dark.
-    const [dr, dg, db] = [255 - fr, 255 - fg, 255 - fb];
     for (let y = y0; y < y1; y++) {
       let i = f.origin + y * stride + x0;
       let o = y * w + x0;
@@ -313,39 +370,39 @@ export class Compositor {
       for (let x = x0; x < x1; x++, i++, o++) {
         const z = Z[i];
         const n = SOFT[((((y + z + v0) >> 1) & 255) << 8) | (((x + u0 + drift) >> 1) & 255)];
-        let a = (mood.fog * (96 + n) * fogOfZ[z]) >> 16;
-        // Only a breath of it finds its way under a roof.
-        if (((C[i] >>> 24) & FLAG.INDOOR) !== 0) a >>= 2;
-        a += BAYER[br | ((x + bx) & 3)];
-        a = a > 224 ? 224 : a & 0xf0;
+        const d = away[(awayX[x] + awayY[y + z]) >> NEARER];
+        let a = (mist[z] * (256 - d) * (96 + n) + wall[z] * d * (176 + (n >> 1))) >> 16;
+        const c = I[i];
+        // Only a breath of it finds its way under a roof, and what shines comes through a little.
+        if ((c & IN) !== 0) a >>= 2;
+        else if (c < 0) a = (a * 5) >> 3;
+        a = (a + BAYER[br | ((x + bx) & 3)]) >> 4;
         if (a === 0) continue;
-        const cell = rowOf[y + z + EDGE] + colOf[x + EDGE];
-        const c = out[o];
-        const r = c & 255;
-        const g = (c >>> 8) & 255;
-        const bl = (c >>> 16) & 255;
-        const r2 = r + (((fr + ((lamp(R[cell]) * dr) >> 9) - r) * a) >> 8);
-        const g2 = g + (((fg + ((lamp(G[cell]) * dg) >> 9) - g) * a) >> 8);
-        const b2 = bl + (((fb + ((lamp(B[cell]) * db) >> 9) - bl) * a) >> 8);
-        out[o] = 0xff000000 | (b2 << 16) | (g2 << 8) | r2;
+        if (a > 14) a = 14;
+        // Far away it hides nearly everything, so it shows billows of its own there.
+        const q = tint[rowOf[y + z + EDGE] + colOf[x + EDGE]] + (((n - 128) * d) >> 12) * GREY;
+        const p = signed[o];
+        const rb = ((p & 0xff00ff) * (16 - a) + (q & 0xff00ff) * a) >> 4;
+        const g = ((p & 0xff00) * (16 - a) + (q & 0xff00) * a) >> 4;
+        signed[o] = 0xff000000 | (rb & 0xff00ff) | (g & 0xff00);
       }
     }
   }
 }
 
-/** Light in the fog, at most twice the brightness of one lamp. */
-const lamp = (v: number): number => (v > 460 ? 460 : v);
-
 /** Light level to table entry: centred for the dithering, and a little over full so that white stays white. */
 const READY = Uint32Array.from({ length: 1024 }, (_, v) => (v >= 248 ? 252 : Math.max(0, v - 8)));
 const ready = (v: number): number => READY[Math.max(0, Math.min(1023, v | 0))];
+
+/** How much darker snow on the ground is by its two flags: in the shade, in a print, in both. */
+const DEPTH = [0, 58, 76, 104];
 
 /** The colour of a surface that snow may have covered. `gy` follows the height, so drifts stay on their roofs. */
 function snowed(c: number, fl: number, gx: number, gy: number, b: number, snow: number): number {
   const n = (((gy * 2) & 255) << 8) | (gx & 255);
   if (((SOFT[n] * 3 + ROUGH[n]) >> 2) + BAYER[b] - 8 >= snow) return c;
-  const shaded = (fl & FLAG.GROUND) !== 0 && (fl & FLAG.SHADE) !== 0;
-  const dim = shaded ? 58 : ROUGH[n] + BAYER[b] * 3 > 176 ? 14 : 0;
+  const deep = (fl & FLAG.GROUND) !== 0 ? DEPTH[(fl >> 3) & 3] : 0;
+  const dim = deep !== 0 ? deep : ROUGH[n] + BAYER[b] * 3 > 176 ? 14 : 0;
   return ((0xf6 - (dim >> 1)) << 16) | ((0xec - dim) << 8) | (0xe8 - dim);
 }
 

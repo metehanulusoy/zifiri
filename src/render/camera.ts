@@ -1,10 +1,24 @@
 import { TILT } from './bake.ts';
 import { GUARD } from './frame.ts';
-import { VIEW_ANGLES } from './scenery.ts';
+
+/** The eight sides from which the world can be seen. The first one shows two walls of every house. */
+export const VIEW_ANGLES = Array.from({ length: 8 }, (_, k) => ((-35 + 45 * k) * Math.PI) / 180);
+export const TURNS = VIEW_ANGLES.length;
 
 /** Length of a quarter-turn's cross-fade, seconds. */
 const TURN_TIME = 0.25;
-const TURNS = VIEW_ANGLES.length;
+
+/** Seconds for which the rim of the picture shows from where a blow came. */
+export const BLOW_TIME = 1.2;
+
+/** A blow from somebody the picture does not show. */
+export interface Blow {
+  /** Direction from the player to whoever did it, in the world. */
+  x: number;
+  y: number;
+  /** Seconds it is still shown. */
+  t: number;
+}
 
 /**
  * Looks down on the world at a slant. All drawing happens on whole pixels; the fraction that is left over
@@ -25,6 +39,8 @@ export class Camera {
   fracY = 0;
   /** 1 right after a turn, falling to 0. */
   fade = 0;
+  /** What hit the player from outside the picture, the oldest first. */
+  readonly blows: Blow[] = [];
   private x = 0;
   private y = 0;
   private leadX = 0;

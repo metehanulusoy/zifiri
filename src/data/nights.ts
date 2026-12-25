@@ -23,13 +23,15 @@ export const NIGHTS: readonly NightDef[] = [
 export const WAVES = {
   first: 8,
   warn: 8,
+  /** So many seconds before its time most of a wave sets out, to stand around the base when the horn sounds. */
+  early: 22,
   quiet: 4,
   normal: { gap: 46, ways: 2, shares: [12, 18, 22, 26, 22] },
   red: { gap: 33, ways: 5, shares: [10, 12, 14, 15, 16, 17, 16] },
   near: 460,
   far: 630,
-  /** They gather out of the light before they come. */
-  gather: 360,
+  /** Here they wait for each other before they come: out of the light, and too far away to keep anybody awake. */
+  ring: [335, 400],
   capDesktop: 300,
   capPhone: 120,
   bossWave: 5,
@@ -42,8 +44,15 @@ export const WAVES = {
   /** Whoever is further from home than this is tracked by a part of the horde. */
   awayAt: 640,
   hunters: 0.3,
+  /** A noise of his own that carries further than this shows them where he is, and so does a light in the open. */
+  trailNoise: 100,
+  /** So far around the end of the trail they look for him, and with this chance per look, ten a second, they give up. */
+  search: 110,
+  giveUp: 0.004,
   /** Closer than this at dawn they fight on; the others go home. */
   staysAt: 200,
+  /** Seconds they walk at most: houses stand in the way of some, and those lie down where they have got to. */
+  wayHome: 90,
   /** Share of the night the player must spend near the base for the night to count. */
   homeShare: 0.5,
 } as const;

@@ -8,7 +8,7 @@ import { canPay, inBase } from '../bag.ts';
 import { edgeKind, edgeStructure, TILES, tileStructure } from '../gridmap.ts';
 import { withinReach } from '../interact.ts';
 import type { Sim } from '../sim.ts';
-import type { GameState } from '../state.ts';
+import type { GameState, Structure } from '../state.ts';
 import { atHome, benchLevel, isOpenTo } from './places.ts';
 
 /** Weakest first. A better wall may go up where a weaker one stands. */
@@ -44,14 +44,24 @@ const OPEN = new Set<number>([
   Edge.Boarded,
 ]);
 
-/** Price of a structure for this household; a mechanic saves a fifth on machines. */
-export function costOf(s: GameState, kind: StructureKind): Cost {
+const MACHINES = new Set<StructureKind>(['turret', 'generator']);
+
+/** Does this household pay less for the kind today? A mechanic at home saves a fifth on machines. */
+export const isCheap = (s: GameState, kind: StructureKind): boolean => MACHINES.has(kind) && atHome(s, 'mechanic');
+
+function priceOf(kind: StructureKind, cheap: boolean): Cost {
   const { cost } = STRUCTURES[kind];
-  if ((kind !== 'turret' && kind !== 'generator') || !atHome(s, 'mechanic')) return cost;
+  if (!cheap) return cost;
   const out: Cost = {};
   for (const m of MATERIALS) if (cost[m]) out[m] = Math.round(cost[m] * PEOPLE.mechanicPrice);
   return out;
 }
+
+/** Price of a structure for this household. */
+export const costOf = (s: GameState, kind: StructureKind): Cost => priceOf(kind, isCheap(s, kind));
+
+/** What was paid for a structure that stands. Machines remember the lower price in `uses`, see `firstDay`. */
+export const paidFor = (st: Structure): Cost => priceOf(st.kind, MACHINES.has(st.kind) && st.uses > 0);
 
 /** Middle of the place where it would stand. */
 export function siteMiddle(kind: StructureKind, x: number, y: number, rot: number): { x: number; y: number } {

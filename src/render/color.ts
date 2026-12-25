@@ -7,7 +7,7 @@ import { BASE, type Color } from '../data/palette.ts';
 export const FLAG = {
   FACE: 7, // bits 0-2: which way the surface looks, see FACE below; on ground: how soon it floods
   SHADE: 8, // ground: already darkened by a shadow; elsewhere: a moving thing that no snow settles on
-  HIGH: 16, // roof or other high surface that ground lights do not reach
+  HIGH: 16, // roof or other high surface that ground lights do not reach; on ground: pressed down where snow lies
   INDOOR: 32, // lit by the indoor ambient colour
   GROUND: 64, // flat ground: takes shadows, snow and wetness
   GLOW: 128, // gives its own light, ignores darkness

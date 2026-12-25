@@ -117,6 +117,8 @@ export const SPECIAL = {
   acidRadius: 12,
   acidTime: 4,
   acidDamage: 8,
+  /** Share of it for the player's people, who see no gob coming and only step out of the puddle. */
+  acidPeople: 0.5,
   boomRadius: 48,
   boomZombie: 60,
   boomFuse: 0.8,
@@ -131,6 +133,8 @@ export const SPECIAL = {
   /** The shepherd roars when his health falls past these shares, and the fuse of the base blows. */
   roarAt: [0.75, 0.5, 0.25],
   roarWindup: 2,
+  /** A flare or a bomb this close to him breaks it off. */
+  roarBreak: 48,
   /** Seconds of a bright beam that stir and wake a sleeper. */
   beamStir: 0.6,
   beamWake: 1.5,

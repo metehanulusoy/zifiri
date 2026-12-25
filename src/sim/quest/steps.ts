@@ -5,7 +5,7 @@ import { TRUCK } from '../../data/vehicles.ts';
 import { Edge, MAP, TILE, type World } from '../../world/grid.ts';
 import { countIn, inBase } from '../bag.ts';
 import { household, isHome, midX, midY } from '../economy/places.ts';
-import { edgeCentre, edgeKind, edgeStructure } from '../gridmap.ts';
+import { edgeCentre, edgeKind, edgeStructure, WEST } from '../gridmap.ts';
 import { spotsOf } from '../happenings/place.ts';
 import type { Sim } from '../sim.ts';
 import { ZFlag, ZState, type GameState, type Person, type Structure, type Vehicle } from '../state.ts';
@@ -122,6 +122,29 @@ const shop = (sim: Sim): Point | null => {
 };
 const noShop = (sim: Sim): boolean => hiding(sim.world, 'pistol').length === 0;
 
+/** The door out of this house that is nearest to the shop, for that is where the day goes on. */
+function wayOut(sim: Sim): Point | null {
+  const { world: w, s } = sim;
+  const b = w.buildings.find(q => q.id === houseAt(w, s.player.x, s.player.y));
+  const to = shop(sim);
+  if (!b || !to) return null;
+  const rim: number[] = [];
+  for (let x = b.x; x < b.x + b.w; x++) rim.push(b.y * MAP + x, (b.y + b.l) * MAP + x);
+  for (let y = b.y; y < b.y + b.l; y++) rim.push(WEST + y * MAP + b.x, WEST + y * MAP + b.x + b.w);
+  let best: Point | null = null;
+  let score = Infinity;
+  for (const key of rim) {
+    const kind = edgeKind(w, key);
+    if (kind !== Edge.Door && kind !== Edge.DoorOpen) continue;
+    const [x, y] = edgeCentre(key);
+    const d = (x - to.x) ** 2 + (y - to.y) ** 2;
+    if (d >= score) continue;
+    score = d;
+    best = { x, y };
+  }
+  return best;
+}
+
 const waits = (p: Person): boolean => p.state === 'waiting' || p.state === 'follow' || p.state === 'carried';
 
 /** The nearest of the people still out there. */
@@ -162,7 +185,7 @@ export const STEPS: Record<QuestId, Step> = {
     when: sim => anyNear(sim.s, STEP.sleeper, () => true),
     done: sim => kills(sim.s) > 0,
   },
-  door: { done: outdoors },
+  door: { done: outdoors, target: wayOut },
   grocery: {
     skip: noShop,
     done: sim => inShop(sim) || searched(sim.s) > 0 || (outdoors(sim) && sleeperNear(sim.s)),

@@ -298,6 +298,7 @@ export const wonder: Recipe = (sr, rng) => {
       drift: 0.04,
       uneven: 0.35,
       sub: 0.35,
+      amps: [-2, -5, -8, -12, -20],
       rattle: { rate: 27, depth: 0.45 },
       env: curve([
         [0, 0],

@@ -20,7 +20,7 @@ export const Ev = {
   Died: 13, // a = Cause
   Woke: 14,
   LevelUp: 15, // a = level
-  LightSwitch: 16, // a = on
+  LightSwitch: 16, // a = on, b = 1 the great one in the hydro plant
   NoStamina: 17,
   // Bullets and blows.
   Tracer: 20, // from (x, y) to (a, b), c = weapon index
@@ -65,6 +65,7 @@ export const Ev = {
   NightWon: 65, // a = night
   RedSign: 66, // a = step 1..3
   Birds: 67, // startled birds fly up: a = how many, 0 when somebody else scared them
+  Bell: 68, // the Shepherd far away, a = stroke 1..3
   // People, vehicles and story.
   Joined: 70, // a = person
   Lost: 71, // a = person, b = 0 died, 1 left

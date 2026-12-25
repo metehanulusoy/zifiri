@@ -250,10 +250,13 @@ export class FlowField {
     return x < 0 || y < 0 || x >= this.w || y >= this.h ? FAR : this.dist[y * this.w + x];
   }
 
-  /** Next tile on the way to the goal, or -1. Prefers neighbours that need no breaking in. */
+  /**
+   * Next tile on the way to the goal, or -1. Prefers neighbours that need no breaking in.
+   * Whoever was pushed beside a piece of furniture, where nobody has room to stand, finds out again as well.
+   */
   next(src: FlowSource, tx: number, ty: number): number {
     const here = this.at(tx, ty);
-    if (here === FAR || here === 0) return -1;
+    if (here === 0) return -1;
     const t = ty * MAP + tx;
     let best = -1;
     let cost = here;

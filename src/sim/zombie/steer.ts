@@ -56,6 +56,13 @@ function setPoint(sim: Sim, i: number, x: number, y: number): void {
   z.gy[i] = y;
 }
 
+/** Stays where it is and lets go of whatever it was about to break. */
+export function halt(sim: Sim, i: number): void {
+  const { zombies: z } = sim.s;
+  z.goal[i] = 0;
+  setPoint(sim, i, z.x[i], z.y[i]);
+}
+
 /** Shuffles about while others are busy at the only way in. */
 function mill(sim: Sim, i: number): void {
   const { zombies: z } = sim.s;

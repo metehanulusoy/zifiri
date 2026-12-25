@@ -27,7 +27,8 @@ export const DAY = {
   sleepSpeed: 4,
 } as const;
 
-export type Difficulty = 'easy' | 'normal' | 'hard' | 'nightmare';
+export const LEVELS = ['easy', 'normal', 'hard', 'nightmare'] as const;
+export type Difficulty = (typeof LEVELS)[number];
 export type Mode = 'story' | 'endless' | 'daily' | 'custom';
 
 export interface DifficultyDef {
@@ -45,3 +46,6 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
   hard: { budget: 1.1, harm: 1.1, buildSpeed: 1, loot: 0.95 },
   nightmare: { budget: 1.2, harm: 1.2, buildSpeed: 1, loot: 0.9 },
 };
+
+/** Whoever wants help takes only a share of every blow, counted in tenths. */
+export const HARM = { least: 0.5, parts: 10 } as const;

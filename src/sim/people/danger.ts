@@ -1,17 +1,24 @@
-import { datan2 } from '../../core/dmath.ts';
+import { datan2, dcos, dsin, PI, TAU } from '../../core/dmath.ts';
 import { TICKS } from '../../data/game.ts';
 import { PACE, SHOVED, WATCH } from '../../data/who.ts';
 import { LIGHT_RULE, ZOMBIES, ZOMBIE_KINDS } from '../../data/zombies.ts';
 import { sees } from '../../world/cast.ts';
 import { EDGE_BLOCKS } from '../../world/grid.ts';
 import { HitKind } from '../bus.ts';
+import { contact, isFree, settle } from '../collide.ts';
+import { Who } from '../gridmap.ts';
 import { By, hurtZombie } from '../hurt.ts';
 import { lightAt } from '../light.ts';
+import { openLine } from '../reach.ts';
 import type { Sim } from '../sim.ts';
 import { ZState, type Person } from '../state.ts';
+import { DT } from '../time.ts';
 import type { Hearth, Mind } from './mind.ts';
 import { buildingAt } from './roster.ts';
-import { walkTo } from './walk.ts';
+import { paceOf, walkTo } from './walk.ts';
+
+/** Pixels everybody keeps between himself and acid on the floor. */
+const SHUN = 20;
 
 /** Can it come at him without breaking anything first: in the same house, or with nothing but air between them? */
 function isLoose(sim: Sim, p: Person, i: number): boolean {
@@ -141,6 +148,43 @@ function raider(sim: Sim, h: Hearth, p: Person): number {
     best = i;
   }
   return best;
+}
+
+/** Is there acid on the floor within so many pixels of this spot? */
+const isWet = (sim: Sim, x: number, y: number, range: number): boolean =>
+  sim.s.patches.some(q => q.kind === 'acid' && (q.x - x) ** 2 + (q.y - y) ** 2 < (q.radius + range) ** 2);
+
+/** The nearest dry place in the same room, first of all behind his back. */
+function dryPlace(sim: Sim, p: Person): { x: number; y: number } | null {
+  const house = buildingAt(sim.world, p.x, p.y);
+  for (let r = 8; r <= 40; r += 4)
+    for (let k = 0; k < 12; k++) {
+      const a = p.angle + PI + (((k + 1) >> 1) * (k % 2 === 0 ? -TAU : TAU)) / 12;
+      const x = p.x + dcos(a) * r;
+      const y = p.y + dsin(a) * r;
+      if (isWet(sim, x, y, PACE.radius) || buildingAt(sim.world, x, y) !== house) continue;
+      if (isFree(sim, x, y, PACE.radius, Who.Friend) && openLine(sim, p.x, p.y, x, y, Who.Friend, PACE.radius))
+        return { x, y };
+    }
+  return null;
+}
+
+/**
+ * Acid on the floor: he steps out of it with his eyes where they were, and waits there until it has dried up.
+ * Returns false when there is none near him.
+ */
+export function leaveAcid(sim: Sim, p: Person, m: Mind): boolean {
+  if (m.through || !isWet(sim, p.x, p.y, SHUN)) return false;
+  if (m.doing !== 'guard') m.doing = 'stand';
+  if (!isWet(sim, p.x, p.y, PACE.radius)) return true;
+  const at = dryPlace(sim, p);
+  if (!at) return false;
+  const d = Math.sqrt((at.x - p.x) ** 2 + (at.y - p.y) ** 2);
+  const step = Math.min(1, (paceOf(p, true) * DT) / d);
+  settle(sim, p.x + (at.x - p.x) * step, p.y + (at.y - p.y) * step, PACE.radius, Who.Friend);
+  p.x = contact.x;
+  p.y = contact.y;
+  return true;
 }
 
 /** They are in: a guard looks for a place from where he can shoot at the nearest one, out of its reach. */

@@ -1,14 +1,16 @@
+import { hash2f } from '../core/rng.ts';
 import { FIRELIGHT, LIGHTS } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
 import { ZOMBIE_KINDS } from '../data/zombies.ts';
 import { castRay } from '../world/cast.ts';
 import { Edge, EDGE_OPAQUE, MAP, TILE, type Building, type World } from '../world/grid.ts';
 import { hasSkill } from '../sim/bag.ts';
-import { collectLamps } from '../sim/light.ts';
+import { collectLamps, LAMP_KEY } from '../sim/light.ts';
 import type { Sim } from '../sim/sim.ts';
-import { ZState } from '../sim/state.ts';
+import { ZState, type GameState } from '../sim/state.ts';
 import { daylight } from '../sim/time.ts';
 import type { Camera } from './camera.ts';
+import { Flares } from './flares.ts';
 import { ruleFall, type Light, type LightMap, type RayCaster } from './lightmap.ts';
 import { sideLine } from './walls.ts';
 
@@ -20,7 +22,20 @@ export interface Glow {
   color: readonly number[];
 }
 
-/** A light that burns for an instant: a shot, a blast. */
+/** A gun that was fired just now: what is left of its flash, and the glow that stays while the firing goes on. */
+interface Gun {
+  mine: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  since: number;
+  flash: number;
+  glow: number;
+  /** How strong the glow may become. */
+  most: number;
+}
+
+/** The light of a blast. A soft one swells up and sinks again instead of flaring. */
 interface Flash {
   x: number;
   y: number;
@@ -28,10 +43,29 @@ interface Flash {
   color: readonly number[];
   t: number;
   total: number;
+  soft: boolean;
 }
+
+/** Strength of the glow over rapid fire. */
+const STEADY = 0.55;
+/** Strength of light that must not flash: even on snow it changes the picture by less than a tenth. */
+const SOFT = 0.2;
+const SWELL = 1.4;
+/** Shots that follow each other within so many seconds burn as one glow. */
+const QUICK = 0.5;
+/** Guards who stand closer together than this share one glow. */
+const SIDE_BY_SIDE = 40;
+/** Seconds one shot lights the street. */
+const SHOT_TIME = 0.1;
+/** Numbers for lights that blink by themselves; street lamps go by their prop. */
+const BOLT = -1;
+const DIP = -2;
 
 const SHOT = [255, 206, 130] as const;
 const SIGN = [255, 176, 112] as const;
+const DAMP = [225, 214, 170] as const;
+/** Share of street lamps with a dying cell in them. */
+const SPUTTER = 0.16;
 const BOOMER = ZOMBIE_KINDS.indexOf('boomer');
 const SHEPHERD = ZOMBIE_KINDS.indexOf('shepherd');
 
@@ -95,38 +129,78 @@ export class Lights {
     cosInner: -2,
     shadows: true,
     high: false,
+    most: false,
     fall: null,
   };
   private room: Opening[] = [];
   private roomId = 0;
   private roomVersion = -1;
-  /** Light of the player's gun: when it was fired last, and whether it burns on instead of flickering. */
-  private readonly gun = { x: 0, y: 0, radius: 0, since: 9, steady: false };
+  private readonly guns: Gun[] = [];
+  readonly flares = new Flares();
   /** True when lamps can be seen at all: at night, at dusk or indoors. */
   needed = false;
 
   flash(x: number, y: number, radius: number, color: readonly number[], seconds: number): void {
-    this.flashes.push({ x, y, radius, color, t: seconds, total: seconds });
+    const soft = !this.flares.ask();
+    this.flashes.push({ x, y, radius, color, t: 0, total: soft ? SWELL : seconds, soft });
   }
 
   /**
-   * A shot lights the street for a moment. From the second quick shot on the glow stays, weaker, until the
-   * firing stops: large areas must never flicker more than twice a second.
+   * A shot lights the street for a moment. From the second quick shot on a glow stays, weaker, until the firing
+   * stops. What `burns` has no single shots.
    */
-  muzzle(x: number, y: number, radius: number, calm: boolean): void {
-    const { gun } = this;
-    gun.steady = calm || gun.since < 0.55;
-    gun.x = x;
-    gun.y = y;
-    gun.radius = radius;
+  muzzle(x: number, y: number, radius: number, mine: boolean, burns = false): void {
+    const { guns, flares } = this;
+    const near = (g: Gun): boolean => (g.x - x) ** 2 + (g.y - y) ** 2 < SIDE_BY_SIDE * SIDE_BY_SIDE;
+    let gun = guns.find(g => g.mine === mine && (mine || near(g)));
+    if (!gun) guns.push((gun = { mine, x, y, radius, since: 9, flash: 0, glow: 0, most: 0 }));
+    const late = gun.since > QUICK;
+    if (late && !burns && flares.ask(QUICK)) {
+      gun.flash = 1;
+      gun.most = 0;
+    } else if (late || gun.glow <= 0) gun.most = flares.ask() ? STEADY : SOFT;
+    // The player runs while he fires. A guard stands, and his glow must not jump to the one beside him.
+    if (mine || late) {
+      gun.x = x;
+      gun.y = y;
+      gun.radius = radius;
+    }
     gun.since = 0;
   }
 
-  private shots(lm: LightMap, cam: Camera, cast: RayCaster, dt: number): void {
-    const { gun } = this;
-    const power = gun.steady ? 0.55 * Math.min(1, (0.5 - gun.since) / 0.16) : 1 - gun.since / 0.1;
-    gun.since += dt;
-    if (power > 0) this.lay(lm, cam, cast, gun.x, gun.y, gun.radius, SHOT, power);
+  /** Whether the lightning of this moment may light up the picture. */
+  lightning(s: GameState): boolean {
+    return this.flares.blink(BOLT, s.sky.flash > 0);
+  }
+
+  /** The light of shots and blasts. The soft ones come last and show only where they are stronger than the rest. */
+  private bursts(lm: LightMap, cam: Camera, cast: RayCaster, soft: boolean): void {
+    for (const g of this.guns) {
+      const power = soft ? g.glow : g.flash;
+      if (power > 0) this.lay(lm, cam, cast, g.x, g.y, g.radius, SHOT, power, true, false, soft);
+    }
+    for (const f of this.flashes) {
+      if (f.soft !== soft) continue;
+      const k = f.t / f.total;
+      const power = soft ? SOFT * Math.sin(Math.PI * k) : 1 - k;
+      this.lay(lm, cam, cast, f.x, f.y, f.radius, f.color, power, f.radius > 60, false, soft);
+      if (f.radius > 200 && !soft) this.lay(lm, cam, null, f.x, f.y, f.radius, f.color, power * 0.7, false, true);
+    }
+  }
+
+  private burn(dt: number): void {
+    const { guns, flashes } = this;
+    for (let i = guns.length - 1; i >= 0; i--) {
+      const g = guns[i];
+      g.flash -= dt / SHOT_TIME;
+      const goal = g.since < QUICK ? g.most : 0;
+      // A soft glow takes its time, both ways.
+      const step = dt * (g.most > SOFT ? 4 : 0.6);
+      g.glow = goal > g.glow ? Math.min(goal, g.glow + step * 2) : Math.max(goal, g.glow - step);
+      if ((g.since += dt) > 1) guns.splice(i, 1);
+    }
+    for (let i = flashes.length - 1; i >= 0; i--)
+      if ((flashes[i].t += dt) >= flashes[i].total) flashes.splice(i, 1);
   }
 
   private lay(
@@ -140,6 +214,7 @@ export class Lights {
     power: number,
     shadows = true,
     high = false,
+    most = false,
   ): void {
     if (!cam.sees(x, y, 60 + radius, radius)) {
       // `sees` caps its reach; big lights are checked by their real size.
@@ -157,8 +232,9 @@ export class Lights {
     l.cosOuter = l.cosInner = -2;
     l.shadows = shadows;
     l.high = high;
+    l.most = most;
     lm.add(l, cast);
-    l.high = false;
+    l.high = l.most = false;
   }
 
   /** `inside` is the building the player stands in, 0 outdoors. */
@@ -176,53 +252,13 @@ export class Lights {
     const { player: p, zombies: z } = s;
     const day = daylight(s);
     const cast: RayCaster = (x, y, dx, dy, max) => castRay(world, x, y, dx, dy, max, EDGE_OPAQUE);
-    this.needed = day < 1 || inside !== 0 || this.flashes.length > 0 || this.gun.since < 0.5;
-    for (let i = this.flashes.length - 1; i >= 0; i--) {
-      const f = this.flashes[i];
-      this.lay(lm, cam, cast, f.x, f.y, f.radius, f.color, f.t / f.total, f.radius > 60);
-      if (f.radius > 200) this.lay(lm, cam, null, f.x, f.y, f.radius, f.color, (f.t / f.total) * 0.7, false, true);
-      f.t -= dt;
-      if (f.t <= 0) this.flashes.splice(i, 1);
-    }
+    this.needed = day < 1 || inside !== 0 || this.flashes.length > 0 || this.guns.length > 0;
     if (!this.needed) return;
-    this.shots(lm, cam, cast, dt);
-
-    const { list, n } = collectLamps(sim);
-    const l = this.one;
-    for (let k = 0; k < n; k++) {
-      const lamp = list[k];
-      const def = LIGHTS[lamp.kind];
-      const fire = FIRELIGHT.kinds.includes(lamp.kind);
-      const beat = calm ? 0 : Math.sin(time * 11 + k * 7) * 0.5 + Math.sin(time * 17.3 + k * 3) * 0.5;
-      // Before the fuse goes the lamps dip about three times in two seconds, no faster.
-      const dip = s.story.flags.flicker === 1 && !fire && !calm && (time * 1.5) % 1 < 0.2;
-      const weak = dip ? 0.4 : 1;
-      l.x = lamp.x;
-      l.y = lamp.y;
-      // Exactly the reach and the fading of the rule, so that what looks bright is bright.
-      l.radius = lamp.range * (fire ? 1 + beat * 0.02 : 1);
-      l.fall = ruleFall(def.peak);
-      // Fire is warm to look at, but stays below the brightness of anything that slows the dead down.
-      const power = (fire ? 1.32 + beat * 0.06 : 1) * weak * lamp.glow * (1 - day * 0.55);
-      l.r = def.color[0] * power;
-      l.g = def.color[1] * power;
-      l.b = def.color[2] * power;
-      l.dirX = lamp.dx;
-      l.dirY = lamp.dy;
-      l.cosOuter = lamp.cos;
-      l.cosInner = lamp.cos > -1 ? lamp.cos + (1 - lamp.cos) * 0.15 : -2;
-      l.shadows = true;
-      const sx = cam.sx(l.x, l.y);
-      const sy = cam.sy(l.x, l.y);
-      if (sx < -l.radius || sx > cam.w + l.radius || sy < -l.radius || sy > cam.h + l.radius) {
-        l.fall = null;
-        continue;
-      }
-      lm.add(l, cast);
-      l.fall = null;
-      // The lamp itself throws a small halo, so its post is not a black stick.
-      if (lamp.cos > -1) this.lay(lm, cam, null, lamp.x, lamp.y, 30, def.color, 0.4 * power, false);
-    }
+    // Fires first: of them only the strongest counts at a place, and everything after them adds up.
+    this.lamps(lm, cam, sim, cast, time, calm, true);
+    this.bursts(lm, cam, cast, false);
+    this.lamps(lm, cam, sim, cast, time, calm, false);
+    if (day < 0.25 && !calm) this.dying(lm, cam, sim, cast, time);
 
     // The player always makes out what is close, and indoors everything in plain sight.
     if (inside !== 0) {
@@ -249,6 +285,70 @@ export class Lights {
       for (const r of world.rooms)
         if (r.building === b.id)
           this.lay(lm, cam, cast, (r.x + r.w / 2) * TILE, (r.y + r.l / 2) * TILE, 90, [120, 100, 66], 0.75);
+    }
+    this.bursts(lm, cam, cast, true);
+    this.burn(dt);
+  }
+
+  /** Street lamps with a dying cell: dark for a long time, then two blinks. */
+  private dying(lm: LightMap, cam: Camera, sim: Sim, cast: RayCaster, time: number): void {
+    const { s, world } = sim;
+    for (const l of world.lamps) {
+      if (hash2f(l.prop, 3, 5) > SPUTTER || s.edits.get(LAMP_KEY + l.prop) === 1) continue;
+      const t = (time + hash2f(l.prop, 9, 5) * 30) % 13;
+      const lit = (t < 0.16 || (t > 0.7 && t < 1.5)) && cam.sees(l.x, l.y, 60, 60);
+      if (this.flares.blink(l.prop, lit)) this.lay(lm, cam, cast, l.x, l.y, 62, DAMP, 2);
+    }
+  }
+
+  /**
+   * All fires or all electric lamps, as the rules see them. However many fires burn together, they never look as
+   * bright as a floodlight, because the dead do not slow down in their light either.
+   */
+  private lamps(
+    lm: LightMap,
+    cam: Camera,
+    sim: Sim,
+    cast: RayCaster,
+    time: number,
+    calm: boolean,
+    fire: boolean,
+  ): void {
+    const { s } = sim;
+    const day = daylight(s);
+    const { list, n } = collectLamps(sim);
+    const l = this.one;
+    // Before the fuse goes the lamps dip about three times in two seconds.
+    const dip = !fire && this.flares.blink(DIP, s.story.flags.flicker === 1 && !calm && (time * 1.5) % 1 < 0.2);
+    for (let k = 0; k < n; k++) {
+      const lamp = list[k];
+      if (FIRELIGHT.kinds.includes(lamp.kind) !== fire) continue;
+      const def = LIGHTS[lamp.kind];
+      l.x = lamp.x;
+      l.y = lamp.y;
+      const beat = calm ? 0 : Math.sin(time * 11 + k * 7) * 0.5 + Math.sin(time * 17.3 + k * 3) * 0.5;
+      // Exactly the reach of the rule, so that what looks bright is bright.
+      l.radius = lamp.range * (fire ? 1 + beat * 0.02 : 1);
+      const sx = cam.sx(l.x, l.y);
+      const sy = cam.sy(l.x, l.y);
+      if (sx < -l.radius || sx > cam.w + l.radius || sy < -l.radius || sy > cam.h + l.radius) continue;
+      // Fire is warm to look at, but stays below the brightness of anything that slows the dead down.
+      const power = (fire ? 1.3 + beat * 0.06 : dip ? 0.4 : 1) * lamp.glow * (1 - day * 0.55);
+      l.r = def.color[0] * power;
+      l.g = def.color[1] * power;
+      l.b = def.color[2] * power;
+      l.dirX = lamp.dx;
+      l.dirY = lamp.dy;
+      l.cosOuter = lamp.cos;
+      l.cosInner = lamp.cos > -1 ? lamp.cos + (1 - lamp.cos) * 0.15 : -2;
+      l.shadows = true;
+      l.most = fire;
+      l.fall = ruleFall(def.peak);
+      lm.add(l, cast);
+      l.fall = null;
+      l.most = false;
+      // The lamp itself throws a small halo, so its post is not a black stick.
+      if (lamp.cos > -1) this.lay(lm, cam, null, lamp.x, lamp.y, 30, def.color, 0.4 * power, false);
     }
   }
 

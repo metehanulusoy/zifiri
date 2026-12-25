@@ -3,7 +3,8 @@ import { ZState } from '../../sim/state.ts';
 import { DT, NIGHT_START, Part, partOf } from '../../sim/time.ts';
 import { nextWave } from '../../sim/waves.ts';
 import { TILT } from '../bake.ts';
-import type { Camera } from '../camera.ts';
+import { BLOW_TIME, type Camera } from '../camera.ts';
+import { BAYER } from '../composite.ts';
 import { drawText, textWidth, type Surface } from '../font.ts';
 import { ART, type Art } from './art.ts';
 import { INK, stick } from './ink.ts';
@@ -18,6 +19,9 @@ const MARGIN = 13;
 export type Box = readonly [number, number, number, number];
 /** Half of the room a sign needs. */
 const ROOM = 9;
+/** Depth of the arc of a blow in its middle, and how wide it is: half a radian to each side. */
+const DEEP = 12;
+const WIDE = 1 - Math.cos(0.5);
 /** Away from home by this much, the way back is shown from dusk on. */
 const HOME = 420;
 
@@ -40,6 +44,7 @@ export class Edges {
     const { player: p } = sim.s;
     if (p.mode === 'dead' || p.mode === 'sleep') return;
     this.wave(s, v);
+    this.blows(s, cam);
     this.hunters(s, sim, cam);
     this.home(s, sim, cam);
   }
@@ -131,6 +136,31 @@ export class Edges {
       if (w.state !== 1) continue;
       const at = this.place(s, c.x, c.y, MARGIN + 6);
       stick(s, iconPixels('bang'), ICON_SIZE, ICON_SIZE, at.x - 8, at.y - 8);
+    }
+  }
+
+  /** A blow from outside the picture: that side of the rim glows red and sinks back. */
+  private blows(s: Surface, cam: Camera): void {
+    for (const b of cam.blows) {
+      const c = this.direction(cam, b.x, b.y);
+      const left = b.t / BLOW_TIME;
+      const deep = DEEP * left;
+      const wide = WIDE * (0.3 + 0.7 * left);
+      // Every pixel near the border asks for itself, so the arc has no gaps where it goes around a corner.
+      for (let y = 0; y < s.h; y++) {
+        const across = y < DEEP || y >= s.h - DEEP;
+        for (let x = 0; x < s.w; x++) {
+          if (!across && x === DEEP) x = s.w - DEEP;
+          const dx = x - s.w / 2;
+          const dy = y - s.h / 2;
+          // One in the middle of the arc, nothing at its ends.
+          const near = 1 - (1 - (dx * c.x + dy * c.y) / Math.sqrt(dx * dx + dy * dy)) / wide;
+          if (near <= 0) continue;
+          const k = 1 - Math.min(x, y, s.w - 1 - x, s.h - 1 - y) / (deep * near);
+          if (k * 20 <= BAYER[((y & 3) << 2) | (x & 3)]) continue;
+          s.px[y * s.w + x] = k > 0.75 ? INK.red : INK.hp;
+        }
+      }
     }
   }
 

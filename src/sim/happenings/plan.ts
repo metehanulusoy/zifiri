@@ -59,10 +59,9 @@ export function drawCalendar(sim: Sim, from: number): void {
     put(1, a);
     put(r.between(2, HAPPENING[b].days[1]), b);
   }
-  put(CALENDAR.block, r.pick(CALENDAR.lastDay));
+  put(CALENDAR.block, CALENDAR.lastDay);
   put(r.between(...HAPPENING.helicopter.days), 'helicopter');
-  for (const [lo, hi] of CALENDAR.trader)
-    if ((count.get('trader') ?? 0) < HAPPENING.trader.most) put(r.between(lo, hi), 'trader');
+  for (const [lo, hi] of CALENDAR.trader) put(r.between(lo, hi), 'trader');
 
   const fits = (k: Happening, d: number, apart: boolean): boolean => {
     const def = HAPPENING[k];

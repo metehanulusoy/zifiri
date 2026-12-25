@@ -4,10 +4,10 @@ import { NEEDS, NOISE } from '../data/player.ts';
 import { STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { AIM } from '../data/weapons.ts';
 import { LIGHT_RULE, SPECIAL, ZOMBIES, ZOMBIE_KINDS, type ZombieKind } from '../data/zombies.ts';
-import { Edge, EDGE_AFTER, EDGE_HP } from '../world/grid.ts';
+import { Edge, EDGE_AFTER, EDGE_HP, MAP, TILE } from '../world/grid.ts';
 import { hasSkill } from './bag.ts';
 import { Cause, CAUSE_KIND, Ev, HitKind } from './bus.ts';
-import { edgeCentre, edgeKind, linkStructure, setEdgeKind } from './gridmap.ts';
+import { edgeCentre, edgeKind, linkStructure, setEdgeKind, TILES } from './gridmap.ts';
 import { From, makeNoise } from './noise.ts';
 import type { Sim } from './sim.ts';
 import { ZFlag, ZState, type Person, type Structure } from './state.ts';
@@ -108,13 +108,13 @@ export function kill(sim: Sim, i: number, by: number, angle: number): void {
   sim.bus.emit(Ev.Killed, z.x[i], z.y[i], i, z.kind[i], by, angle);
 }
 
-/** Hurts the player; armour, difficulty and the last-breath skill are counted here. */
+/** Hurts the player; armour, difficulty, the help he asked for and the last-breath skill are counted here. */
 export function hurtPlayer(sim: Sim, damage: number, cause: number, angle = 0, zombieKind = -1): void {
   const { s } = sim;
   const { player: p } = s;
   if (p.mode === 'dead' || sim.debug.god) return;
   if (p.safe > 0 && (cause === Cause.Zombie || cause === Cause.Acid)) return;
-  let d = damage;
+  let d = damage * s.harm;
   if (cause === Cause.Zombie || cause === Cause.Blast || cause === Cause.Acid) d *= DIFFICULTY[s.difficulty].harm;
   if (cause === Cause.Zombie || cause === Cause.Blast)
     d *= 1 - (p.gear === 'vest' ? AIM.vest : p.gear === 'coat' ? AIM.coat : 0);
@@ -162,7 +162,7 @@ export function hurtStructure(sim: Sim, st: Structure, damage: number, byZombie 
   else if (damage >= 40) sim.grid.version++;
 }
 
-/** Takes a structure out of the world; its chest content falls to the ground. */
+/** Takes a structure out of the world; what a chest held stays on its tile, so that nothing lands behind a wall. */
 export function removeStructure(sim: Sim, st: Structure, broken: boolean): void {
   const { s } = sim;
   const x = st.x * 16 + 8;
@@ -170,7 +170,7 @@ export function removeStructure(sim: Sim, st: Structure, broken: boolean): void 
   linkStructure(sim, st, false);
   s.structures[st.id] = null;
   st.store?.forEach((stack, k) => {
-    if (stack) s.drops.push({ x: x + ((k % 5) - 2) * 5, y: y + (Math.floor(k / 5) - 2) * 5, stack, t: 0 });
+    if (stack) s.drops.push({ x: x + ((k % 5) - 2) * 3, y: y + ((Math.floor(k / 5) % 5) - 2) * 3, stack, t: 0 });
   });
   sim.bus.emit(broken ? Ev.StructureBroken : Ev.Removed, x, y, st.id, KIND_LIST.indexOf(st.kind));
 }
@@ -212,6 +212,17 @@ export function hurtPerson(sim: Sim, p: Person, damage: number): void {
   sim.bus.emit(Ev.Lost, p.x, p.y, p.id, 0);
 }
 
+/** Doors, panes and fences of the town in a circle. A barricade in front of one takes the blow for it. */
+function blastEdges(sim: Sim, x: number, y: number, radius: number, damage: number): void {
+  const tile = (v: number): number => Math.max(0, Math.min(MAP - 1, Math.floor(v / TILE)));
+  for (let ty = tile(y - radius); ty <= tile(y + radius); ty++)
+    for (let tx = tile(x - radius); tx <= tile(x + radius); tx++)
+      for (const key of [ty * MAP + tx, TILES + ty * MAP + tx]) {
+        const [ex, ey] = edgeCentre(key);
+        if (sim.grid.edge[key] === 0 && (ex - x) ** 2 + (ey - y) ** 2 < radius * radius) hurtEdge(sim, key, damage);
+      }
+}
+
 /** Everything in a circle: zombies, player, people, structures and glass. */
 export function blast(
   sim: Sim,
@@ -244,6 +255,7 @@ export function blast(
   const d = Math.sqrt((p.x - x) ** 2 + (p.y - y) ** 2);
   if (d < radius) hurtPlayer(sim, damage * (1 - (0.6 * d) / radius), Cause.Blast, angleTo(p.x - x, p.y - y));
   for (const q of s.people) if ((q.x - x) ** 2 + (q.y - y) ** 2 < radius * radius) hurtPerson(sim, q, damage * 0.5);
+  blastEdges(sim, x, y, radius, toWalls);
   for (const st of s.structures)
     if (st && (st.x * 16 + 8 - x) ** 2 + (st.y * 16 + 8 - y) ** 2 < (radius + 8) ** 2)
       hurtStructure(sim, st, toWalls);

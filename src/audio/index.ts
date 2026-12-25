@@ -104,13 +104,20 @@ export class Sound {
         this.timer = setInterval(() => this.pulse(), PULSE);
       }
       if (this.away || this.ctx.state === 'running') return;
-      await Promise.race([this.ctx.resume(), new Promise(done => setTimeout(done, PATIENCE))]);
+      // A refusal is no broken sound card: the next touch asks again.
+      const begun = this.ctx.resume().catch(() => undefined);
+      await Promise.race([begun, new Promise(done => setTimeout(done, PATIENCE))]);
     } catch {
       // A machine without a working sound card plays the game in silence.
       this.voices.attach(null);
       this.music.detach();
       this.mixer = null;
     }
+  }
+
+  /** The browser holds the sound back: it wants a touch or a key first. */
+  get locked(): boolean {
+    return this.mixer !== null && !this.away && this.ctx?.state === 'suspended';
   }
 
   /** Builds the mixing desk in a context. `unlock` does it for the page, the measuring tool for a file. */

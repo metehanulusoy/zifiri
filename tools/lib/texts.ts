@@ -24,7 +24,10 @@ export function texts(): Plugin {
       const ref = this.emitFile({ type: 'asset', name: `${lang}.json`, source: JSON.stringify(all[lang]) });
       // In the mode of the links below, or Safari would load the file a second time instead of taking theirs.
       const how = `{ mode: 'no-cors', credentials: 'include' }`;
-      return `export const ${lang} = await (await fetch(import.meta.ROLLUP_FILE_URL_${ref}, ${how})).json();`;
+      // No line of the game runs before they are here, so public/boot.js has to hear that they are missing.
+      const lost = `dispatchEvent(new CustomEvent('zifiri:lost', { detail: file }))`;
+      return `const file = import.meta.ROLLUP_FILE_URL_${ref};
+        export const ${lang} = await fetch(file, ${how}).then(r => r.json()).catch(e => { ${lost}; throw e; });`;
     },
     // Without these links the second one would only be asked for after the first has arrived.
     transformIndexHtml: {

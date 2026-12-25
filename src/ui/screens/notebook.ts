@@ -62,14 +62,11 @@ export const makeNotebook: MakeScreen = (ui, data) => {
     const sign = `${tab} ${pages[tab].sign()}`;
     if (sign === shown) return;
     shown = sign;
-    const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
     const top = body.scrollTop;
     title.textContent = t('ui.book.' + tab);
     tabs.forEach((b, i) => setAttr(b, 'aria-selected', TABS[i] === tab ? 'true' : 'false'));
     fill(body, pages[tab].draw());
     body.scrollTop = top;
-    if (focus && !document.activeElement?.closest('.book'))
-      el.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   };
 
   el.append(

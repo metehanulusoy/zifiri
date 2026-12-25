@@ -5,9 +5,11 @@ import type { ContainerKind } from '../data/loot-def.ts';
 import { NOISE } from '../data/player.ts';
 import { PROPS, type PropDef } from '../data/props.ts';
 import { Edge, MAP, TILE, type World } from '../world/grid.ts';
+import { lootOf } from '../world/rooms/spots.ts';
 import { makeStack } from './bag.ts';
 import { handOver } from './economy/drops.ts';
 import { contents } from './economy/haul.ts';
+import { tellFood } from './economy/larder.ts';
 import { isOpenTo } from './economy/places.ts';
 import { Ev } from './bus.ts';
 import { propsNear } from './near.ts';
@@ -22,7 +24,7 @@ const defs = PROPS as Record<string, PropDef | undefined>;
 /** Loot table of a prop, or null when there is nothing to open. */
 export function containerOf(w: World, prop: number): ContainerKind | null {
   const p = w.props[prop];
-  return ((p && defs[p.kind]?.loot) as ContainerKind | undefined) ?? null;
+  return p ? lootOf(w, p.kind) : null;
 }
 
 const spot = { x: 0, y: 0, d: 0 };
@@ -105,6 +107,7 @@ function searchPlace(sim: Sim, prop: number): void {
   s.boxes.set(prop, { items, day: s.day });
   const { x, y } = world.props[prop];
   bus.emit(Ev.SearchDone, x, y, found.length);
+  if (found.some(q => q.id === 'food')) tellFood(sim, prop);
   if (items.some(q => q)) s.player.box = { kind: 'prop', id: prop };
   else say(sim, 'say.empty');
 }

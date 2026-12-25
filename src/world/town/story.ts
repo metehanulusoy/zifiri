@@ -206,6 +206,10 @@ function notes(m: Marks): void {
   const used = new Set<Spot>();
   const houses = new Set<number>();
   for (const [n, key, name] of NOTES) {
+    if (n === 14 && w.plan >= 2) {
+      mark(m, 'note', atRollers(m), { n });
+      continue;
+    }
     const region = regionId(key);
     const home = name === undefined ? undefined : must(m, name).id;
     const fits = (p: Spot): boolean =>
@@ -222,6 +226,14 @@ function notes(m: Marks): void {
     const floor = insideOf(m, m.rng.pick(b));
     mark(m, 'note', floor[n % Math.max(1, floor.length)], { n });
   }
+}
+
+/** The board by the rollers warns of the dark room next door, so its sheet has to be found before that one. */
+function atRollers(m: Marks): number {
+  const { w } = m.s;
+  const b = must(m, 'teaFactory');
+  const rollers = findProp(w, b.id, 'machine').filter(k => w.props[k].kind === 'teaRoller');
+  return rollers.map(k => beforeProp(m, w.props[k])).find(i => i >= 0) ?? insideOf(m, b)[0];
 }
 
 /** Paper on furniture counts as within reach when a free tile lies next to it. */

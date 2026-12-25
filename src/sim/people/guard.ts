@@ -14,7 +14,7 @@ import { From, makeNoise } from '../noise.ts';
 import type { Sim } from '../sim.ts';
 import { ZState, type GameState, type Person } from '../state.ts';
 import { DT, isNight, Part, partOf } from '../time.ts';
-import { flee, lineUp } from './danger.ts';
+import { flee, leaveAcid, lineUp } from './danger.ts';
 import { idle } from './home.ts';
 import type { Hearth, Mind } from './mind.ts';
 import { choosePost } from './posts.ts';
@@ -120,6 +120,7 @@ export function guard(sim: Sim, h: Hearth, p: Person, m: Mind): void {
     m.post = -1;
     return;
   }
+  if (leaveAcid(sim, p, m)) return;
   const post = choosePost(sim, h, p, m);
   if (!post) {
     // Every window is taken: a reserve stands ready inside.

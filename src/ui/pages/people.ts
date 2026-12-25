@@ -1,7 +1,8 @@
 import { JOBS, MORALE, PEOPLE, type Job } from '../../data/people.ts';
 import { POPULATION, REGION_KEYS, REGIONS } from '../../data/regions.ts';
-import { LABOUR } from '../../data/who.ts';
+import { LABOUR, WHO } from '../../data/who.ts';
 import { hasText, t } from '../../i18n/index.ts';
+import { fact as known } from '../../sim/people/roster.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState, Person } from '../../sim/state.ts';
 import { button, h, type Child } from '../dom.ts';
@@ -31,6 +32,13 @@ function targets(s: GameState): number[] {
   return REGION_KEYS.flatMap((k, i) =>
     REGIONS[k].danger > 0 && (k !== 'lab' || s.day >= POPULATION.labOpens) ? [i + 1] : [],
   );
+}
+
+/** The line in the notebook about a wish that came true, with its day. Empty as long as it has not. */
+export function wishLine(s: GameState, p: Person): string {
+  const n = known(s, p, 'wish');
+  const line = t(`people.wish.${WHO[p.who].wish}`, { name: whoText(p.who, 'name') });
+  return n > 0 ? t('ui.book.wishCame', { n, line }) : '';
 }
 
 let chosen = 0;
@@ -158,6 +166,7 @@ export function peoplePage(ui: Ui, sim: Sim, redraw: () => void): Page {
   const sheet = (p: Person): HTMLElement => {
     const why = whyNot(p);
     const mood = moodOf(p);
+    const came = wishLine(s, p);
     return h(
       'div',
       'who-sheet',
@@ -189,6 +198,7 @@ export function peoplePage(ui: Ui, sim: Sim, redraw: () => void): Page {
       h('p', {}, whoText(p.who, 'past')),
       fact('ui.book.fear', whoText(p.who, 'fear')),
       fact('ui.book.wish', whoText(p.who, 'wish')),
+      came !== '' && h('p', 'who-fact', sign('check'), ' ', came),
       hasText(`role.${p.role}.d`) && h('p', 'dim', t(`role.${p.role}.d`)),
       p.state === 'base' && farewell(p),
     );
@@ -274,7 +284,9 @@ export function peoplePage(ui: Ui, sim: Sim, redraw: () => void): Page {
       [
         s.day,
         s.t > LABOUR.leaveBefore,
-        ...list().map(p => [p.id, p.state, p.job, p.region, p.hurt, p.bite, Math.round(p.morale / 4)].join('.')),
+        ...list().map(p =>
+          [p.id, p.state, p.job, p.region, p.hurt, p.bite, Math.round(p.morale / 4), known(s, p, 'wish')].join('.'),
+        ),
         s.base.wall.length,
       ].join(),
   };

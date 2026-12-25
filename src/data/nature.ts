@@ -77,6 +77,27 @@ export const DRIVING = {
   brush: 0.55,
 } as const;
 
+/** A truck that is stuck between trees or wrecks and gets nowhere, whatever the driver does. */
+export const WEDGE = {
+  /**
+   * Play it may have there, in pixels, and seconds of pushing in different directions until it comes free.
+   * Seconds in which it does not move at all count double.
+   */
+  play: 12,
+  after: 8,
+  still: 6,
+  /** How far away the free place is at least, how much further each time it gets caught again, and how far it looks. */
+  near: 12,
+  more: 10,
+  look: 60,
+  /** Room the truck needs there, ahead or behind it, to get going again. */
+  run: [8, 16, 24],
+  /** Speed at which it slides there. */
+  pace: 80,
+  /** Caught again within this distance counts as the same place. */
+  clear: 30,
+} as const;
+
 /** Bumping into things. Speeds are the part of the speed that points at the obstacle. */
 export const CRASH = {
   from: 45,

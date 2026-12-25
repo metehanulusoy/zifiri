@@ -53,7 +53,7 @@ export const notes = {
     '22.40. Aşağıda kasaba karardı, yoldaki sürü durdu. On dakika oldukları yerde döndüler, nereye gideceklerini bilemediler. Sonra biri benim minibüsün farlarını gördü, hepsi birden bize yürüdü. Geç söndürdüm. Yolcuları tepenin üstünden yürüterek çıkardım, numune kutusu kulübede kaldı. Tek ışık felaket, sıfır ışık sessizlik. Peki ya hepsi birden yansa? Hasan.',
   'note.17': 'Telsiz defteri',
   'note.17.d':
-    'Kulenin lambası kasabanın en parlak yeri, ben de altındayım. Dört gündür yayındayım, üç kasaba cevap verdi. Helikopter gelecekse bu kule çalışmalı. Dedem aradı: Lambayı kapat, sana geliyorlar. Şu çağrı bitsin kapatırım, dedim. Sonra bütün ışıklar gitti. Direk eğildi, yirmi metal ile sekiz parça ister. Dede, duyuyorsan cevap ver.',
+    'Kulenin lambası kasabanın en parlak yeri, ben de altındayım. Akşamdan beri yayındayım, üç kasaba cevap verdi. Helikopter gelecekse bu kule çalışmalı. Dedem aradı: Lambayı kapat, sana geliyorlar. Şu çağrı bitsin kapatırım, dedim. Sonra bütün ışıklar gitti. Direk eğildi, yirmi metal ile sekiz parça ister. Dede, duyuyorsan cevap ver.',
   'note.18': 'Su santrali, nöbet defteri',
   'note.18.d':
     '21.55. Sürü köprüyü geçti, kulenin lambasına yürüyor. Torunum orada, kulaklık takılı, beni duymuyor. 22.15. Kulenin hattı ayrı değil, bütün kasaba aynı şalterde. Kuleyi söndürürsem herkesi söndürürüm. 22.30. Hastaneyi aradım, bir saatlik yakıtları varmış, yeter. Kırk yıldır bu şalteri hiç indirmedim. Elim kolda, bekliyorum.',

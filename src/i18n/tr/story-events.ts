@@ -117,6 +117,10 @@ export const events = {
   'event.do.labNeed': 'Üç numune birden gerek',
   'event.lab.done': 'Panzehir hazır. Çobanın çanı artık kimseyi peşine takamaz.',
 
+  'event.do.plant': 'Şalteri dene',
+  'event.plant.alone': 'Tek başına olmaz. Bütün kasaba aynı anda yanmalı.',
+  'event.plant.ready': 'Artık her sokağa biri düşüyor. Onuncu sabah bu kolu kaldırırsın.',
+
   'event.do.note': 'Oku',
 
   'event.do.listen': 'Telsizi dinle',

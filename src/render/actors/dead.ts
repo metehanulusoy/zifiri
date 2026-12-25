@@ -1,6 +1,6 @@
 import { ZOMBIE_KINDS, type ZombieKind } from '../../data/zombies.ts';
 import { bake, type Sprite } from '../bake.ts';
-import { buildPalette, tintPalette, type Recolor } from '../color.ts';
+import { buildPalette, tintPalette, type Recolor, type Slot } from '../color.ts';
 import { SPECIAL_CLOTHES, WALKER_CLOTHES, ZOMBIES } from '../models/looks.ts';
 import { person, type Pose } from '../models/person.ts';
 import { shepherd } from '../models/shepherd.ts';
@@ -95,7 +95,12 @@ function build(figure: number, act: number): Vox {
   return act === Act.Back ? v.pitched(3) : act === Act.Face ? v.pitched(1) : v;
 }
 
-export const Tint = { None: 0, Flash: 1, Burn: 2 } as const;
+/** `Out` is for those who will not get up again: nothing about them glows any more. */
+export const Tint = { None: 0, Flash: 1, Burn: 2, Out: 3 } as const;
+const TINTS = 4;
+
+/** The eyes break, and what shone from inside is only a colour now. */
+const putOut = (s: Slot): Slot => ({ ...s, glow: false, color: s.name === 'eye' ? 'ink' : s.color });
 
 /** Sprites and colours of the dead. Everything is looked up by number: there may be hundreds on the screen. */
 export class Dead {
@@ -129,10 +134,12 @@ export class Dead {
     const clothes: readonly Recolor[] =
       figure === 0 ? WALKER_CLOTHES : (SPECIAL_CLOTHES[figure === OLD ? 'old' : ZOMBIE_KINDS[figure]] ?? [{}]);
     const suit = look % clothes.length;
-    const k = ((figure * ACTS + act) * 8 + suit) * 3 + tint;
+    const k = ((figure * ACTS + act) * 8 + suit) * TINTS + tint;
     let p = this.palettes[k];
     if (p) return p;
-    if (tint === Tint.None) p = buildPalette(this.model(figure, act).slots, clothes[suit]);
+    const { slots } = this.model(figure, act);
+    if (tint === Tint.None) p = buildPalette(slots, clothes[suit]);
+    else if (tint === Tint.Out) p = buildPalette(slots.map(putOut), clothes[suit]);
     else
       p = tintPalette(this.palette(figure, act, look, Tint.None), tint === Tint.Flash ? 0xffffff : 0xff7a2a, 0.55);
     return (this.palettes[k] = p);

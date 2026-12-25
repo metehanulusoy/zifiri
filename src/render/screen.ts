@@ -3,13 +3,9 @@ import type { ActionId } from '../app/settings.ts';
 import type { Sim } from '../sim/sim.ts';
 import { cursorCss, type CursorKind } from './cursor.ts';
 import { Hud } from './hud/hud.ts';
+import { sizesFor } from './size.ts';
 import { Stage, type StageView, type Stock } from './stage.ts';
 
-/** Height of the visible world in game pixels, lying down and standing up. */
-const TALL = { landscape: 270, portrait: 292 } as const;
-/** More pixels than this are never drawn; a large window gets larger ones instead. */
-const MAX_PIXELS = 190000;
-const TEXT = [1, 1.5, 2] as const;
 /** The display is redrawn this often, and at once when something important changed. */
 const HUD_EVERY = 1 / 24;
 
@@ -29,8 +25,11 @@ interface Layer {
   px: Uint32Array | null;
 }
 
+/** Finished pixels only pass through a canvas, and saves read them back: the graphics card would be a detour. */
+const PLAIN: CanvasRenderingContext2DSettings = { willReadFrequently: true };
+
 function layer(el: HTMLCanvasElement, opaque: boolean): Layer {
-  const ctx = el.getContext('2d', { alpha: !opaque });
+  const ctx = el.getContext('2d', { ...PLAIN, alpha: !opaque });
   if (!ctx) throw new Error('canvas 2d is not available');
   Object.assign(el.style, {
     position: 'absolute',
@@ -116,27 +115,21 @@ export class Screen {
     this.measure();
   }
 
-  /** Pixels per game pixel stay whole numbers, so every pixel of the drawings has the same size. */
+  /** Fits the canvases into the page. */
   private measure(): void {
     const dpr = window.devicePixelRatio || 1;
     const { layout, root } = this;
     const W = Math.max(160, Math.round(root.clientWidth * dpr));
     const H = Math.max(160, Math.round((root.clientHeight - layout.band) * dpr));
     const lying = root.clientWidth >= root.clientHeight;
-    const goal = lying ? TALL.landscape : TALL.portrait;
-    let k = Math.max(1, Math.round((lying ? H : W) / goal));
-    while ((W / k) * (H / k) > MAX_PIXELS) k++;
+    const pose = !lying ? 'standing' : layout.touch ? 'thumbs' : 'lying';
+    const { world: k, display: hs } = sizesFor(W, H, dpr, pose, layout.textSize);
     this.dpr = dpr;
     this.k = k;
     this.w = Math.ceil(W / k) + 1;
     this.h = Math.ceil(H / k) + 1;
     this.stage?.resize(this.w, this.h);
     this.size(this.world.el, this.w, this.h, k);
-
-    // The display has its own size: readable on a phone, larger letters on request, but never too large to fit.
-    let hs = Math.round(Math.max(k, Math.ceil(1.4 * dpr)) * TEXT[layout.textSize]);
-    const least = lying ? 300 : 210;
-    while (hs > 1 && (W / hs < least || H / hs < 150)) hs--;
     this.hs = hs;
     this.hud.resize(Math.floor(W / hs), Math.floor(H / hs));
     this.size(this.glass.el, this.hud.s.w, this.hud.s.h, hs);
@@ -262,7 +255,7 @@ export class Screen {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', PLAIN);
     const { stage, world, hero } = this;
     if (!g || !stage) return c;
     const { out } = stage;

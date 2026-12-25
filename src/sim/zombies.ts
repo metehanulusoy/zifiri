@@ -2,7 +2,6 @@ import { angleDiff } from '../core/dmath.ts';
 import { NOISE } from '../data/player.ts';
 import { BUILD, STRUCTURES } from '../data/structures.ts';
 import { GAIT, LIGHT_RULE, SENSES, SPECIAL, ZOMBIE_KINDS } from '../data/zombies.ts';
-import { THROWN } from '../data/weapons.ts';
 import { MAP, TILE } from '../world/grid.ts';
 import { Ev, HitKind } from './bus.ts';
 import { weather } from './fitness.ts';
@@ -10,11 +9,14 @@ import { tileStructure } from './gridmap.ts';
 import { blast } from './hurt.ts';
 import { From, makeNoise } from './noise.ts';
 import { openLine } from './reach.ts';
+import { LANDED } from './shots.ts';
 import type { Sim, System } from './sim.ts';
+import { OFFSCREEN } from './spawn.ts';
 import { MAX_ZOMBIES, ZFlag, ZState } from './state.ts';
 import { DT } from './time.ts';
 import { crowd } from './zombie/crowd.ts';
 import { defOf, engage, preyOf, swingArm } from './zombie/fight.ts';
+import { gather, hunt } from './zombie/horde.ts';
 import { exposure, feelLight, search, sleeper, watch } from './zombie/senses.ts';
 import { breakRoar, trick } from './zombie/special.ts';
 import { countClaims, follow, roam, stride, walker } from './zombie/steer.ts';
@@ -48,8 +50,7 @@ function speedOf(sim: Sim, i: number, air: number): number {
   const tile = Math.floor(z.y[i] / TILE) * MAP + Math.floor(z.x[i] / TILE);
   if (sim.grid.tile[tile] !== 0 && tileStructure(sim, tile)?.kind === 'barbed') v *= BUILD.barbedSlow;
   if (z.state[i] === ZState.Chase) return v;
-  const marching = (f & (ZFlag.Wave | ZFlag.Migrating)) !== 0 && (f & ZFlag.Gathering) === 0;
-  if (marching) return v * 0.92;
+  if ((f & (ZFlag.Wave | ZFlag.Migrating)) !== 0) return v * 0.92;
   return v * (z.state[i] === ZState.Investigate ? GAIT.search : GAIT.wander);
 }
 
@@ -136,20 +137,34 @@ function stroll(sim: Sim, i: number): void {
   z.ty[i] = z.y[i] + ai.range(-70, 70);
 }
 
+/** The way home of the horde ends here: whoever is not being watched lies down or nods off on his feet. */
+function nod(sim: Sim, i: number): void {
+  const { zombies: z, player: p } = sim.s;
+  z.t[i] = 0;
+  z.flags[i] &= ~ZFlag.Migrating;
+  if ((z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 < OFFSCREEN * OFFSCREEN) return;
+  z.state[i] = ZState.Sleep;
+  z.special[i] = 0;
+  if (sim.rng.ai.chance(0.4)) z.flags[i] |= ZFlag.Lying;
+}
+
 function wander(sim: Sim, i: number): void {
-  const { zombies: z, base, player: p } = sim.s;
+  const { zombies: z, base } = sim.s;
   const f = z.flags[i];
-  if ((f & ZFlag.Gathering) !== 0) {
-    const d2 = (z.tx[i] - z.x[i]) ** 2 + (z.ty[i] - z.y[i]) ** 2;
-    if (d2 > 34 * 34) roam(sim, i, z.tx[i], z.ty[i]);
-  } else if ((f & ZFlag.Hunter) !== 0) {
-    if (!follow(sim, i, sim.flow.player)) roam(sim, i, p.x, p.y);
+  if ((f & ZFlag.Gathering) !== 0) gather(sim, i);
+  else if ((f & ZFlag.Hunter) !== 0) {
+    if (hunt(sim, i)) stroll(sim, i);
   } else if ((f & ZFlag.Wave) !== 0) {
     const d = sim.flow.base.at(Math.floor(z.x[i] / TILE), Math.floor(z.y[i] / TILE));
     if (d < 40) ravage(sim, i);
     else if (!follow(sim, i, sim.flow.base)) roam(sim, i, base.x, base.y);
   } else if ((f & ZFlag.Migrating) !== 0) {
-    if ((z.tx[i] - z.x[i]) ** 2 + (z.ty[i] - z.y[i]) ** 2 < 60 * 60) z.flags[i] &= ~ZFlag.Migrating;
+    const there = (z.tx[i] - z.x[i]) ** 2 + (z.ty[i] - z.y[i]) ** 2 < 60 * 60;
+    // Below zero it counts the seconds of the way home, see waves.ts; all others walk until they are there.
+    const home = z.t[i] < 0;
+    if (home) z.t[i] = Math.min(0, z.t[i] + BEAT_T);
+    if (home && (there || z.t[i] === 0)) nod(sim, i);
+    else if (there) z.flags[i] &= ~ZFlag.Migrating;
     else roam(sim, i, z.tx[i], z.ty[i]);
   } else stroll(sim, i);
 }
@@ -250,10 +265,10 @@ export const zombies: System = {
     },
     [Ev.Explosion](sim, e) {
       const { bus } = sim;
-      if (bus.b(e) !== 1) breakRoar(sim, bus.x(e), bus.y(e), bus.a(e));
+      if (bus.b(e) !== 1) breakRoar(sim, bus.x(e), bus.y(e));
     },
     [Ev.Landed](sim, e) {
-      if (sim.bus.a(e) === 3) breakRoar(sim, sim.bus.x(e), sim.bus.y(e), THROWN.flare.radius);
+      if (sim.bus.a(e) === LANDED.flare) breakRoar(sim, sim.bus.x(e), sim.bus.y(e));
     },
   },
 };

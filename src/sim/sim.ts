@@ -19,7 +19,7 @@ export interface Sim {
   later: Command[];
   rng: { ai: Rng; loot: Rng; wave: Rng; story: Rng };
   grid: Grid;
-  flow: { player: FlowField; base: FlowField; lure: FlowField };
+  flow: Record<'player' | 'base' | 'lure' | 'trail', FlowField>;
   /** Turned on by tests and tools. */
   debug: { god: boolean; noWaves: boolean; noLoot: boolean };
 }

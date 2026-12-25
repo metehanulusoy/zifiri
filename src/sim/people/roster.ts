@@ -26,9 +26,9 @@ export type Fact =
   | 'met' // how often the first question was asked
   | 'heard' // 1 after the first call through the window
   | 'came' // 1 once the player said yes
-  | 'wish' // 1 once the big wish came true, or the small one was mentioned
+  | 'wish' // day on which the big wish came true, or the small one was mentioned
   | 'fear' // last day the fear came true
-  | 'sign' // 1 after a hidden bite gave its first sign
+  | 'sign' // 1 after a hidden bite gave its first sign or was found
   | 'turn' // tick of the night on which a bite wins
   | 'asked' // 1 once the player was asked what to do about the bite
   | 'talks' // day * 100 + talks that day

@@ -16,6 +16,13 @@ const LIFTS: readonly ((s: Old) => Old)[] = [
     base: { resting: [], ...part(s.base) },
     night: { calm: false, ...part(s.night) },
   }),
+  // Version 1 knew one edition of the town, no help against blows, and hunters who always knew where the player was.
+  s => ({
+    ...s,
+    town: 1,
+    harm: 1,
+    night: { trail: { x: part(s.player).x, y: part(s.player).y }, ...part(s.night) },
+  }),
 ];
 
 /** Brings a state of an older version up to date, one step at a time. */

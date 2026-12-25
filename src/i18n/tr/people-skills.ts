@@ -41,7 +41,7 @@ export const skillTexts = {
   'skill.watchtower': 'Yüksek nöbet',
   'skill.watchtower.d': 'Nöbetçiler iki kare daha uzağa ateş eder.',
   'skill.goodScouts': 'İyi izci',
-  'skill.goodScouts.d': 'Yağmaya giden herkes bir parça fazla getirir.',
+  'skill.goodScouts.d': 'Yağmaya giden herkes fazladan bir eşya getirir.',
   'skill.fieldMedics': 'Herkes sağlıkçı',
   'skill.fieldMedics.d': 'Üstekiler her sabah sandıktaki kumaştan bandaj sarar.',
   'skill.strongBack': 'Güçlü sırt',

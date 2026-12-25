@@ -62,15 +62,15 @@ export const HAPPENING: Record<Happening, HappeningDef> = {
 export const CALENDAR = {
   /** Days drawn at once. */
   block: 10,
-  /** The peddler comes once in each of these stretches. */
+  /** The pedlar comes once in each of these stretches. */
   trader: [
     [3, 5],
     [7, 9],
   ],
   /** Chance that a day brings a second one. */
   second: 0.55,
-  /** What the last day of the story may bring: help, not trouble. */
-  lastDay: ['aid', 'trader'] as readonly Happening[],
+  /** What the last day of the story brings: help, not trouble. The pedlar has been there twice by then. */
+  lastDay: 'aid',
   /** These belong to one game, not to every ten days of an endless one. */
   once: ['safe', 'dog'] as readonly Happening[],
 } as const;

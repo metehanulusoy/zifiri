@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { tr } from '../../src/i18n/tr.ts';
 import { ZState } from '../../src/sim/state.ts';
 import type { ScreenId } from '../../src/ui/types.ts';
-import { look, running, watch, type Watch } from './play.ts';
+import { look, press, running, watch, type Watch } from './play.ts';
 
 const SEED = 'seed=1234&debug=1';
 let w: Watch;
@@ -16,6 +16,11 @@ test.afterEach(() => {
 
 const open = (page: Page, id: ScreenId): Promise<void> => page.evaluate(i => window.zifiri!.ui.open(i), id);
 const screen = async (page: Page): Promise<string | null> => (await look(page)).screen;
+/** The back button while there is something to close: the steps of history for that come with the next picture. */
+async function goBack(page: Page): Promise<void> {
+  await page.waitForFunction(() => history.state !== null);
+  await page.goBack();
+}
 
 test('the buttons in the bag and on the fuse box do what they say', async ({ page, hasTouch }) => {
   await page.goto(`./?${SEED}&day=6&hour=12`);
@@ -61,7 +66,7 @@ test('going back pauses the game and does not leave it', async ({ page, hasTouch
   const start = page.getByRole('button', { name: tr['menu.play'] }).first();
   await (hasTouch ? start.tap() : start.click());
   await running(page);
-  await page.goBack();
+  await goBack(page);
   expect(await screen(page)).toBe('pause');
   const go = page.getByRole('button', { name: tr['ui.pause.go'] });
   await (hasTouch ? go.tap() : go.click());
@@ -69,15 +74,60 @@ test('going back pauses the game and does not leave it', async ({ page, hasTouch
 
   // An open page of the game is what goes back first.
   await open(page, 'map');
-  await page.goBack();
+  await goBack(page);
   expect(await screen(page)).toBeNull();
-  await page.goBack();
+  await goBack(page);
   expect(await screen(page)).toBe('pause');
 
   const menu = page.getByRole('button', { name: tr['ui.toMenu'] });
   await (hasTouch ? menu.tap() : menu.click());
   await expect.poll(() => screen(page).catch(() => 'menu')).toBe('menu');
-  expect(await page.evaluate(() => history.state as unknown), 'nothing is left under the menu').toBeNull();
+  const left = (): Promise<unknown> => page.evaluate(() => history.state as unknown);
+  await expect.poll(left, 'nothing is left under the menu').toBeNull();
+});
+
+test('going back closes one page after the other and leaves from the pause', async ({ page, hasTouch }) => {
+  const top = (): Promise<string | null> => page.evaluate(() => window.zifiri!.ui.current);
+  /** Where the button leaves the site, no step of history may be left under the page. */
+  const atDoor = async (id: ScreenId): Promise<void> => {
+    await expect.poll(top).toBe(id);
+    await expect.poll(() => page.evaluate(() => history.state as unknown)).toBeNull();
+  };
+  await page.goto('./icon-192.png');
+  await page.goto(`./?${SEED}`);
+  await press(page, tr['menu.settings'], hasTouch);
+  await expect.poll(top).toBe('settings');
+  await goBack(page);
+  await atDoor('menu');
+
+  await press(page, tr['menu.play'], hasTouch);
+  await running(page);
+  await goBack(page);
+  await atDoor('pause');
+  await press(page, tr['menu.settings'], hasTouch);
+  await expect.poll(top).toBe('settings');
+  await goBack(page);
+  await atDoor('pause');
+
+  // A card that has to be chosen does not go away. The pause lies over it, and it is still there afterwards.
+  await press(page, tr['ui.pause.go'], hasTouch);
+  await running(page);
+  await page.evaluate(() =>
+    Object.assign(window.zifiri!.sim!.s.player, {
+      offer: ['quickHands', 'merchantFriend', 'thriftyTurret'],
+      picks: 1,
+    }),
+  );
+  await expect.poll(top).toBe('skills');
+  await goBack(page);
+  await atDoor('pause');
+  await press(page, tr['ui.pause.go'], hasTouch);
+  await expect.poll(top).toBe('skills');
+  await goBack(page);
+  await atDoor('pause');
+
+  await page.goBack();
+  expect(page.url()).toContain('icon-192.png');
 });
 
 test('a turned phone waits', async ({ page, hasTouch }) => {

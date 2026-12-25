@@ -261,8 +261,15 @@ export interface RegionArea {
   l: number;
 }
 
+/**
+ * The edition of the town generator. It goes up whenever the same seed would give another town, and everything
+ * that differs asks `World.plan`: whoever goes on with an older game must find every wall where it was.
+ */
+export const TOWN_PLAN = 2;
+
 export interface World {
   seed: number;
+  plan: number;
   ground: Uint8Array;
   /** Road paint: 1 dashed line on the north edge, 2 on the west edge, 4 crossing stripes along x, 8 along y. */
   mark: Uint8Array;
@@ -284,10 +291,11 @@ export interface World {
   lamps: { x: number; y: number; prop: number }[];
 }
 
-export function createWorld(seed: number): World {
+export function createWorld(seed: number, plan = TOWN_PLAN): World {
   const n = MAP * MAP;
   return {
     seed,
+    plan,
     ground: new Uint8Array(n),
     mark: new Uint8Array(n),
     region: new Uint8Array(n),
@@ -310,8 +318,9 @@ export function tileAt(tx: number, ty: number): number {
   return ty * MAP + tx;
 }
 
+/** Is there a tile with these numbers? Half a tile is none. */
 export function inMap(tx: number, ty: number): boolean {
-  return tx >= 0 && ty >= 0 && tx < MAP && ty < MAP;
+  return Number.isInteger(tx) && Number.isInteger(ty) && tx >= 0 && ty >= 0 && tx < MAP && ty < MAP;
 }
 
 /** Reads the edge on one side of a tile. */

@@ -1,10 +1,13 @@
+import type { ActionId } from '../app/settings.ts';
+
 /** Numbers that fit the controls to hands and screens. The balance of the game itself lives in src/data. */
 
 export const PAD = {
-  /** Radial: below it a stick rests, above it the rest of the way counts from 0 to 1. */
-  dead: 0.18,
+  /** Radial: below it a stick rests, above it the rest of the way counts from 0 to 1. A thumb lies on the right one. */
+  deadMove: 0.24,
+  deadAim: 0.27,
   /** Worn sticks never reach the rim. */
-  full: 0.95,
+  full: 0.9,
   /** A trigger counts from here on and lets go further back, so it cannot flutter. */
   trigger: 0.35,
   release: 0.22,
@@ -12,7 +15,15 @@ export const PAD = {
   menu: 0.5,
   /** Movement that is certainly a hand and not a drifting stick. */
   wake: 0.4,
+  /** On a pad that the browser does not know, an axis that lies out here with nobody touching it is a trigger. */
+  rim: 0.9,
+  /** It was a stick after all if it stays this near the middle for this many frames. */
+  middle: 0.1,
+  still: 60,
 } as const;
+
+/** Without the first nobody can stop the game with a pad, without the second he finds no page: both keep a button. */
+export const PAD_KEEPS: readonly ActionId[] = ['pause', 'bag'];
 
 export const STICK = {
   /** Way of the thumb to a full push at normal size, CSS pixels. */
