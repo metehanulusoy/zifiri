@@ -56,3 +56,10 @@ Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza k
 | Boş çantayla başlayan bot bir günde barikat, meşale, bandaj yapar | `craft.test.ts`: "is long enough to turn an empty bag into a barricade, a torch and a bandage" | Geçti |
 | Sürü iki duvardan zayıf olanı seçer | `zombies.test.ts` ve `flow.test.ts`: "chooses the weaker of two walls" | Geçti |
 | Kaydet, yenile, devam et: hiçbir şey kaybolmaz | `save.test.ts`: "brings everything back exactly, bit by bit"; tarayıcıda `smoke.spec.ts` | Geçti |
+
+## Faz 4. Kasaba
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| 100 tohumda her bölgeye yol var, her binaya girilir | `town.test.ts` yüz kasaba kurar ve her odaya yürür | Geçti. Yüz kasabanın yüzünde |
+| Kamyonetle baştan sona geçerken kare süresi bütçede | `node tools/drive.ts` kasabanın bir ucundan öbürüne sürer, her kareyi ölçer | Geçti. 5.333 karenin ortancası 3,5 ms, sınır 8 ms. Telefon ölçüsünde 17,0 ms, sınır 25 ms |

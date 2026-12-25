@@ -1271,8 +1271,8 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] 100 ayrı tohumda her bölgeye yol vardır ve her binaya girilir.
-- [ ] Kamyonetle haritayı baştan sona geçerken kare süresi bütçede kalır.
+- [x] 100 ayrı tohumda her bölgeye yol vardır ve her binaya girilir.
+- [x] Kamyonetle haritayı baştan sona geçerken kare süresi bütçede kalır.
 
 ### Faz 5. Sürü
 
