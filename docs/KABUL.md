@@ -78,3 +78,11 @@ Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza k
 | --- | --- | --- |
 | Dört sonun her birine ulaşan senaryo testi | `endings.test.ts` tahliye, panzehir, kalmak ve yalnız şafak. Aynı yol gerçek tuşlarla da oynandı: `node tools/story.ts` (kamyonet, kurtarma, kule, numuneler, laboratuvar, dört son, son geceyi yeniden deneme, sonsuz mod) | Geçti. On bölümün onu |
 | Günün Tohumu iki tarayıcıda aynı haritayı verir | `same-town.spec.ts` Chromium, WebKit ve Firefox'ta aynı yüz kasabanın özetini bekler | Geçti. Üç tarayıcıda aynı |
+
+## Faz 7. Ses, arayüz, erişilebilirlik
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| Yalnız klavye ve fareyle, yalnız kolla, yalnız dokunmatikle ikinci güne kadar | `node tools/play.ts all` üç cihazı sırayla oynatır | Geçti. Üçü de ikinci sabaha vardı |
+| Bütün ayarlar çalışır, yenilemede korunur | `settings.spec.ts` her ayarı değiştirir, etkisini ve yenilemeden sonraki hâlini ölçer | Geçti. Masaüstü ve telefon ölçüsünde |
+| İki dilde eksik metin yok | `texts.test.ts`, `ui-texts.test.ts`, `story-texts.test.ts` | Geçti |

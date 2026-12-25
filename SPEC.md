@@ -1299,9 +1299,9 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] Oyun yalnız klavye ve fareyle, yalnız oyun koluyla ve yalnız dokunmatikle ikinci güne kadar oynanır.
-- [ ] Bütün ayarlar çalışır ve sayfa yenilenince korunur.
-- [ ] İki dilde de eksik metin yoktur.
+- [x] Oyun yalnız klavye ve fareyle, yalnız oyun koluyla ve yalnız dokunmatikle ikinci güne kadar oynanır.
+- [x] Bütün ayarlar çalışır ve sayfa yenilenince korunur.
+- [x] İki dilde de eksik metin yoktur.
 
 ### Faz 8. Denge ve yayın
 
