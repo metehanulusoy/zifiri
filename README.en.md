@@ -101,7 +101,7 @@ src/i18n      texts in Turkish and English
 tests         unit tests and the browser test
 tools         bots, icons, font and measurements
 lab           pages to try sound, menus and controls on their own
-docs          architecture and decisions
+docs          architecture, decisions, balance and acceptance list, the last three in Turkish
 ```
 
 There is no engine, no library and no stock art or sound. Everything you see and hear, the font included, comes from the code in this repository. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together.

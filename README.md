@@ -101,7 +101,7 @@ src/i18n      Türkçe ve İngilizce metinler
 tests         birim testleri ve tarayıcı testi
 tools         bot, ikon, yazı tipi ve ölçüm araçları
 lab           sesi, menüleri ve kontrolleri tek başına deneme sayfaları
-docs          mimari ve alınan kararlar
+docs          mimari, alınan kararlar, denge ölçümü, kabul listesi
 ```
 
 Motor, kütüphane, hazır görsel ya da ses yok. Gördüğün ve duyduğun her şey, yazı tipi de içinde, bu depodaki koddan çıkar. Nasıl kurulduğu [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) içinde.
