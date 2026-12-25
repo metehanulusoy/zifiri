@@ -16,8 +16,8 @@ export const NIGHTS: readonly NightDef[] = [
   { budget: 75, red: true },
   { budget: 105, red: false },
   { budget: 120, red: false },
-  { budget: 204, red: true },
-  { budget: 218, red: false },
+  { budget: 224, red: true },
+  { budget: 236, red: false },
 ];
 
 export const WAVES = {
