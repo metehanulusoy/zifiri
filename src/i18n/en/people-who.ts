@@ -20,7 +20,7 @@ export const whoTexts: Record<keyof typeof reference, string> = {
   'who.2.name': 'Serpil',
   'who.2.full': 'Serpil Özer, 47',
   'who.2.past':
-    'She has opened and closed her own workshop for eighteen years. There is no engine in town she cannot tell by its sound.',
+    'She has run her own workshop for eighteen years. There is no engine in town she cannot tell by its sound.',
   'who.2.fear': 'The silence when a generator stops.',
   'who.2.wish': 'To hear the old turbine turn again.',
   'who.2.hi': 'Was that you in the street? The sole of your right shoe is loose.',

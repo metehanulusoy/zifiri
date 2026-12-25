@@ -1,13 +1,14 @@
-import { dcos, dsin } from '../core/dmath.ts';
 import { NOISE, PLAYER } from '../data/player.ts';
-import { Edge, EDGE_IS_GLASS, EDGE_VAULT, MAP, TILE, WALL_T } from '../world/grid.ts';
+import { sees } from '../world/cast.ts';
+import { Edge, EDGE_BLOCKS, EDGE_IS_GLASS, EDGE_VAULT, MAP, TILE, WALL_T } from '../world/grid.ts';
 import { countIn } from './bag.ts';
 import { Ev } from './bus.ts';
 import { isFree } from './collide.ts';
 import { edgeCentre, edgeKind, edgeStructure, setEdgeKind, TILES, Who } from './gridmap.ts';
 import { hurtEdge } from './hurt.ts';
-import { withinReach } from './interact.ts';
+import { isBeset } from './near.ts';
 import { From, makeNoise } from './noise.ts';
+import { ahead } from './reach.ts';
 import { say } from './say.ts';
 import type { Deed, Sim, System } from './sim.ts';
 import type { Focus, Vehicle } from './state.ts';
@@ -27,8 +28,6 @@ function findEdge(sim: Sim, reach: number, ok: (kind: number, key: number) => bo
   const { player: p } = sim.s;
   const cx = Math.floor(p.x / TILE);
   const cy = Math.floor(p.y / TILE);
-  const fx = dcos(p.angle);
-  const fy = dsin(p.angle);
   let best = -1;
   let score = Infinity;
   for (let ty = Math.max(1, cy - 2); ty <= Math.min(MAP - 1, cy + 2); ty++)
@@ -37,17 +36,26 @@ function findEdge(sim: Sim, reach: number, ok: (kind: number, key: number) => bo
         const kind = edgeKind(sim.world, key);
         if ((kind === Edge.None && sim.grid.edge[key] === 0) || !ok(kind, key)) continue;
         const [x, y] = edgeCentre(key);
-        const dx = x - p.x;
-        const dy = y - p.y;
-        const d = Math.sqrt(dx * dx + dy * dy);
+        const d = Math.sqrt((x - p.x) ** 2 + (y - p.y) ** 2);
         if (d > reach) continue;
-        const v = d + 9 * (1 - (dx * fx + dy * fy) / Math.max(1, d));
+        const v = d + PLAYER.turn * (1 - ahead(sim, x, y));
         if (v < score) {
           score = v;
           best = key;
         }
       }
   return best;
+}
+
+/** Is there nothing between the player and his side of this door? A wall next to it ends every reach. */
+function atHand(sim: Sim, key: number, reach: number): boolean {
+  const { player: p } = sim.s;
+  const [x, y] = edgeCentre(key);
+  if ((x - p.x) ** 2 + (y - p.y) ** 2 > reach * reach) return false;
+  const off = 4;
+  const north = key < TILES;
+  const to = north ? { x, y: y + (p.y < y ? -off : off) } : { x: x + (p.x < x ? -off : off), y };
+  return sees(sim.world, p.x, p.y, to.x, to.y, EDGE_BLOCKS);
 }
 
 /** A shutter is several edges wide and moves as one. */
@@ -95,17 +103,17 @@ const LABEL: Partial<Record<number, string>> = {
   [Edge.Garage]: 'act.garage',
   [Edge.GarageOpen]: 'act.shut',
   [Edge.Gate]: 'act.gate',
-  [Edge.GateOpen]: 'act.close',
+  [Edge.GateOpen]: 'act.gateShut',
 };
 
 const door: Deed = {
   kind: 'door',
   find(sim, _x, _y, reach) {
-    const key = findEdge(sim, reach, (kind, k) => OPENS[kind] !== undefined && sim.grid.edge[k] === 0);
+    const usable = (kind: number, k: number): boolean =>
+      OPENS[kind] !== undefined && sim.grid.edge[k] === 0 && atHand(sim, k, reach);
+    const key = findEdge(sim, reach, usable);
     if (key < 0) return null;
     const kind = edgeKind(sim.world, key);
-    const [x, y] = edgeCentre(key);
-    if (!withinReach(sim, x, y, reach)) return null;
     // An open door is only offered when nobody stands in it.
     const open = kind === Edge.DoorOpen || kind === Edge.GarageOpen || kind === Edge.GateOpen;
     if (open && occupied(sim, key)) return null;
@@ -187,8 +195,11 @@ const climb: Deed = {
     if (key < 0 || sim.s.player.carrying >= 0) return null;
     const kind = edgeKind(sim.world, key);
     const window = kind === Edge.WindowBroken || kind === Edge.ShopBroken;
-    // Repairing a barricade comes first, so climbing over one's own walls ranks low.
-    return focusOn(key, 'climb', window ? 'act.climbWindow' : 'act.climb', edgeStructure(sim, key) ? 6 : 3);
+    // Repairing a barricade comes first, so climbing over one's own walls ranks low. It hides the window behind it.
+    const own = edgeStructure(sim, key) !== null;
+    // With the horde behind it nobody means to jump over it, but a thumb that was mending a moment ago would.
+    if (own && isBeset(sim.s, ...edgeCentre(key))) return null;
+    return focusOn(key, 'climb', window && !own ? 'act.climbWindow' : 'act.climb', own ? 6 : 3);
   },
   done(sim, key) {
     const { player: p } = sim.s;

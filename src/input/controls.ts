@@ -147,6 +147,7 @@ export class Controls implements Input, MouseListener, PadListener, FingerListen
     const { sim, placing } = this.body;
     if (sim) readScene(sim, placing, this.scene);
     else if (this.watched) this.scene.mode = 'none';
+    this.thumbs.watch();
     this.fit();
     this.view?.update();
     return this.actions.takeUi();

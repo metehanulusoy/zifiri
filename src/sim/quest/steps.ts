@@ -52,6 +52,19 @@ function anyNear(s: GameState, r: number, ok: (i: number) => boolean): boolean {
   return false;
 }
 
+/** The nearest zombie in the house in which the first one stood, or null when it is clear. */
+function intruder(sim: Sim): Point | null {
+  const { zombies: z } = sim.s;
+  const at = spot(sim, 'firstZombie');
+  const home = at === null ? 0 : houseAt(sim.world, at.x, at.y);
+  let best: Point | null = null;
+  for (let i = 0; i < z.n; i++) {
+    if (z.alive[i] === 0 || home === 0 || houseAt(sim.world, z.x[i], z.y[i]) !== home) continue;
+    if (!best || far(sim.s, { x: z.x[i], y: z.y[i] }) < far(sim.s, best)) best = { x: z.x[i], y: z.y[i] };
+  }
+  return best;
+}
+
 const asleep =
   (s: GameState) =>
   (i: number): boolean =>
@@ -156,6 +169,13 @@ function lost(s: GameState, ok: (p: Person) => boolean): Point | null {
 
 const brokenWindow = (sim: Sim): number => spotsOf(sim.world, 'brokenWindow')[0]?.n ?? -1;
 
+function hole(sim: Sim): Point | null {
+  const key = brokenWindow(sim);
+  if (key < 0) return null;
+  const [x, y] = edgeCentre(key);
+  return { x, y };
+}
+
 /** Has the floodlight been turned from where the crew had left it? */
 function isAimed(sim: Sim): boolean {
   const was = spotsOf(sim.world, 'projector')[0]?.angle ?? 0;
@@ -171,7 +191,6 @@ export const STEPS: Record<QuestId, Step> = {
   },
   light: {
     skip: sim => kills(sim.s) === 0 && !anyNear(sim.s, STEP.left, () => true),
-    when: sim => anyNear(sim.s, STEP.beam, () => true),
     done({ s }) {
       const { player: p, zombies: z } = s;
       if (kills(s) > 0) return true;
@@ -183,7 +202,9 @@ export const STEPS: Record<QuestId, Step> = {
   hit: {
     skip: sim => kills(sim.s) === 0 && (leftStation(sim) || !anyNear(sim.s, STEP.left, () => true)),
     when: sim => anyNear(sim.s, STEP.sleeper, () => true),
-    done: sim => kills(sim.s) > 0,
+    // Another one may have come in and died first. Then the one of the garage is still there.
+    done: sim => kills(sim.s) > 0 && (leftStation(sim) || intruder(sim) === null),
+    target: intruder,
   },
   door: { done: outdoors, target: wayOut },
   grocery: {
@@ -209,16 +230,13 @@ export const STEPS: Record<QuestId, Step> = {
       const key = brokenWindow(sim);
       return key < 0 || (edgeKind(sim.world, key) !== Edge.WindowBroken && edgeStructure(sim, key) === null);
     },
+    // The step begins in the shop across the street, where nobody can use the name of the key yet.
+    when: sim => far(sim.s, hole(sim)) < STEP.window,
     done(sim) {
       const key = brokenWindow(sim);
       return key >= 0 && edgeStructure(sim, key) !== null;
     },
-    target(sim) {
-      const key = brokenWindow(sim);
-      if (key < 0) return null;
-      const [x, y] = edgeCentre(key);
-      return { x, y };
-    },
+    target: hole,
   },
   power: {
     skip: sim => engine(sim.s) === null,
@@ -251,7 +269,11 @@ export const STEPS: Record<QuestId, Step> = {
     skip: sim => truck(sim.s) === null,
     done: ({ s }) => (s.story.flags.truckRuns ?? 0) > 0,
     target: ({ s }) => truck(s),
-    count: ({ s }) => [Math.min(TRUCK.needsFuel, Math.floor(truck(s)?.fuel ?? 0)), TRUCK.needsFuel],
+    // What is in the bag does not turn a wheel: battery, tyre and fuel count once they are in the truck.
+    count: ({ s }) => {
+      const v = truck(s);
+      return [[v?.hasBattery, v?.hasTyre, (v?.fuel ?? 0) >= TRUCK.needsFuel].filter(Boolean).length, 3];
+    },
   },
   people: {
     skip: ({ s }) => household(s) === 0 && !s.people.some(waits),

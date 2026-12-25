@@ -140,6 +140,12 @@ describe('promises', () => {
     }
   });
 
+  it('never lets the first place of a game be empty', () => {
+    // It teaches what searching is good for.
+    for (let seed = 1; seed <= 60; seed++)
+      expect(contents(game(seed), 'drawer').length, `${seed}`).toBeGreaterThan(0);
+  });
+
   it('hands out the gifts of the world every time, on top of the rest', () => {
     const sim = game(6, { mode: 'custom', custom: { loot: 0 } });
     for (let k = 0; k < 60; k++) {

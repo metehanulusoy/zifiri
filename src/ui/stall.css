@@ -140,22 +140,30 @@
   .stall-head .dim {
     display: none;
   }
-  .stall-mid {
-    grid-template: 'pic sum' auto 'deal deal' auto / auto minmax(0, 1fr);
-    gap: 0 var(--4);
-  }
+  /* The two sums beside the scales, the sentence below them over the whole width. */
+  .stall-mid,
   .stall-sum {
+    display: block;
+    justify-items: stretch;
     text-align: left;
   }
+  .stall-n,
   .stall-word {
-    padding-top: 0;
+    display: block;
+  }
+  .stall-word {
+    clear: left;
+    min-height: 0;
+    padding: 0 0 var(--1);
   }
   .scales {
+    float: left;
+    margin-right: var(--4);
     width: calc(var(--w) * var(--px) * 0.5);
     height: calc(var(--h) * var(--px) * 0.5);
   }
   .stall-deal {
-    grid-area: deal;
+    margin-inline: 0;
   }
 }
 @media (max-height: 480px) {
@@ -175,7 +183,7 @@
     margin-top: calc(-8 * var(--px));
   }
 }
-@media (max-height: 760px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 700px) and (min-aspect-ratio: 1/1) {
   .zui[data-size='2'] .scales {
     display: none;
   }

@@ -1,7 +1,7 @@
 import { getLang } from '../i18n/index.ts';
 import type { Paint } from '../ui/art/paint.ts';
 import { button, knob, ring, strip, type Look, type StickLook } from './art.ts';
-import { CORNER, FIGHT, fitWords, type ButtonId, type TouchLayout } from './layout.ts';
+import { CORNER, FIGHT, fitWords, type ButtonId, type Rect, type TouchLayout } from './layout.ts';
 import type { Mode, Scene } from './scene.ts';
 import type { Stick } from './stick.ts';
 import type { Touch } from './touch.ts';
@@ -37,11 +37,16 @@ const KNOB = 26;
 /** What the page can know about the touch controls, CSS pixels. */
 const PAGE = ['--band', '--corner-w', '--corner-h'] as const;
 
-/** The room that the thumbs need right now: the strip below the picture and the small buttons in the upper corner. */
-export function thumbRoom(): { band: number; corner: { w: number; h: number } } {
+let bow: readonly Rect[] = [];
+
+/**
+ * The room that the thumbs need right now: the strip below the picture, the small buttons in the upper corner and the
+ * large ones round the thumb.
+ */
+export function thumbRoom(): { band: number; corner: { w: number; h: number }; bow: readonly Rect[] } {
   // Read from the attribute: asking for the computed style on every frame would cost a layout.
   const [band, w, h] = PAGE.map(k => parseFloat(document.documentElement.style.getPropertyValue(k)) || 0);
-  return { band, corner: { w, h } };
+  return { band, corner: { w, h }, bow };
 }
 
 interface Key {
@@ -126,14 +131,16 @@ export class Glass implements TouchView {
     this.root.replaceChildren();
     this.root.classList.remove('ztouch', 'on', 'strip');
     for (const name of PAGE) document.documentElement.style.removeProperty(name);
+    bow = [];
   }
 
   arrange(layout: TouchLayout): void {
     this.layout = layout;
-    const { shape, unit, band, corner } = layout;
+    const { shape, unit, band, corner, spots } = layout;
     // Picture, display and menus keep clear of the strip below and of the small buttons in the upper corner.
     const sizes = [band, corner.w, corner.h];
     PAGE.forEach((name, i) => document.documentElement.style.setProperty(name, `${sizes[i]}px`));
+    bow = [spots.roll, spots.weapon, spots.crouch, spots.light];
     if (band > 0) show(strip(Math.ceil(shape.w / unit), Math.ceil(band / unit)), this.floor, unit);
     for (const k of this.keys) k.seen = -1;
     for (const s of this.sticks) s.look = '';
@@ -187,6 +194,7 @@ export class Glass implements TouchView {
       look.lit,
       look.bare,
       scene.gun,
+      scene.push,
       scene.throws,
       scene.can,
       scene.lampOn,

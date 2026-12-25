@@ -2,7 +2,12 @@
 
 [Türkçe](README.md)
 
-[![A rainy night, floodlights around the fire station](docs/oyun.png)](https://metehanulusoy.github.io/zifiri/)
+<a href="https://metehanulusoy.github.io/zifiri/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/oyun.png" />
+    <img src="docs/oyun.gif" width="800" alt="A rainy night: the floodlights go on, the horde leans on the fence, a petrol bomb goes off, the yard falls dark again" />
+  </picture>
+</a>
 
 A mountain town without power: scavenge by day, then guard your light until morning.
 
@@ -74,7 +79,7 @@ npm run dev
 | `npm run build` | Writes the finished game to `dist/` |
 | `npm run preview` | Serves `dist/` on your machine |
 | `npm test` | Checks the rules without a browser |
-| `npm run e2e` | Builds the game and plays it in Chromium and WebKit, desktop and phone size |
+| `npm run e2e` | Builds the game and plays it in Chromium and WebKit, desktop and phone size (on GitHub in Firefox as well) |
 | `npm run sim -- --days 10 --runs 200` | Lets bots play the ten nights over and over, for the balance |
 | `npm run lint` | Checks code and formatting |
 

@@ -6,7 +6,7 @@ import { WEAPONS, type WeaponId } from '../../data/weapons.ts';
 import { t } from '../../i18n/index.ts';
 import { countIn } from '../../sim/bag.ts';
 import { isAfraid, isCold, maxHealth, maxStamina } from '../../sim/fitness.ts';
-import { glareFactor, isWasted } from '../../sim/glare.ts';
+import { glareFactor, isLull, isWasted } from '../../sim/glare.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState } from '../../sim/state.ts';
 import { clockText, DT, isNight, isRed, NIGHT_START, Part, partOf } from '../../sim/time.ts';
@@ -18,6 +18,8 @@ import { ART, type ArtId } from './art.ts';
 import { Edges, type Box } from './edges.ts';
 import { drawGoal } from './goal.ts';
 import { blend, gauge, INK, stick, veil } from './ink.ts';
+import { drawMorning } from './morning.ts';
+import { roomsFor, type Rooms } from './places.ts';
 
 export interface HudView {
   sim: Sim;
@@ -28,6 +30,8 @@ export interface HudView {
   css: number;
   /** Small buttons for the fingers in the upper right corner, in pixels of the display. */
   corner: { w: number; h: number };
+  /** The large ones round the thumb. */
+  bow?: readonly Box[];
   /** Notches and rounded corners, in pixels of the display. */
   inset: { top: number; right: number; bottom: number; left: number };
   /** Moves what hops and blinks; it stands still for somebody who wants less motion. */
@@ -37,6 +41,12 @@ export interface HudView {
   count?: number;
   /** How bright the picture is behind the day and the clock, 0..1: snow swallows letters. */
   bright: number;
+  /** Where the page shows words over the picture, in pixels of the display. */
+  words?: readonly Box[];
+  /** A page is open. On an upright screen it begins where the goal would stand. */
+  covered?: boolean;
+  /** The words over the thing at hand, in pixels of the display. */
+  prompt?: Box | null;
   /** What to press for it on the device in use. Between presses that follow each other stands a line break. */
   key(action: ActionId): string;
 }
@@ -47,6 +57,8 @@ const GAP = 3;
 const BARS = { x: 12, sign: 10, long: 70, least: 42, gap: 3 } as const;
 /** What the rounds need in the lower right corner. */
 const ROUNDS = 84;
+/** The line with the keys for placing something stands so far over the quick slots. */
+const KEYS = 14;
 /** The signs of need above the bars end here. */
 const NEEDY = 86;
 const AMMO_ART: Record<string, ArtId> = {
@@ -65,6 +77,11 @@ export class Hud {
   private slots = { x: 0, y: 0, size: SLOT, gap: GAP };
   /** The bars stand below the clock and the rounds above the quick slots: the thumbs have the lower corners. */
   private piled = false;
+  /** The bars with the signs of need, and left and upper end of what is written about rounds or speed. */
+  private bars: Box = [0, 0, 0, 0];
+  private rest = { x: 0, y: 0 };
+  /** What this leaves free for words, null while nothing is shown. */
+  rooms: Omit<Rooms, 'dot'> | null = null;
 
   resize(w: number, h: number): void {
     if (w === this.s.w && h === this.s.h) return;
@@ -89,14 +106,27 @@ export class Hud {
     if (v.bright > 0.02) this.shade(v);
     this.edges.draw(s, v, this.corners(v));
     const below = this.top(v);
+    this.rooms = null;
     if (p.mode === 'dead') return;
     this.quick(v);
     this.body(v, below);
     // While something is placed nobody shoots. On glass the buttons say themselves what they do then.
     const keys = v.placing && !v.touch;
-    if (!keys || !this.hints(v)) drawGoal(s, v);
+    const instead = keys ? this.hints(v) : null;
+    const goal = instead ?? (v.covered && s.h > s.w ? null : (drawMorning(s, v) ?? drawGoal(s, v)));
+    this.rest = { x: this.rounds(v).right, y: this.slots.y };
     if (p.vehicle >= 0) this.dash(v);
     else if (!keys) this.ammo(v);
+    const { bars, rest, slots: q } = this;
+    const low = q.y - (keys && !instead ? KEYS : 0);
+    const end = q.x + BAG.hot * (q.size + q.gap);
+    const signs: Box[] = [
+      [0, 0, 100 + v.inset.left, below],
+      bars,
+      [q.x, low, end, s.h],
+      [rest.x, rest.y, this.piled ? end : s.w, s.h],
+    ];
+    this.rooms = { ...roomsFor(v, s.w, s.h, below, low, rest), goal, signs };
     if (v.count) {
       // Below the player's feet: news, captions and the names of things have the rest of the picture.
       const text = String(v.count);
@@ -178,8 +208,10 @@ export class Hud {
       cx += this.icon('moon', cx, y - 2) + 3;
       drawText(s, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, cx, y, INK.wave, 1, INK.dark);
     } else if (part === Part.Night && now > 0 && !calm) {
-      const text = t('hud.wave', { n: now, m: waves.length });
-      drawText(s, text, cx, y, INK.wave, 1, INK.dark);
+      // In the pause between two of them it says so: that is the time for the switch, the planks and a breath.
+      const over = isLull(g) && now < waves.length;
+      const text = t(over ? 'hud.waveOver' : 'hud.wave', { n: now, m: waves.length });
+      drawText(s, text, cx, y, over ? INK.clock : INK.wave, 1, INK.dark);
       cx += textWidth(text) + 5;
       if (waves[now - 1].state === 1 && Math.floor(v.time * 3) % 2 === 0)
         drawText(s, '!', cx, y, INK.red, 1, INK.dark);
@@ -259,6 +291,8 @@ export class Hud {
       }
       cx += Math.max(12, wide) + 5;
     }
+    const top = piled || list.length === 0 ? y - 2 : cy - 1;
+    this.bars = [0, top, Math.max(from + w + 2, cx), piled ? cy + (list.length > 0 ? 18 : 0) : s.h];
   }
 
   private quick(v: HudView): void {
@@ -306,6 +340,11 @@ export class Hud {
     return { right, y: right - ROUNDS < end ? q.y - 20 : s.h - 26 - v.inset.bottom };
   }
 
+  private mark(x: number, y: number): void {
+    const { rest } = this;
+    this.rest = { x: Math.min(rest.x, x), y: Math.min(rest.y, y) };
+  }
+
   private ammo(v: HudView): void {
     const { s } = this;
     const { player: p } = v.sim.s;
@@ -321,16 +360,16 @@ export class Hud {
       drawText(s, text, x, y, dry && spare === 0 ? INK.red : INK.text, 2, INK.dark);
       const a = ART[AMMO_ART[w.ammo]];
       stick(s, a.px, a.w, a.h, x - a.w - 4, y + ((14 - a.h) >> 1));
-      if (p.reload > 0) {
-        gauge(s, x, y + 17, right - x, 2, 1 - Math.min(1, p.reload / w.reload), INK.text, INK.text);
-        const word = t('hud.reload');
-        drawText(s, word, right - textWidth(word), y - 11, INK.clock, 1, INK.dark);
-      } else if (dry) {
-        const word = spare > 0 ? v.key('reload') : t('hud.empty');
-        drawText(s, word, right - textWidth(word), y - 11, INK.wave, 1, INK.dark);
+      this.mark(x - a.w - 4, y);
+      if (p.reload > 0) gauge(s, x, y + 17, right - x, 2, 1 - Math.min(1, p.reload / w.reload), INK.text, INK.text);
+      if (p.reload > 0 || dry) {
+        const word = p.reload > 0 ? t('hud.reload') : spare > 0 ? v.key('reload') : t('hud.empty');
+        drawText(s, word, right - textWidth(word), y - 11, p.reload > 0 ? INK.clock : INK.wave, 1, INK.dark);
+        this.mark(right - textWidth(word), y - 11);
       }
       y -= dry || p.reload > 0 ? 24 : 13;
     } else y += 4;
+    // The lamp comes and goes: on an upright phone words may cover it for a moment.
     const { light } = p;
     if (!light.owned) return;
     const share = light.charge / LIGHTS.flashlight.life;
@@ -359,11 +398,13 @@ export class Hud {
     const x = right - textWidth(unit) - 4 - textWidth(speed, 2);
     drawText(s, speed, x, y, INK.text, 2, INK.dark);
     drawText(s, unit, right - textWidth(unit), y + 7, INK.clock, 1, INK.dark);
+    this.mark(x, y);
     if (car.kind !== 'truck') return;
     const line = (icon: IconId, share: number, k: number): void => {
       const gy = y - 10 - k * 12;
       const b = iconBox(icon);
       this.icon(icon, right - 46 - b.w, gy + 2 - (b.h >> 1));
+      this.mark(right - 46 - b.w, gy + 2 - (b.h >> 1));
       gauge(
         s,
         right - 42,
@@ -379,8 +420,8 @@ export class Hud {
     line('truck', car.hp / TRUCK.hp, 1);
   }
 
-  /** The keys while something is placed. In a narrow display they take the place of the goal, then it says so. */
-  private hints(v: HudView): boolean {
+  /** The keys while something is placed. In a narrow display they take the place of the goal and tell where. */
+  private hints(v: HudView): Box | null {
     const { s } = this;
     const parts = [
       `${v.key('fire')}: ${t('hud.place')}`,
@@ -390,14 +431,15 @@ export class Hud {
     const text = parts.join('   ');
     const w = textWidth(text);
     if (NEEDY + w + 8 <= s.w) {
-      drawText(s, text, Math.max(NEEDY, (s.w - w) >> 1), this.slots.y - 14, INK.text, 1, INK.dark);
-      return false;
+      drawText(s, text, Math.max(NEEDY, (s.w - w) >> 1), this.slots.y - KEYS, INK.text, 1, INK.dark);
+      return null;
     }
     const wide = Math.max(...parts.map(q => textWidth(q)));
     const right = s.w - 8 - v.inset.right;
     const y = 12 + v.inset.top;
-    veil(s, right - wide - 5, y - 4, wide + 10, parts.length * 11 + 5, INK.dark, 150);
+    const tall = parts.length * 11 + 5;
+    veil(s, right - wide - 5, y - 4, wide + 10, tall, INK.dark, 150);
     parts.forEach((q, i) => drawText(s, q, right - textWidth(q), y + i * 11, INK.text, 1, INK.dark));
-    return true;
+    return [right - wide - 5, y - 4, right + 5, y - 4 + tall];
   }
 }

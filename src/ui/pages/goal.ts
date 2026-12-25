@@ -1,4 +1,6 @@
+import type { ActionId } from '../../app/settings.ts';
 import { BOARD } from '../../data/happenings.ts';
+import { QUESTS, type QuestId } from '../../data/quests.ts';
 import { hasText, t } from '../../i18n/index.ts';
 import { jobsOf } from '../../sim/happenings/board.ts';
 import { currentQuest, goalList, questView, tipKey } from '../../sim/quest/view.ts';
@@ -8,6 +10,8 @@ import { clockText, isFinal, isRed } from '../../sim/time.ts';
 import { button, h } from '../dom.ts';
 import { num } from '../format.ts';
 import { sign } from '../parts/bits.ts';
+import { freshButton } from '../parts/device.ts';
+import { saveFirst } from '../screens/pause.ts';
 import type { Ui } from '../types.ts';
 import type { Page } from './page.ts';
 
@@ -18,6 +22,20 @@ const TOLD = [1, 2];
 function redIn(day: number): number {
   for (let k = 0; k < 4; k++) if (isRed(day + k)) return k;
   return -1;
+}
+
+/** The hint of a step in the words for this device, behind the keys, buttons or places on the glass that it is about. */
+function hint(ui: Ui, id: QuestId): HTMLElement {
+  const { input } = ui;
+  const { key } = QUESTS[id];
+  const presses = key ? input.labelOf(key as ActionId) : '';
+  const own = tipKey(id) + '.touch';
+  return h(
+    'p',
+    {},
+    ...presses.split('\n').flatMap(k => (k ? [h('kbd', 'keycap', k), ' '] : [])),
+    t(input.device === 'touch' && hasText(own) ? own : tipKey(id)),
+  );
 }
 
 /**
@@ -32,7 +50,7 @@ function now(ui: Ui, sim: Sim): HTMLElement {
     'book-part',
     h('h3', 'cap', t('ui.book.now')),
     h('p', 't1 book-now', t(v.key), v.need > 0 && h('span', 'book-count', ` ${num(v.have)}/${num(v.need)}`)),
-    h('p', {}, t(tipKey(v.id))),
+    hint(ui, v.id),
     placed &&
       button([sign('map'), t('ui.book.toMap')], () => ui.open('map'), {
         kind: 'plain',
@@ -50,7 +68,7 @@ function behind(s: GameState): HTMLElement | null {
     'section',
     'book-part',
     h('h3', 'cap', t('ui.book.behind')),
-    h('ul', 'book-behind', ...done.reverse().map(g => h('li', {}, sign('check'), ' ', h('s', {}, t(g.key))))),
+    h('ul', 'book-behind', ...done.reverse().map(g => h('li', {}, sign('check'), h('s', {}, t(g.key))))),
   );
 }
 
@@ -77,10 +95,11 @@ export function goalPage(ui: Ui, sim: Sim): Page {
               'book-red',
               sign('redMoon'),
               ' ',
-              red === 0 ? t('ui.book.red') : t('ui.book.redIn', { n: red }),
+              t(['ui.book.red', 'ui.book.redNext'][red] ?? 'ui.book.redIn', { n: red }),
             )
           : null,
       ),
+      freshButton('book-link', () => saveFirst(ui.app)),
       now(ui, sim),
       h(
         'section',

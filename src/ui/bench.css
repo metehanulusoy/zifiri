@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  max-height: calc(236 * var(--px));
+  max-height: calc(236 * var(--px) * var(--g));
 }
 .bench {
   padding: 0 var(--5) calc(17 * var(--px)) var(--6);
@@ -51,94 +51,7 @@
   margin-bottom: 0;
 }
 .ticket-more {
-  display: grid;
-  gap: var(--4);
-  margin: 0 var(--1) var(--4);
-  padding: var(--5);
-  background: var(--cream);
-  box-shadow:
-    calc(-1 * var(--px)) 0 0 0 var(--ink),
-    var(--px) 0 0 0 var(--ink),
-    0 var(--px) 0 0 var(--ink);
-}
-.why {
-  color: var(--brick2);
-}
-.on-dark .why {
-  color: var(--gold);
-}
-.costs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--1) var(--6);
-}
-.cost {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--2);
-}
-.cost.short {
-  color: var(--cost-short, var(--brick2));
-}
-.on-dark .cost.short,
-.on-blue .cost.short {
-  --cost-short: var(--gold);
-}
-.count {
-  min-width: calc(14 * var(--fp));
-  text-align: center;
-}
-.crate {
-  grid-area: side;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  max-height: calc(236 * var(--px));
-}
-.bench {
-  padding: 0 var(--5) calc(17 * var(--px)) var(--6);
-}
-.side-head {
-  min-height: calc(24 * var(--px));
-  padding: 0 var(--8);
-}
-.bench .side-head {
-  padding-left: var(--10);
-  color: var(--ink);
-}
-.board {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.recipes {
-  --bar: var(--umber);
-  padding-right: var(--2);
-}
-.peg {
-  margin: var(--4) 0 var(--1) var(--3);
-  padding: 0 var(--5);
-  width: fit-content;
-  background: var(--umber);
-  color: var(--cream);
-}
-.ticket {
-  display: flex;
-  justify-content: flex-start;
-  width: calc(100% - 2 * var(--px));
-  min-height: max(44px, var(--20));
-  padding: var(--2) var(--5);
-  margin-bottom: var(--2);
-  text-align: left;
-  --off: var(--umber);
-}
-.ticket:not(.ready) {
-  --bg: var(--sand);
-}
-.ticket[aria-expanded='true'] {
-  margin-bottom: 0;
-}
-.ticket-more {
+  scroll-margin-block: calc(14 * var(--px));
   display: grid;
   gap: var(--4);
   margin: 0 var(--1) var(--4);
@@ -213,20 +126,44 @@
 .crate footer .btn {
   flex: 1 1 auto;
 }
+/* Where there is little room: a thinner rim for a seventh slot in the row, and both buttons in one line. */
+@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .crate {
+    padding-inline: calc(7 * var(--px));
+  }
+}
+@media (max-height: 480px) {
+  .crate footer {
+    gap: 0;
+  }
+  .crate footer .btn {
+    padding-inline: var(--1);
+  }
+  .crate footer .sg {
+    display: none;
+  }
+}
 
+/* Pin and cut corners stay free of words, also while the label is scrolled. */
 .itemcard {
   grid-area: card;
-  align-self: start;
-  max-height: 100%;
+  /* It hangs beside the bag and may be longer. The margins keep that from moving the page. */
+  align-self: center;
+  margin-block: -100vh;
+  max-height: calc(100vh - 40 * var(--px) - var(--safe-t) - var(--safe-b));
   min-height: 0;
   display: flex;
+  padding: calc(21 * var(--px)) 0 var(--6);
 }
 .card-body {
   flex: 1;
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--5);
   align-content: start;
-  padding: calc(25 * var(--px)) var(--8) var(--10);
+  padding: var(--4) var(--8);
+  overflow-wrap: anywhere;
   --bar: var(--wood);
 }
 .card-head {
@@ -249,11 +186,15 @@
 }
 .fact {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--4);
+  gap: 0 var(--4);
 }
 .fact dt {
   color: var(--dim);
+}
+.fact dd {
+  margin-left: auto;
 }
 .fact-bar {
   display: flex;
@@ -285,7 +226,16 @@
   justify-content: flex-start;
   text-align: left;
 }
-/* On phones: what one can do comes first, in pairs, then the numbers. */
+/* With large letters and on phones what one can do comes first, then the numbers. */
+.zui[data-size='2'] .card-acts {
+  order: 1;
+}
+.zui[data-size='2'] .facts {
+  order: 2;
+}
+.zui[data-size='2'] .card-text {
+  order: 3;
+}
 @media (max-width: 1240px), (max-height: 480px) {
   .card-acts {
     grid-template-columns: 1fr 1fr;

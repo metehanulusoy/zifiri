@@ -4,9 +4,10 @@ import { SPECIAL, ZOMBIES, ZOMBIE_KINDS, type ZombieKind } from '../../data/zomb
 import { Ev } from '../bus.ts';
 import { contact } from '../collide.ts';
 import { edgeStructure, Who } from '../gridmap.ts';
-import { hurtEdge, hurtStructure, zombieStrikes } from '../hurt.ts';
+import { hurtEdge, hurtPerson, hurtStructure, zombieStrikes } from '../hurt.ts';
 import { From, makeNoise } from '../noise.ts';
-import { openLine } from '../reach.ts';
+import { openLine, strikes } from '../reach.ts';
+import { say } from '../say.ts';
 import type { Sim } from '../sim.ts';
 import { ZFlag, ZState } from '../state.ts';
 import { DT } from '../time.ts';
@@ -52,7 +53,7 @@ const screamer: Trick = (sim, i, d) => {
   if (prepare(sim, i, SPECIAL.screamWindup, sim.s.player.x, sim.s.player.y)) {
     z.special[i] = SPECIAL.screamRest;
     sim.bus.emit(Ev.Scream, z.x[i], z.y[i], SPECIAL.screamRadius);
-    makeNoise(sim, z.x[i], z.y[i], NOISE.scream, From.World);
+    makeNoise(sim, z.x[i], z.y[i], NOISE.scream, From.Scream);
   }
   return true;
 };
@@ -115,31 +116,38 @@ const spitter: Trick = (sim, i, d) => {
 };
 
 const giant: Trick = (sim, i, d) => {
-  const { zombies: z, player: p } = sim.s;
+  const { zombies: z } = sim.s;
   if ((z.flags[i] & ZFlag.Charging) !== 0) return charge(sim, i);
   const busy = (z.flags[i] & ZFlag.Preparing) !== 0;
+  const x = targetX(sim, i);
+  const y = targetY(sim, i);
   if (!busy) {
     if (z.special[i] > 0 || d > SPECIAL.chargeRange || d < 40 || z.lost[i] > 0.3) return false;
-    if (!openLine(sim, z.x[i], z.y[i], targetX(sim, i), targetY(sim, i), Who.Zombie, 6)) return false;
+    if (!openLine(sim, z.x[i], z.y[i], x, y, Who.Zombie, 6)) return false;
   }
-  if (!prepare(sim, i, 0.85, p.x, p.y)) return true;
+  if (!prepare(sim, i, 0.85, x, y)) return true;
   z.flags[i] |= ZFlag.Charging;
   sim.bus.emit(Ev.Charge, z.x[i], z.y[i], i);
   return true;
 };
 
-/** Straight ahead until something stops it. */
+/** Straight ahead until something stops it: a wall, the player or one of his people. */
 function charge(sim: Sim, i: number): boolean {
-  const { zombies: z, player: p } = sim.s;
+  const { zombies: z, player: p, people } = sim.s;
   z.t[i] += DT;
   z.vx[i] = dcos(z.angle[i]) * SPECIAL.chargeSpeed;
   z.vy[i] = dsin(z.angle[i]) * SPECIAL.chargeSpeed;
-  const dx = p.x - z.x[i];
-  const dy = p.y - z.y[i];
-  if (p.mode !== 'dead' && p.vehicle < 0 && dx * dx + dy * dy < 15 * 15 && p.safe <= 0) {
+  const meets = (q: { x: number; y: number }): boolean =>
+    (q.x - z.x[i]) ** 2 + (q.y - z.y[i]) ** 2 < 15 * 15 && strikes(sim, z.x[i], z.y[i], q.x, q.y);
+  const friend = people.find(q => (q.state === 'base' || q.state === 'follow') && meets(q));
+  if (p.mode !== 'dead' && p.vehicle < 0 && p.safe <= 0 && meets(p)) {
     zombieStrikes(sim, i, ZOMBIES.giant.damage);
     p.vx += dcos(z.angle[i]) * 240;
     p.vy += dsin(z.angle[i]) * 240;
+    endCharge(sim, i, 0.4);
+  } else if (friend) {
+    hurtPerson(sim, friend, ZOMBIES.giant.damage);
+    sim.bus.emit(Ev.HitWall, friend.x, friend.y, z.angle[i], 1);
     endCharge(sim, i, 0.4);
   } else if (z.t[i] > SPECIAL.chargeTime) endCharge(sim, i, 0.3);
   return true;
@@ -179,6 +187,7 @@ const shepherd: Trick = (sim, i) => {
   if (!busy && !due) return false;
   if (prepare(sim, i, SPECIAL.roarWindup, s.player.x, s.player.y)) {
     s.story.flags.roars = step + 1;
+    if (!s.base.fuse) say(sim, 'say.fuseBlown');
     s.base.fuse = true;
     sim.bus.emit(Ev.Scream, z.x[i], z.y[i], 900);
   }
@@ -199,7 +208,7 @@ export function trick(sim: Sim, i: number): boolean {
   return act(sim, i, Math.sqrt(dx * dx + dy * dy));
 }
 
-/** A flare or a bang right beside the shepherd breaks his roar. */
+/** A bang or a flare at the shepherd's feet breaks his roar. */
 export function breakRoar(sim: Sim, x: number, y: number): void {
   const { s } = sim;
   const { zombies: z } = s;

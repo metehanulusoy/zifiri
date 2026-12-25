@@ -36,17 +36,17 @@ describe('a night the player does not live to see the end of', () => {
     place(sim, 'turret', 105, 109);
     place(sim, 'garden', 106, 110);
     const first = place(sim, 'reinforced', 103, 106, 0, { hp: 500 });
-    const next = place(sim, 'reinforced', 105, 106);
+    const next = place(sim, 'steelWall', 105, 106);
     const before = standing(sim);
     const harm = sleepThrough(sim);
     expect(harm).toBeGreaterThan(500);
-    expect(harm).toBeLessThan(1400);
+    expect(harm).toBeLessThan(500 + STRUCTURES.steelWall.hp);
     expect(standing(sim).slice(0, 4)).toEqual(before.slice(0, 4));
     expect(sim.s.structures[first.id]).toBeNull();
-    expect(next.hp).toBeCloseTo(STRUCTURES.reinforced.hp - (harm - 500), 5);
+    expect(next.hp).toBeCloseTo(STRUCTURES.steelWall.hp - (harm - 500), 5);
   });
 
-  it.each([2, 4, 6, 9])(
+  it.each([1, 4, 6, 8])(
     'costs a full base on day %i its weakest walls and nothing that stands behind them',
     day => {
       const sim = testSim({ day }, ONLY);

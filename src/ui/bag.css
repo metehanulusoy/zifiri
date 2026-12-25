@@ -3,7 +3,8 @@
   display: grid;
   grid-template:
     'top top .' auto
-    'side bag card' minmax(0, 1fr) / calc(188 * var(--px)) calc(174 * var(--px)) calc(136 * var(--px));
+    'side bag card' minmax(0, calc(236 * var(--px) * var(--g))) / calc(188 * var(--px)) calc(174 * var(--px))
+    minmax(0, calc(136 * var(--px) * var(--g)));
   gap: var(--4) var(--6);
   max-height: 100%;
   min-height: 0;
@@ -31,7 +32,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  max-height: calc(236 * var(--px));
+  max-height: calc(236 * var(--px) * var(--g));
 }
 /* Flap and lid have a drawn height, so their words keep to it. */
 .bag-head,
@@ -107,6 +108,25 @@
   position: absolute;
   left: var(--3);
   top: var(--3);
+}
+/* What the thing under the mouse is called. */
+.slot-name {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  padding: var(--1) var(--4);
+  background: var(--ink);
+  box-shadow: 0 0 0 var(--px) var(--umber);
+  color: var(--cream);
+  font-family: var(--pixel-font);
+  font-size: calc(10 * var(--px));
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.slot-name[hidden] {
+  display: none;
 }
 .slot-n {
   position: absolute;
@@ -327,16 +347,29 @@
   .itemcard {
     grid-area: side;
     align-self: stretch;
+    max-height: 100%;
+    margin-block: 0;
   }
   .has-card .bench,
   .has-card .crate {
     display: none;
   }
 }
+/* Lying on its side a phone gives the page everything it has, whatever lies in it: nothing moves under a thumb. */
+@media (max-height: 480px) {
+  .bag {
+    height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .satchel {
+    max-height: 100%;
+  }
+}
 /* Low but wide: one row of slots less leaves room for what is worn. */
 @media (max-height: 480px) and (min-width: 760px) {
   .bag {
-    grid-template-columns: minmax(0, calc(188 * var(--px))) calc(240 * var(--px));
+    grid-template-columns: minmax(0, calc(188 * var(--px))) calc(236 * var(--px));
+    column-gap: var(--4);
   }
   .bag-main .slots {
     grid-template-columns: repeat(10, calc(22 * var(--px)));
@@ -348,8 +381,10 @@
     padding-left: calc(var(--safe-l) + var(--3));
     padding-right: calc(var(--safe-r) + var(--3));
   }
+  /* Clock and bars stay in sight above it, news below. Between them it keeps its place, whatever lies in it. */
   .bag {
     grid-template: 'top' auto 'main' minmax(0, 1fr) / calc(174 * var(--px));
+    height: calc(100% - 72 * var(--px));
   }
   .tabs .narrow {
     display: inline-flex;
@@ -372,6 +407,7 @@
   .crate,
   .itemcard {
     grid-area: main;
+    align-self: start;
     max-height: 100%;
   }
   [data-view='bag'] .bench,
@@ -379,10 +415,10 @@
   [data-view='side'] .satchel {
     display: none;
   }
-  /* The label becomes a note at the bottom, the slots above stay in reach. */
+  /* The label becomes a note at the bottom, three rows of slots above it stay in reach. */
   .itemcard {
     align-self: end;
-    max-height: 66%;
+    max-height: calc(100% - 96 * var(--px));
     z-index: 2;
   }
   .has-card .bench,

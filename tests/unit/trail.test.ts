@@ -8,8 +8,8 @@ import { ZFlag, type Shot } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
 import { zombies } from '../../src/sim/zombies.ts';
 import { quarry } from '../../src/sim/zombie/horde.ts';
-import { TILE } from '../../src/world/grid.ts';
-import { HOUSE, run } from '../helpers.ts';
+import { SUBS, TILE, type World } from '../../src/world/grid.ts';
+import { HOUSE, run, testWorld } from '../helpers.ts';
 import { dusk, NIGHT } from './night-kit.ts';
 
 const SECOND = 60;
@@ -23,8 +23,8 @@ function sneak(sim: Sim, x: number, y: number): void {
 }
 
 /** Nightfall finds the player far from home, crouching and without a light. */
-function abroad(day: number): Sim {
-  const sim = dusk(day);
+function abroad(day: number, world?: World): Sim {
+  const sim = dusk(day, {}, world);
   sim.s.t = NIGHT_START;
   sim.s.player.light.on = false;
   sim.s.player.crouch = true;
@@ -45,23 +45,38 @@ const away = (sim: Sim, i: number, x: number, y: number): number =>
 
 const trail = (sim: Sim): number[] => [sim.s.night.trail.x, sim.s.night.trail.y];
 
+/** Something the player has thrown comes down so many pixels east of him. */
+function falls(sim: Sim, kind: Shot['kind'], far: number): void {
+  const { player: p, shots: flying } = sim.s;
+  const [x, y] = [p.x + far, p.y];
+  flying.push({ kind, x, y, z: 1, px: x, py: y, vx: 0, vy: 0, vz: 0, t: 5, damage: 0, from: 0 });
+  run(sim, SECOND, {}, [...NIGHT, shots]);
+}
+
+/** Three waves come, and the fourth has not set out yet: who hunts, and who of them has been at the trail? */
+function pursuit(sim: Sim, x: number, y: number): { all: Set<number>; there: Set<number> } {
+  const { player: p, night } = sim.s;
+  const all = new Set<number>();
+  const there = new Set<number>();
+  const end = NIGHT_START + (night.waves[3].at - WAVES.early - 2) * SECOND;
+  while (sim.s.t < end) {
+    run(sim, 1, {}, WALKING);
+    for (const i of hunters(sim)) {
+      all.add(i);
+      if (away(sim, i, x, y) < WAVES.search) there.add(i);
+      expect(away(sim, i, p.x, p.y)).toBeGreaterThan(150);
+    }
+  }
+  return { all, there };
+}
+
 describe('the hunters of the night', () => {
   it('go where the player gave himself away, not where he hides', () => {
     const sim = abroad(5);
     const { s } = sim;
     const { x, y } = s.player;
     sneak(sim, x + 100, y + 640);
-    const there = new Set<number>();
-    const all = new Set<number>();
-    // Three waves have come, and the fourth has not set out yet.
-    for (let k = 0; k < (s.night.waves[3].at - WAVES.early - 2) * SECOND; k++) {
-      run(sim, 1, {}, WALKING);
-      for (const i of hunters(sim)) {
-        all.add(i);
-        if (away(sim, i, x, y) < WAVES.search) there.add(i);
-        expect(away(sim, i, s.player.x, s.player.y)).toBeGreaterThan(150);
-      }
-    }
+    const { all, there } = pursuit(sim, x, y);
     expect(all.size).toBeGreaterThan(5);
     expect(there.size).toBe(all.size);
     // The trail is cold: the first of them have turned to the base.
@@ -97,20 +112,31 @@ describe('the hunters of the night', () => {
 
   it('run after what he has thrown', () => {
     const sim = abroad(5);
-    const { player: p, shots: flying } = sim.s;
+    const { player: p } = sim.s;
     const before = trail(sim);
-    const falls = (kind: Shot['kind']): number[] => {
-      const [x, y] = [p.x + 140, p.y];
-      flying.push({ kind, x, y, z: 1, px: x, py: y, vx: 0, vy: 0, vz: 0, t: 5, damage: 0, from: 0 });
-      run(sim, SECOND, {}, [...NIGHT, shots]);
-      return trail(sim);
-    };
     sneak(sim, p.x, p.y + 80);
-    expect(falls('acid')).toEqual(before);
+    falls(sim, 'acid', 140);
+    expect(trail(sim)).toEqual(before);
     for (const kind of ['flare', 'clock', 'molotov', 'pipebomb'] as const) {
       sneak(sim, p.x, p.y + 80);
-      expect(falls(kind)).toEqual([p.x + 140, p.y]);
+      falls(sim, kind, 140);
+      expect(trail(sim)).toEqual([p.x + 140, p.y]);
     }
+  });
+
+  it('look on the shore for what has fallen into the lake, and give up there like anywhere else', () => {
+    const w = testWorld();
+    // Two tiles east of the player. The flare lies further out than anybody looks around.
+    for (let y = 105 * 2; y < 140 * 2; y++) w.solid.fill(1, y * SUBS + 162 * 2, y * SUBS + 190 * 2);
+    const sim = abroad(5, w);
+    const { s } = sim;
+    falls(sim, 'flare', 170);
+    const [x, y] = trail(sim);
+    sneak(sim, s.player.x, s.player.y + 700);
+    const seen = pursuit(sim, x, y);
+    expect(seen.all.size).toBeGreaterThan(5);
+    expect(seen.there.size).toBe(seen.all.size);
+    expect([...seen.there].some(i => (s.zombies.flags[i] & ZFlag.Hunter) === 0)).toBe(true);
   });
 
   it('know the very place on the last night', () => {

@@ -30,7 +30,8 @@ export class Blows {
   follow(sim: Sim, cam: Camera, dt: number): void {
     const { bus, s } = sim;
     const { player: p } = s;
-    for (const b of cam.blows) b.t -= dt;
+    // One that was renewed outlives those that came after it, so every one is asked for itself.
+    for (let k = cam.blows.length - 1; k >= 0; k--) if ((cam.blows[k].t -= dt) <= 0) cam.blows.splice(k, 1);
     for (let e = 0; e < bus.n; e++) {
       if (bus.type[e] !== Ev.Hurt) continue;
       const from = this.source(sim, bus.c(e));
@@ -41,7 +42,6 @@ export class Blows {
       if (old) Object.assign(old, { x, y, t: BLOW_TIME });
       else cam.blows.push({ x, y, t: BLOW_TIME });
     }
-    while (cam.blows.length > 0 && cam.blows[0].t <= 0) cam.blows.shift();
     if (this.gobs.length > 0) this.gobs = [];
     for (const q of s.shots) if (q.kind === 'acid') this.gobs.push({ from: mouth(q), z: q.z });
   }

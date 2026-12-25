@@ -1,8 +1,13 @@
 import { ITEMS, type ItemId } from '../data/items.ts';
+import { SHOVE } from '../data/weapons.ts';
 import { getLang, t } from '../i18n/index.ts';
+import { countIn } from '../sim/bag.ts';
+import { gunDef } from '../sim/economy/ids.ts';
 import { maxHealth } from '../sim/fitness.ts';
+import { magSize } from '../sim/guns.ts';
+import { REASONS } from '../sim/interact.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { Player } from '../sim/state.ts';
+import type { GameState, Player } from '../sim/state.ts';
 import { holdsGun } from './assist.ts';
 
 /** What the hands are for at the moment; the same buttons mean different things. */
@@ -21,8 +26,12 @@ export interface Scene {
   /** Thing in the hand, null for the bare hand. */
   held: ItemId | null;
   gun: boolean;
+  /** The button for loading or using shoves instead: somebody is within reach, or there is nothing to load. */
+  push: boolean;
   /** Something that is thrown lies in the hand. */
   throws: boolean;
+  /** Something that is eaten, put on or lit: the button does it, there is no need to touch the picture. */
+  uses: boolean;
   hasLamp: boolean;
   lampOn: boolean;
 }
@@ -37,13 +46,16 @@ export function newScene(): Scene {
     share: 0,
     held: null,
     gun: true,
+    push: false,
     throws: false,
+    uses: false,
     hasLamp: true,
     lampOn: false,
   };
 }
 
-const NO_USE: ReadonlySet<string> = new Set(['act.locked', 'act.needBar', 'act.blocked']);
+/** Groups of things that are used up or put on. */
+const USED: ReadonlySet<string> = new Set(['medical', 'food', 'light', 'gear', 'mod']);
 
 let label = '';
 let arg = '';
@@ -58,6 +70,22 @@ function wordsOf(l: string, a: string): string {
   lang = getLang();
   words = t(l, { arg: a });
   return words;
+}
+
+/** Does somebody stand within reach of a shove? What has been seen that near counts until it is a step away again. */
+function isClose(s: GameState, before: boolean): boolean {
+  const { player: p, zombies: z } = s;
+  const reach = SHOVE.reach + (before ? 16 : 8);
+  for (let i = 0; i < z.n; i++)
+    if (z.alive[i] === 1 && (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 < reach * reach) return true;
+  return false;
+}
+
+/** Is there room in the magazine, and something to put into it? */
+function canLoad(p: Player): boolean {
+  const gun = p.slots[p.hot];
+  const def = gun ? gunDef(gun.id) : null;
+  return !!gun && !!def && (gun.mag ?? 0) < magSize(gun) && countIn(p.slots, def.ammo) > 0;
 }
 
 /** Reads from the game what the touch controls show. */
@@ -77,7 +105,10 @@ export function readScene(sim: Sim, placing: boolean, out: Scene): void {
             : 'foot';
   out.held = p.slots[p.hot]?.id ?? null;
   out.gun = holdsGun(sim);
-  out.throws = out.held !== null && ITEMS[out.held].group === 'thrown';
+  const group = out.held === null ? '' : ITEMS[out.held].group;
+  out.throws = group === 'thrown';
+  out.uses = USED.has(group);
+  out.push = (out.gun || out.uses) && (isClose(s, out.push) || (out.gun && !canLoad(p)));
   // At the wheel of the truck the same button is for the headlights.
   const truck = car?.kind === 'truck';
   out.hasLamp = truck || p.light.owned;
@@ -99,7 +130,7 @@ function readFocus(p: Player, out: Scene): void {
   // While the hands are at work the words of what they do stay, even if the eyes wander.
   if (f) out.words = wordsOf(f.label, f.arg);
   else if (!works) out.words = '';
-  out.can = f === null || !NO_USE.has(f.label);
+  out.can = f === null || !REASONS.has(f.label);
 }
 
 /**

@@ -4,6 +4,7 @@ import { advance, cancel, carryOn, rememberAct } from './economy/acts.ts';
 import { layDown, inFront, nearestDrop, pickUp, walkOver } from './economy/drops.ts';
 import { fitOn, service, takeOff } from './economy/smith.ts';
 import { boxPlace, boxSlots, mindTorch, moveStack, receive, stow, tidy } from './economy/slots.ts';
+import { select } from './economy/hand.ts';
 import { burnTorch, finishUse, useSlot } from './economy/using.ts';
 import { gunDef } from './economy/ids.ts';
 import { Cause, CAUSE_KIND, Ev } from './bus.ts';
@@ -22,13 +23,6 @@ function slotsOf(sim: Sim, place: Place): Slots | null {
 function steadyHands(sim: Sim, ...touched: number[]): void {
   const { player: p } = sim.s;
   if (touched.includes(p.hot)) p.reload = 0;
-}
-
-function select(sim: Sim, i: number): void {
-  const { player: p } = sim.s;
-  if (i === p.hot) return;
-  p.hot = i;
-  p.reload = 0;
 }
 
 /** Closes the open chest or cupboard when the player has walked away from it, or when it is gone. */
@@ -137,14 +131,14 @@ export const items: System = {
   },
   commands: {
     slot(sim, { i }) {
-      if (Number.isInteger(i) && i >= 0 && i < BAG.hot) select(sim, i);
+      if (Number.isInteger(i) && i >= 0 && i < BAG.hot) select(sim.s, i);
     },
     cycle(sim, { by }) {
       const { player: p } = sim.s;
       for (let k = 1; k < BAG.hot; k++) {
         const i = (p.hot + (by > 0 ? k : -k) + BAG.hot) % BAG.hot;
         if (!p.slots[i]) continue;
-        select(sim, i);
+        select(sim.s, i);
         return;
       }
     },

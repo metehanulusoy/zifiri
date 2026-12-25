@@ -58,6 +58,21 @@ describe('a button for what cannot be undone', () => {
     expect(b.shelf.games[2]).not.toBeNull();
   });
 
+  it('is taken back when the player was in another tab, and the album shows what was done there', async () => {
+    const b = await album();
+    const page = b.page.html.querySelector('.album-note');
+    b.page.press('delete-2');
+    expect(b.page.find('sure-yes')).not.toBeNull();
+    b.shelf.games[0] = null;
+    b.page.leave();
+    await settle();
+    expect(b.page.find('sure-yes')).toBeNull();
+    expect(b.page.find('new-0')).not.toBeNull();
+    expect(b.page.find('delete-2')).not.toBeNull();
+    // A phone hides the page while a file is chosen. What comes next has to appear on this very page.
+    expect(b.page.html.querySelector('.album-note')).toBe(page);
+  });
+
   it('is not answered by a key that is still held down', async () => {
     const b = await album();
     b.page.press('delete-2');

@@ -102,7 +102,7 @@ Elektriği kesilmiş bir dağ kasabasında gündüz yağmalar, gece ışığın�
 | Kalite ayarı | Zombi sayısına en son dokunur | Zombi sayısına ve kurallara dokunmaz | Yavaş cihazda kural değişmesin |
 | Klasörler | Girdi, olay hattı `core/`, hava `world/` içinde | `input/` ve `app/` eklendi; olay hattı ve hava `sim/` içinde | Metin ile depo aynı olsun |
 | Bot | Donanımla geceyi oynar | Işık alışkanlığı da seçilir, Faz 8’e üç hedef eklendi | Işık kararının sonucu değiştirdiği sınansın |
-| Denetimler | Kod, tip, test, derleme, duman | Ayrıca WebKit, boyut, internetsiz açılış, güvenlik kuralı | Sınırları makine denetlesin |
+| Denetimler | Kod, tip, test, derleme, duman | Ayrıca WebKit, Firefox, boyut, internetsiz açılış, güvenlik kuralı | Sınırları makine denetlesin |
 | **HUKUK VE AD** | | | |
 | Alt başlık | Yoktu | Son Şalter | “Zifir” adında birkaç küçük oyun var |
 | İlk yardım işareti | Yoktu | Yeşil üstünde beyaz artı | Kırmızı haç uluslararası sözleşme ve 7598 sayılı Kanun ile korunur |
@@ -241,7 +241,7 @@ Ayrı bir öğretici ekranı yapma. İlk gün, oyuncuya oynarken öğretsin:
 | 6:00 | Jeneratör çalışır, projektör yanar | Işık kuralı |
 | 7:30 | İlk gece, iki yönden küçük bir sürü | Savunma |
 
-- ◆ Her adımın en çok sekiz sözcüklük bir ipucu vardır. İpucu, oyuncu işi birkaç saniye içinde kendi başına yapmazsa görünür, 14 saniye kalır ve bir daha gelmez.
+- ◆ Her adımın en çok sekiz sözcüklük bir ipucu vardır. İpucu, oyuncu işi birkaç saniye içinde kendi başına yapmazsa görünür, 14 saniye kalır ve bir daha gelmez. Başında, işi yapan tuş ya da düğme oyuncunun elindeki cihaza göre yazar; aynı etiket defterde de durur. Barikat ipucunun süresi kırık pencereye 160 pikselden yakınken işler.
 - ◆ Yatak, soğuk bir jeneratör, bir projektör ve içinde 6 odun, 1 su, 2 mum, 1 işaret fişeği olan bir sandık itfaiyede hazır durur. Jeneratörün deposunda 3 yakıt vardır.
 
 ## 3. Görsel stil
@@ -270,23 +270,29 @@ Hedef: eğik kuşbakışı bakılan, düşük çözünürlüklü, nesneleri her 
 - Işık sol üstten gelir. Üst yüzler tam parlaktır. Yan yüzler yüzde 72 parlaklıktadır ve yöne göre yüzde 16 oynar. Göz, far ve yanan pencere gibi ışıklı vokseller gölgelenmez.
 - ◆ Modelleri açılarına göre atlasa pişir: karakter 16 açı × 4 yürüme karesi, araç 48 açı, projektör 32 açı, bina parçası 8 açı (ilk metin: 16). Sık görülenler yüklerken, ötekiler ilk görüldüklerinde pişer.
 - Pişen görüntünün kenarını sertleştir ve 1 piksel koyu çerçeve çiz (`#14121E`).
+- ◆ Kaya blokları ayrı ayrı çerçevelenmez: birbirine değenler tek dağ olarak çizilir, araya çizgi yalnız biri öndekinden 7 pikselden çok alçaksa girer.
 - Binaları 16 piksellik parçalardan kur: duvar, köşe, pencere, kapı, çatı, mobilya. Parçalar birbirine 1 piksel binsin, dikiş görünmesin.
 - Oyuncu binaya girince çatı parçalarını gizle. Tavan açılır, içerisi görünür.
 - ◆ Çatı titretmeli bir geçişle erir. Kameraya yakın dış duvarlar 8 voksele, iç bölmeler 12 voksele iner; oda böyle bütünüyle görünür.
+- ◆ Beşik çatıda duvar kiremidin 2 piksel altında biter. Kiremit sıraları ekranda üç pikselden sık durmaz; yandan bakınca yalnız her ikinci ya da dördüncü sıra çizilir.
 - Tabela yazısını voksel yapma. Duvarın ekrandaki eğimine göre ayrı katman olarak piksel piksel çiz.
+- ◆ Harfler ekranın tam piksel sütunlarına oturur. Levha, en dar açıdan bakınca da kalın harfe yetecek kadar uzundur; beşik çatıda saçağın üstünde durur, arkası ahşaptır.
 
 ### Zemin
 
 - Zemini 128 × 128 piksellik parçalar hâlinde üret ve önbellekte tut. Her malzemenin 4 tonu olsun, tonlar 4 × 4 Bayer titretmesiyle karışsın.
 - Malzemeler: asfalt, kaldırım taşı, toprak, çamur, çim, orman zemini, fayans, ahşap, su.
 - ◆ Eklenen malzemeler: avlu taşı, çakıl, kum, çaylık, tarla, kaya, beton, kalas, linolyum, halı, sac.
+- ◆ Açık suyun kıyısı, köpüğü ve derinliği vardır: karadan uzaklaştıkça koyulaşır, üstünde kısa dalgalar belirip söner. Gün batımında da mavi kalır.
 - Kan, lastik izi, ayak izi ve yanığı doğrudan zemin parçasına işle.
 - ◆ İzler dünya koordinatıyla saklanır; kamera dönünce yeni açıya göre yeniden işlenir. İz taşıyan kare sayısı 900’ü geçince en eskisi silinir.
+- ◆ Karda insan, zombi, hayvan ve araç iz bırakır. Bu izler ayrı tutulur, her yönden aynı görünür ve karla birlikte gider.
 
 ### Işık katmanı
 
 - ◆ Işık yazılımla, piksel başına hesaplanır ve 4 × 4 titretmeyle basamaklanır (ilk metin: ayrı tuvalde `lighter` ile ekle, `multiply` ile bindir). Geçişler bulanık değil piksellidir, her duvar kendi önündeki ışığı alır.
 - ◆ Ekrandaki parlaklık bölüm 5’teki kuralın eğrisini izler: seviyenin 0,5 olduğu sınır gözle seçilir. Işık haritasının bir gözü 2 piksel, düşük kalitede 4 pikseldir.
+- ◆ Elektrik ışıkları üst üste toplanır, ateşler toplanmaz: her noktada yalnız en güçlü ateş görünür.
 - Ortam renkleri: gündüz beyaz, alacakaranlık `#FFC496` renginden `#9696C8` rengine, gece `#40467C`, Kızıl Gece `#782C34`.
 - ◆ Bina içleri gündüz `#585866`, gece `#20223A` ile dolar.
 - ◆ Bütün ışıklar duvarda kesilir (ilk metin: yalnız el feneri, projektör ve araç farı, 2B görünürlük çokgeni ile).
@@ -300,6 +306,7 @@ Hedef: eğik kuşbakışı bakılan, düşük çözünürlüklü, nesneleri her 
 - ◆ Oyuncu bir şeyin arkasında kalırsa silueti titretmeli olarak üste çizilir: çerçevesi ve iki pikselden biri, yaklaşık yüzde 38 görünürlükle (ilk metin: bütün siluet yüzde 30).
 - Kamera başlangıçta −35 derece dönüktür, böylece binaların iki yüzü görünür. 45 derecelik adımlarla döner, geçiş 250 milisaniye sürer.
 - ◆ Geçiş ara açılar çizilerek değil, eski görüntünün yenisine titretmeyle karışmasıyla olur. Hareket azaltma açıksa görüntü bir anda değişir.
+- ◆ Yeni yön hazır olana kadar eski görüntü durur, en çok 0,8 saniye. Kamera yerinde dururken iki komşu yön önceden hazırlanır.
 - ◆ Görüntü nişan alınan yöne biraz kayar: en çok 48, dokunmatikte 26 piksel.
 - Temel paleti 64 renkle sınırla (`src/data/palette.ts`). Gölge tonları bu renklerden türesin.
 - Vuruş hissi ver: 60 milisaniyelik duraklama, geri tepme, beyaz parlama, kıymık, hafif ekran sarsıntısı.
@@ -317,12 +324,12 @@ Hedef: eğik kuşbakışı bakılan, düşük çözünürlüklü, nesneleri her 
 | Koş | Shift | Sol çubuğa bas | Sol çubuğu sonuna kadar it |
 | Eğil, sessiz yürü | ◆ C (ilk metin: Ctrl veya C) | B | Düğme |
 | Yuvarlan | Boşluk | A | Düğme |
-| Etkileş, topla, ara | E | X | Yakında bir şey olunca beliren düğme |
+| Etkileş, topla, ara ◆ Bir basış yeter, basılı tutmak gerekmez | E | X | Yakında bir şey olunca beliren düğme |
 | El feneri ◆ Basılı tutunca kısılır | F | Yukarı yön tuşu | Düğme |
 | Şarjör değiştir | R | Y | Silah simgesine dokun |
 | Kamerayı 45 derece çevir | Z ve X | LB ve RB | İki parmakla çevir ◆ ya da kamera düğmesi: dokununca bir yana, basılı tutunca öbür yana |
 | Hızlı yuvalar | 1 ile 6 ◆ ya da tekerlek | Sağ ve sol yön tuşu | Yuvaya dokun |
-| Çanta, inşa, harita, defter | Tab, B, M, J ◆ Çanta I ile de açılır | ◆ Görünüm düğmesi çantayı açar, sayfalar LB ve RB ile çevrilir (ilk metin: Menü düğmesi, sekmeler) | Üst köşedeki düğmeler |
+| Çanta, inşa, harita, defter | Tab, B, M, J ◆ Çanta I ile de açılır | ◆ Görünüm düğmesi çantayı açar, sayfalar LB ve RB ile çevrilir, altta komşu sayfaların adı yazar (ilk metin: Menü düğmesi, sekmeler) | Üst köşedeki düğmeler |
 | ◆ Bütün projektörleri birden aç ya da kapat | Q | Aşağı yön tuşu | Üst köşedeki sigorta düğmesine dokun |
 | ◆ Sigorta panosu | V | Çantadan sonraki sayfalarda | Sigorta düğmesini basılı tut |
 | ◆ Bandaj sar | G | Hızlı yuvadan | Hızlı yuvadan |
@@ -333,9 +340,11 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 
 - ◆ Nişan yardımı gövdenin kenarından ölçülür. Uyuyana, duvarın arkasındakine ve karanlıkta 96 pikselden uzaktakine yapışmaz. Ayarlardan kapanır ya da 18 dereceye çıkar.
 - ◆ Ctrl hiçbir işe varsayılan olarak bağlı değildir; Ctrl ile ileri yürümek tarayıcı sekmesini kapatır. İsteyen ayarlardan bağlar.
-- ◆ Tuşlar konumlarına göre okunur. Türkçe Q ve F klavyede harfler ayarlarda doğru görünür.
-- ◆ Eğilme aç kapa çalışır: bir basış eğer, bir basış kaldırır. Koşma, eğilme ve basılı tutarak yapılan işler ayarlardan ayrı ayrı aç kapa ya da basılı tut yapılır.
+- ◆ Tuşlar konumlarına göre okunur. Türkçe Q ve F klavyede harfler ayarlarda doğru görünür. Yalnız haritayı büyüten + ve küçülten - yazılan işarete göre okunur.
+- ◆ Eğilme aç kapa çalışır: bir basış eğer, bir basış kaldırır. Arama ve onarım da bir basışla başlar, yürüyünce ya da bir daha basınca biter. Koşma, eğilme ve bu işler ayarlardan ayrı ayrı aç kapa ya da basılı tut yapılır.
 - ◆ Pencere arkada kalınca, sekme gizlenince, tam ekrandan çıkılınca, telefon çevrilince ya da oyun kolu kopunca bütün tuşlar bırakılır ve oyun durur.
+- ◆ Kolda duraklatma ve çanta her zaman bir düğme tutar. Tuş bekleyen sayfa 8 saniye sonra, B ya da Esc ile ya da başka bir yere dokununca vazgeçer.
+- ◆ Oyun kolunun çubuğu yürürken 0,24’e, nişanda 0,27’ye kadar hiçbir şey yapmaz, 0,9’dan sonra tam itilmiş sayılır. Tarayıcının düzenini bilmediği kol, bir düğmesine basılana kadar oyuna karışmaz; uçta duran ekseni çubuk değil tetik sayılır ve tuş sayfası kolun tanınmadığını söyler.
 - ◆ Telefonun geri hareketi oyundan çıkarmaz: açık sayfayı kapatır, sayfa yoksa oyunu duraklatır. Yakında bir avcı varken oyuna dönüş 3, 2, 1 diye sayılır.
 - ◆ Android telefonda oyun tam ekran başlar, ayarlardan kapanır. Oyun sürerken ekran kararmaz. iPhone’da ayarlar “Ana ekrana ekle” yolunu gösterir.
 - ◆ Telefon dik tutulunca başparmaklar için görüntünün altında ayrı bir şerit açılır. Düğmeler en az 44 CSS pikselidir, büyüklükleri ayarlanır, solaklar için yer değiştirir.
@@ -348,6 +357,7 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 - Yuvarlanma 0,2 saniye dokunulmazlık verir. Sürünün içinden kaçmanın yolu budur.
 - ◆ İtme 10 dayanıklılık harcar, önündeki en çok 4 zombiyi geri iter ve yarım saniyeye yakın sersemletir.
 - Zombi vuruşlarının dörtte biri ısırıktır. Isırık yüzde 30 olasılıkla kanama başlatır. Kanama saniyede 1 can götürür, bandajla durur.
+- ◆ Yeni oyunun ilk 90 saniyesinde ne zombi vuruşu ne kanama canı 40’ın altına indirir; yeni gelen, vurmayı öğrenirken ölmez.
 - ◆ Kanama 30 saniyede kendiliğinden de durur. Yalnız Aylak, Koşucu, Sürüngen, Zırhlı ve Gölge ısırır.
 
 ### İhtiyaçlar
@@ -363,7 +373,7 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 - Yağmurda ıslanan oyuncu üşür ve dayanıklılığı yarı hızda dolar. Ateş başında kurur.
 - ◆ Islaklık 0 ile 100 arasıdır: yağmurda saniyede 2,2 artar, kuruda 0,6, ateş başında 9 azalır. 55’i geçince oyuncu üşür. Kalın mont ıslanmayı yarıya indirir, kar daha yavaş ıslatır, kamyonetin içi kurudur.
 - 20 saniye ışıksız kalan oyuncu korkar: kalp atışı duyulur, çıkardığı sesin yarıçapı 40 piksel artar.
-- ◆ Işıksız, ışık seviyesinin 0,15’in altında olmasıdır. Yanan fener ya da meşale, kamyonetin içi, uyku ve oyuncunun kendi üssünde yanan herhangi bir ışık korkuyu önler.
+- ◆ Işıksız, ışık seviyesinin 0,15’in altında olmasıdır. Yanan fener ya da meşale, kamyonetin içi, uyku ve oyuncunun kendi üssünde yanan herhangi bir ışık korkuyu önler. Gündüz yalnız penceresiz odada korkulur.
 - İhtiyaçlar ceza gibi durmasın. Tok ve dinlenmiş oyuncu yüzde 10 daha hızlı vurur ve onarır. ◆ Bunun için tokluk, su ve uykunun üçü de 60’ın üstünde olmalıdır.
 
 ### Çanta ve ölüm
@@ -373,11 +383,12 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 - Ölünce ekranda ne öldürdüğü, kaçıncı gün olduğu ve tek cümlelik bir ipucu görünür.
 - ◆ Hikâye modunda oyuncu üssünün yatağında uyanır (ilk metin: son yattığı yatakta). Yatak yıkılmışsa üssün olduğu yerde uyanır.
 - Eski bedeni çantasıyla birlikte zombi olarak dolaşır, onu öldüren eşyasını geri alır.
-- ◆ En çok üç eski beden kalır ve haritada işaretlidir. Dördüncüsünde en eskisi çantasıyla birlikte kaybolur.
-- ◆ Uyanan oyuncunun canı 60’tır. Tokluk, su ve uyku en az 40, enfeksiyon en çok 20 olur. Yanında levye, bir bandaj ve pili en az yarım bir fener vardır; yatağın 200 piksel çevresindeki zombiler gitmiştir.
+- ◆ En çok üç eski beden kalır ve haritada işaretlidir. Dördüncüsünde en eskisi çantasıyla birlikte kaybolur; üstündeki akü, lastik ve numune gibi hikâye eşyaları yeni bedene geçer.
+- ◆ Ölüm yaprağı son 8 saniyeyi en çok üç halkada anlatır: ne duyuldu ya da görüldü, kaç zombi geldi, vuran ışıkta mı karanlıkta mı duruyordu. Altında bu ölüme uyan bir öğüt durur.
+- ◆ Uyanan oyuncunun canı 60’tır. Tokluk, su ve uyku en az 40, enfeksiyon en çok 20 olur. Yanında levye, bir bandaj ve pili en az yarım bir fener vardır; yatağın 200 piksel çevresindeki zombiler gitmiştir. Yetenekleri sürer, Hamal sırtı’nın 8 yuvası da.
 - ◆ Gündüz ölen oyuncu iki saat, yani 65 saniye sonra uyanır; en geç alacakaranlığın dörtte üçünde.
 - Gece ölen oyuncu şafakta uyanır, üs o geceki hasarla kalır.
-- ◆ Gece ölünce kalan sürünün bütçesi 12 ile çarpılıp en zayıf duvarlara hasar olarak işlenir; ölüp geceyi atlamak bedava değildir. Üstekilerden her biri en çok yüzde 20 olasılıkla yaralanır. O gece atlatılmış sayılmaz.
+- ◆ Gece ölünce kalan sürünün bütçesi 30 ile çarpılıp en zayıf duvarlara hasar olarak işlenir; ölüp geceyi atlamak dayanmaktan pahalıdır. Lamba, tel, jeneratör ve taret ancak ayakta duvar, kapı ve çit kalmayınca kırılır; yatakla sandığa dokunulmaz. Üstekilerden her biri en çok yüzde 20 olasılıkla yaralanır. O gece atlatılmış sayılmaz.
 - Son gece ölürse o gecenin başına döner.
 - Tek Can modunda ölüm oyunu bitirir ve kayıt silinir. ◆ Günün Tohumu’nda da böyledir.
 
@@ -467,7 +478,7 @@ Her ses, çıktığı noktadan bir yarıçapa yayılır. Yarıçapın içindeki 
 - ◆ Aynı lambanın bedeli iki kez alınmaz: üssün 640 piksel çevresindeki ışık yalnız parıltıya, daha uzaktaki ışık yalnız ısıya yazılır (ilk metin: hepsi ısıya). İşaret fişeği de böyledir.
 - ◆ Çalar saat ve korna ısıya saniyede bir kez yazılır.
 - Isı 50’yi geçince çevredeki zombiler o hücreye yönelir.
-- ◆ Isı 100 olunca bir Çığırtkan bölgenin tehlikesine göre 4 ile 14 zombiyle gelir (ilk metin: 8 ile 14), hücre 0’a iner ve 150 saniye ısı toplamaz (ilk metin: 40’a düşer). Grup gelmeden 8 saniye önce uzaktan bir çığlık duyulur. 3. günden önce grupta Çığırtkan olmaz.
+- ◆ Isı 100 olunca bir Çığırtkan bölgenin tehlikesine göre 4 ile 14 zombiyle gelir (ilk metin: 8 ile 14), hücre 0’a iner ve 150 saniye ısı toplamaz (ilk metin: 40’a düşer). Grup gelmeden 8 saniye önce, geleceği yandan bir çığlık duyulur. 3. günden önce grupta Çığırtkan olmaz.
 - Gece saldırısı sürerken ısı ayrı grup çağırmaz. Bunun yerine üssün ısısı o gecenin bütçesini en çok yüzde 10 artırır. ◆ Parıltı bunun üstüne eklenir.
 - ◆ Alacakaranlıkta üssün gürültülü bırakılan yanındaki hücrelerin ısısı toplam 30’u bulmuşsa ilk iki dalganın bir kolu o yandan gelir. Üstte yanan ışık bu hesaba girmez.
 
@@ -499,7 +510,7 @@ Her ses, çıktığı noktadan bir yarıçapa yayılır. Yarıçapın içindeki 
 | Okul | 2 | Büyük çanta, yetenek kitapları |
 | Orman ve göl | 2 | Odun, av, balık, temiz su |
 | Sanayi | 3 | Metal, parça, yakıt, kamyonetin aküsü ve lastiği |
-| Çay fabrikası | 3 | Kimyasal, büyük depo. İçerisi zifiri karanlık |
+| Çay fabrikası | 3 | Kimyasal, büyük depo. İçerisi zifiri karanlık. ◆ Bir laboratuvarı ve penceresiz bir oksidasyon odası vardır |
 | Hastane | 4 | Antibiyotik, Doktor, ilk numune |
 | ◆ Kontrol noktası (ilk metin: Askerî kontrol noktası) | 4 | Tüfek, zırh, mermi, ikinci numune |
 | Radyo kulesi | 5 | Tahliye çağrısı, Telsizci |
@@ -507,15 +518,15 @@ Her ses, çıktığı noktadan bir yarıçapa yayılır. Yarıçapın içindeki 
 
 Gündüz bir bölgedeki zombi sayısı tehlikeye göre değişir: tehlike 1 için 12, 2 için 20, 3 için 30, 4 için 42, 5 için 55. Üçte ikisi uyur.
 
-- ◆ Özel modun kalabalık ayarı bu sayıları da çarpar. Sahnede aynı anda 300, telefonda 120 zombiden fazlası bulunmaz; yer bulamayanlar bölgede sayı olarak bekler.
-- ◆ Orman ve göl bölgesinde su santrali, değirmen, kayıkhane, kulübeler ve iki kamp yeri vardır. Eski bahçelerde ve çaylıkta serender durur; çaylık, çay fabrikasının güneybatısındaki yamaçtır.
+- ◆ Özel modun kalabalık ayarı bu sayıları da çarpar. Sahnede aynı anda 300, telefonda 120 zombiden fazlası bulunmaz; yer bulamayanlar bölgede sayı olarak bekler. Gündüz bölgeler bu yerlerin en çok dörtte üçünü doldurur, her biri nüfusunun aynı payını gösterir.
+- ◆ Orman ve göl bölgesinde su santrali, değirmen, kayıkhane, kulübeler ve iki kamp yeri vardır. Eski bahçelerde ve çaylıkta serender durur, içi aranabilir; çaylık, çay fabrikasının güneybatısındaki yamaçtır.
 - ◆ Bölge her şafakta eksiğinin yüzde 60’ını geri alır. Temizlenen yer birkaç gün sakin kalır ama boş kalmaz.
 - ◆ Oyuncuya 900 pikselden uzak bölgelerin zombileri yalnız sayı olarak tutulur. Telefonda bu uzaklık yaklaşık 600 pikseldir ve bölgedekilerin yüzde 55’i sahneye çıkar.
-- ◆ Alacakaranlığın beşte ikisi geçince uyuyanlar birer birer kalkar: her 5 saniyede yüzde 15’i. Gece uyuyan kalmaz.
+- ◆ Alacakaranlığın beşte ikisi geçince uyuyanlar birer birer kalkar: her 5 saniyede yüzde 15’i. Gece uyuyan kalmaz. Şafakta üçte ikisi yeniden yatar, üssün çevresindekiler de.
 
 ### Ganimet
 
-- Dolap, çekmece, bagaj, buzdolabı ve cesetler aranabilir. Arama 1,5 ile 3 saniye sürer ve 45 piksellik ses çıkarır. ◆ Dolap boşalınca sayfası kendiliğinden kapanır.
+- Dolap, çekmece, bagaj, buzdolabı ve cesetler aranabilir. Arama 1,5 ile 3 saniye sürer ve 45 piksellik ses çıkarır. ◆ Dolap boşalınca sayfası kendiliğinden kapanır. Yiyecek çantada tek eşyadır; aramadan sonraki satır, bulunduğu yere göre adını söyler (fırında köy ekmeği, orman kulübesinde kestane).
 - Ganimet yerin türüne uysun: eczanede bandaj, mutfakta konserve, atölyede parça çıkar.
 - Şans güvencesi ver. Tabanca en geç 2., pompalı en geç 4. günde bulunur. Üst üste üç arama boş çıkmaz.
 - ◆ Penceresiz odalardaki dolaplar boş çıkmaz ve bir eşya fazla verir. Karanlığa girmenin karşılığı budur.
@@ -526,13 +537,13 @@ Gündüz bir bölgedeki zombi sayısı tehlikeye göre değişir: tehlike 1 içi
 
 | ◆ Yer | ◆ Kesin bulunan |
 | --- | --- |
-| Bakkalın tezgâhı | Tabanca ve 24 mermi |
+| Bakkalın kasası | Tabanca ve 24 mermi |
 | Çarşı eczanesi | İlk antibiyotik |
 | Okul | Revirinde ikinci antibiyotik, dolaplarında 28 yuvalı çanta |
 | İtfaiye | Balta, bir işaret fişeği |
 | Av bayii | Pompalı ve 8 fişek |
 | Sanayi | Kerestecide çivi tabancası ve 40 çivi; tamirci ile depoda birer akü; demirci ile akaryakıtçıda birer lastik |
-| Çay fabrikası | Pala |
+| Çay fabrikası | Pala, ◆ laboratuvarında 6 kimyasal |
 | Hastane | Üç antibiyotik |
 | Kontrol noktası | Makineli tüfek ve 30 mermi, çelik yelek, 36 yuvalı çanta |
 | Radyo kulesi | Dürbünlü tüfek ve 10 mermi |
@@ -556,14 +567,15 @@ Dengeyi şu ortalama günlük gelire göre kur:
 | --- | --- |
 | Açık | Değişiklik yok |
 | Yağmur | Sesler ×0,7. Meşale ve ateş yarı sürede söner. Yol kayganlaşır, su toplanır |
-| Sis | Oyuncunun da zombinin de görüşü ×0,55 |
+| Sis | Oyuncunun da zombinin de görüşü ×0,55. ◆ Görüntüde sis bu mesafenin yarısından sonra koyulaşır ve uzağı örter; çatılar üstünde kalır, gözler ve pencereler soluk görünür. Gece neredeyse gridir |
 | Fırtına | Yağmur etkileri, sesleri örten gök gürültüsü, sahneyi bir an aydınlatan şimşek. ◆ Görüş ×0,9 |
-| Kar | 8. günden sonra. Ayak izi kalır, oyuncu üşür, zombiler yüzde 10 yavaşlar. ◆ Görüş ve sesler ×0,9, ateş beşte bir daha hızlı söner |
+| Kar | 8. günden sonra. ◆ İlk kar 8. gün kesin yağar, sonsuz modda şansa kalır. Ayak izi kalır, oyuncu üşür, zombiler yüzde 10 yavaşlar. ◆ Görüş ve sesler ×0,9, ateş beşte bir daha hızlı söner |
 
 Telsiz ertesi günün havasını söyler. Hava geçişi 20 saniye sürer.
 
 - ◆ İlk akşam yağmur yağar; oyuncu yağmurun sesi örttüğünü ilk gece öğrenir.
 - ◆ Fırtınada gök 14 ile 34 saniyede bir gürler, şimşekten bir saniye sonra. Kızıl Gece’ye sis planlanmaz.
+- ◆ Hava tohumdan ve günün sayısından belirlenir; aynı tohumu aynı modda oynayan herkes aynı havayı görür.
 
 ### Araçlar
 
@@ -582,6 +594,7 @@ Telsiz ertesi günün havasını söyler. Hava geçişi 20 saniye sürer.
 - Atölyede ön tampon, çatı projektörü ve büyük kasa eklenebilir. ◆ Büyük kasa 36 yuvadır.
 - ◆ Boşluk el frenidir. Hızla giderken inmek isteyen önce frene basmış olur. Binince karanlıkta farlar kendiliğinden yanar; motor kapalıyken aküden yer.
 - ◆ Kamyonet kapıyı, çiti ve kepengi kırar, oyuncunun kendi duvarlarını ezip geçmez. Zombiler duran kamyonete de vurur.
+- ◆ Ağaçların ya da enkazın arasında sıkışan kamyonet, sürücü 4 ile 8 saniye değişik yönlere bastıktan sonra en yakın boş yere kayar. Kepenk, altında biri ya da bir araç dururken inmez.
 
 ### ◆ Doğa
 
@@ -629,12 +642,13 @@ Hız saniyede pikseldir. Ağırlık, bir dalga kurulurken o türün ne sıklıkl
 - Çığırtkan oyuncuyu görünce 1,5 saniye hazırlanır, sonra 700 piksellik bir çığlık atar. Hazırlanırken öldürülürse ses çıkmaz.
 - Tükürükçü 150 pikselden asit atar. Asit yerde 4 saniye kalır.
 - ◆ Asit en az 1 saniye havada kalır ve düşeceği yer halkayla görünür. Kaç Tükürükçü olursa olsun havada en çok iki asit bulunur.
-- Patlak ölünce 48 piksellik alanda patlar. Uzaktan vurulursa yanındaki zombileri de alır.
+- ◆ Asit üstekileri ve oyuncunun yanında yürüyenleri de yakar, oyuncuya verdiğinin yarısı kadar. Yerdeki asitten kendiliklerinden çekilirler.
+- Patlak ölünce 48 piksellik alanda patlar. Uzaktan vurulursa yanındaki zombileri de alır. ◆ Patlama kapıyı, camı ve çiti de kırar; barikat varsa darbeyi o alır.
 - Zırhlı önden gelen kurşunun yüzde 70’ini keser. Arkası, ateş ve patlayıcı zayıf yanıdır. ◆ Resmî bir üniforma değil, hurda demirden zırh ve kaynakçı maskesi taşır.
-- Dev hücum edince düz bir çizgide 140 hızla koşar. Duvara çarparsa 2 saniye sersemler. ◆ Çarptığı duvara üç vuruşluk hasar verir.
+- Dev hücum edince düz bir çizgide 140 hızla koşar. Duvara çarparsa 2 saniye sersemler. ◆ Çarptığı duvara üç vuruşluk hasar verir. ◆ Kimi kovalıyorsa ona koşar; oyuncuya ya da üstekilerden birine çarpınca da durur.
 - Gölge karanlıkta yalnız gözleriyle görünür. Işıkta neredeyse durur ve iki kat hasar alır. ◆ Işıkta hızı ×0,15’tir.
 - Çoban baş düşmandır. 160 piksel çevresindeki zombileri yüzde 20 hızlandırır. Işıkta hızı ×0,45 olur. 9. gece uzakta silueti görünür, 10. gecenin beşinci dalgasında üsse gelir.
-- ◆ Çoban, canı dörtte üçe, yarıya ve dörtte bire inince 2 saniye hazırlanıp kükrer ve üssün sigortasını attırır. Bu sırada 48 pikselden yakınına düşen bomba, molotof ya da işaret fişeği kükremeyi keser ve onu sersemletir.
+- ◆ Çoban, canı dörtte üçe, yarıya ve dörtte bire inince 2 saniye hazırlanıp kükrer ve üssün sigortasını attırır. Bu sırada 48 pikselden yakınına düşen bomba, molotof ya da işaret fişeği kükremeyi keser ve onu sersemletir. Kimseyi görmese, canını taret eritse de kükrer.
 
 ### Davranış
 
@@ -642,7 +656,9 @@ Hız saniyede pikseldir. Ağırlık, bir dalga kurulurken o türün ne sıklıkl
 - Görüş alanı 110 derecedir. Duvar görüşü keser.
 - Her zombi için ayrı yol hesaplama. Ortak akış alanı kullan: oyuncunun çevresindeki 96 × 96 kare için saniyede 4 kez, üs için bütün haritada bir yapı değişince hesapla.
 - ◆ Üçüncü bir alan son yüksek sesin geldiği yere götürür. Oyuncu yerinde durur ve hiçbir yapı değişmezse oyuncu alanı iki saniyede bir yenilenir.
+- ◆ Dördüncü alan gece avcıları oyuncunun izine, gündüz ısının çağırdığı grubu çağrıldığı yere götürür. Yalnız gerektiğinde hesaplanır.
 - Oyuncunun duvarı yolu kapatmaz, pahalı kılar: geçiş maliyeti duvarın canının 50’de biridir. Sürü zayıf noktayı böylece kendisi bulur.
+- ◆ Gövdenin sığmadığı bir aralık yol sayılmaz, sürü çevresinden dolaşır. İki duvar arasındaki dar sokaktan Dev de geçer.
 - Bir kareye aynı anda en çok 3 zombi saldırır, ötekiler yana yayılır.
 - 12 piksellik ızgarayla zombileri birbirinden ayır, iç içe geçmesinler.
 - Bacağından ağır yara alan Aylak yüzde 15 olasılıkla Sürüngene dönüşür.
@@ -664,25 +680,25 @@ Yönetmen, oyuncu dışarıdayken oyunun temposunu ayarlar.
 | Gece | Bütçe | Yeni tehdit |
 | --- | --- | --- |
 | 1 | 20 | Aylak |
-| 2 | 35 | Koşucu, Sürüngen |
-| 3, Kızıl | ◆ 60 (ilk metin: 150) | Çığırtkan |
-| 4 | ◆ 40 (ilk metin: 90) | Tükürükçü |
-| 5 | ◆ 78 (ilk metin: 150) | Patlak |
-| 6, Kızıl | ◆ 94 (ilk metin: 350) | Zırhlı, Dev |
-| 7 | ◆ 132 (ilk metin: 280) | Gölge |
-| 8 | ◆ 142 (ilk metin: 380) | Hepsi bir arada |
-| 9, Kızıl | ◆ 255 (ilk metin: 680) | Çoban uzaktan görünür |
-| 10, son | ◆ 268 (ilk metin: 780) | Çoban üsse gelir |
+| 2 | ◆ 32 (ilk metin: 35) | Koşucu, Sürüngen |
+| 3, Kızıl | ◆ 48 (ilk metin: 150) | Çığırtkan |
+| 4 | ◆ 38 (ilk metin: 90) | Tükürükçü |
+| 5 | ◆ 67 (ilk metin: 150) | Patlak |
+| 6, Kızıl | ◆ 75 (ilk metin: 350) | Zırhlı, Dev |
+| 7 | ◆ 105 (ilk metin: 280) | Gölge |
+| 8 | ◆ 112 (ilk metin: 380) | Hepsi bir arada |
+| 9, Kızıl | ◆ 204 (ilk metin: 680) | Çoban uzaktan görünür ◆ ve çanını üç kez çalar; vurulamaz, zarar vermez |
+| 10, son | ◆ 212 (ilk metin: 780) | Çoban üsse gelir |
 
-◆ Sonsuz modda 10. geceden sonra her üçüncü gece kızıldır. Kızıl gecenin bütçesi `300 * 1,09^(gun - 10)`, yani her gece yüzde 9 artar; sıradan gecenin bütçesi bunun yüzde 80’idir. Bütçe 30.000’de durur.
+◆ Sonsuz modda 10. geceden sonra her üçüncü gece kızıldır. Kızıl gecenin bütçesi `220 * 1,09^(gun - 10)`, yani her gece yüzde 9 artar; sıradan gecenin bütçesi bunun yüzde 80’idir. Bütçe 30.000’de durur.
 
 - Her dalga kendi payıyla zombi satın alır. Türleri ağırlığa göre seç, maliyetini bütçeden düş. ◆ Artan bütçe sonraki dalgaya geçer.
-- ◆ Bir gecede ilk kez görülen tür, o gecenin son dalgasında kesin vardır.
+- ◆ Bir gecede ilk kez görülen tür, o gecenin son dalgasında kesin vardır. Son dalganın payı buna yetmezse eksiği önceki dalgalar biriktirir.
 - ◆ Dev yalnız gecenin son dalgalarında ve bir dalgada en çok bir tane gelir: 6. ve 7. gece son dalgada, 8. gece son iki, 9. ve 10. gece son üç, sonraki gecelerde son dört dalgada.
 - Sıradan gece 5 dalgadır, 46 saniye arayla ve 2 yönden gelir. Paylar yüzde 12, 18, 22, 26, 22. Kızıl Gece ve son gece 7 dalgadır, 33 saniye arayla ve 5 yönden gelir. Paylar yüzde 10, 12, 14, 15, 16, 17, 16. İlk dalga her gece 8. saniyede başlar.
-- Zombiler üssün 460 ile 630 piksel uzağında, ekran dışında doğar. ◆ Işığın dışında, 360 piksel kadar uzakta toplanır, dalga başlayınca birlikte yürürler.
+- Zombiler üssün 460 ile 630 piksel uzağında, ekran dışında doğar. ◆ Işığın dışında, 360 piksel kadar uzakta toplanır, dalga başlayınca birlikte yürürler. Çoğu 22 saniye önce yola çıkar; beklerken ışığa yakalanan hemen gelir.
 - Her dalgadan 8 saniye önce geliş yönü uğultu ve havalanan kuşlarla belli olur. ◆ Ekranın o kenarında bir yay yanar.
-- Aynı anda etkin zombi sınırı masaüstünde 300, telefonda 120’dir. Fazlası sırada bekler.
+- Aynı anda etkin zombi sınırı masaüstünde 300, telefonda 120’dir. Fazlası sırada bekler. ◆ Önce oyuncunun görmediği en uzak gezinenler sayıya döner ve yerlerini dalga alır.
 
 Zorluk bütçeyi çarpar. ◆ Alınan hasarı, ganimeti ve inşa sırasındaki zamanı da değiştirir:
 
@@ -695,6 +711,8 @@ Zorluk bütçeyi çarpar. ◆ Alınan hasarı, ganimeti ve inşa sırasındaki z
 | Zor | ×1,1 | ×1,1 | ×1 | ×0,95 |
 | Kâbus | ×1,2 | ×1,2 | ×1 | ×0,9 |
 
+◆ Zorluk süren oyunda da değişir; alınan hasar ayrıca yüzde 50’ye kadar azaltılabilir (bölüm 10, Erişilebilirlik).
+
 *Görsel: Kızıl Gece. 6. gece. Sürü beş yönden geliyor. Atılan molotof sokağı tutuşturmuş.*
 
 ### ◆ Gecenin sonu ve üssün dışı
@@ -703,7 +721,7 @@ Zorluk bütçeyi çarpar. ◆ Alınan hasarı, ganimeti ve inşa sırasındaki z
 - ◆ İz, oyuncunun kendini son ele verdiği yerdir: yüksek ses, açıkta yanan ışık ya da attığı bir şey. Avcılar orada bir süre arar, kimseyi bulamayan üsse döner. Işığını söndürüp eğilerek uzaklaşan oyuncu kurtulur.
 - ◆ Gecenin en az yarısını üssün 640 piksel çevresinde geçirmeyen oyuncu o geceyi atlatmış sayılmaz ve puanını almaz. 10. gece her durumda sayılır.
 - ◆ Son dalga temizlenince beklemek gerekmez: çevre durulunca oyuncu yatıp sabahı öne alabilir (bölüm 2). Gecenin son 30 saniyesinde gökyüzü ağarır.
-- ◆ Şafakta kalan sürü dağılır, en yakın bölgeye yürür ve oranın uyuyanlarına katılır. Oyuncunun 200 piksel yakınındakiler ve o an vuranlar dövüşü sürdürür.
+- ◆ Şafakta kalan sürü dağılır, en yakın bölgeye yürür ve oranın uyuyanlarına katılır. Oyuncunun 200 piksel yakınındakiler ve o an vuranlar dövüşü sürdürür. Bir buçuk dakikada varamayan olduğu yere yatar.
 
 ### Donanım varsayımı
 
@@ -826,14 +844,15 @@ Dövüş kuralları:
 ### İnşa kuralları
 
 - Yapı 16 piksellik ızgaraya oturur ve 90 derecelik adımlarla döner. Yerleştirmeden önce yeşil ya da kırmızı önizleme çıkar. ◆ Uygun yerin çizgisi düzdür; uygun olmayanınki kesiktir, çarpı taşır ve nedeni altında yazar.
+- ◆ Fare yokken duvar, oyuncunun önündeki 6 ile 44 piksel arasındaki deliğe oturur: açık olan kapalı olandan, tam karşıdaki yandakinden önce gelir. Malzeme bitince yapı elden bırakılır.
 - İnşa zamanı durdurmaz. Kolay zorlukta zaman yavaş akar. ◆ Hızı 7. bölümdeki zorluk tablosundadır.
 - Onarım saniyede 40 can verir. Sıfırdan onarım malzemenin yarısına mal olur.
-- Sökülen yapının malzemesinin yüzde 70’i geri gelir. ◆ Hasarlı yapıdan kalan canı oranında gelir.
+- Sökülen yapının malzemesinin yüzde 70’i geri gelir. ◆ Hasarlı yapıdan kalan canı oranında gelir; jeneratör ve taret kuruldukları günün bedeli üzerinden sayılır. Bahçede duran sebze ve toplayıcıdaki su oyuncuya geçer. Kurulalı 20 saniye olmamış son yapı tam bedeliyle geri gelir, yanlış yere konan duvar ceza olmaz.
 - ◆ Güçlü duvar, zayıf duvarın yerine doğrudan kurulur; eskisi sökülmüş sayılır.
 - ◆ Bütün yapılar göğüs hizasındadır; oyuncu duvarının üstünden vurur ve ateş eder.
 - Jeneratör üssün önündeki sokak lambalarını da besleyebilir. Güç yetmezse aygıtlar oyuncunun sıraladığı önceliğe göre kapanır. ◆ Baştaki sıra telsiz, elektrikli çit, taret, projektör, sokak lambalarıdır.
 - Üs her binaya kurulabilir. İtfaiye yalnız ilk öneridir.
-- Üs seviyesi 1 ile 5 arasındadır: 2 için jeneratör, 3 için revir ve 3 kişi, 4 için çelik duvar ve taret, 5 için 6 kişi ve 2 sebze tarhı gerekir. ◆ Jeneratör çalışıyor olmalıdır. Varılan seviye üs taşınana kadar kalır, yapı yıkılsa da düşmez.
+- Üs seviyesi 1 ile 5 arasındadır: 2 için jeneratör, 3 için revir ve 3 kişi, 4 için çelik duvar ve taret, 5 için 6 kişi ve 2 sebze tarhı gerekir. ◆ Jeneratör çalışıyor olmalıdır. Varılan seviye üs taşınana kadar kalır, yapı yıkılsa da düşmez. Oyuncu bu sayılara girmez, o gün yağmada olan girer.
 - Yakıt hem ışığa hem kamyonete gider. Jeneratör gecede 3, kamyonet dakikada 1,5 yakıt yakar, günlük gelir 5’tir. Bu sıkıntıyı koru, oyuncu seçim yapsın. ◆ Jeneratörün yakıtı yüke bağlıdır: 10 güçte gecede 3, boşta 0,9. Deposu 6 yakıt alır.
 
 *Görsel: Üs, 8. gece. 1 Jeneratör. 2 Projektör. 3 Ahşap barikat. 4 Çelik duvar. 5 Dikenli tel. 6 Nöbetçi. 7 Oyuncu. 8 Kamp ateşi.*
@@ -845,12 +864,13 @@ Dövüş kuralları:
 - ◆ Projektör, jeneratör, taret, elektrikli çit, telsiz, tezgâh, revir ve depo sandığı yalnız üsse kurulur. Duvar, kapı, dikenli tel, kazık çukuru, yatak ve ateş her yere kurulabilir. Revir, yatak ve telsiz bina içi ister.
 - ◆ Yatak yıkılırsa üs yerinde kalır ama yenisi kurulana kadar orada uyunmaz. Üssün yatağı sökülemez.
 - ◆ Toplanmayan su ve sebze en çok üç gün birikir.
+- ◆ Kırılan sandığın içindekiler durduğu kareye dökülür, duvarın arkasına düşmez.
 
 ### ◆ Şalter, sigorta ve ateş
 
 - ◆ Şalterler jeneratörün 400 piksel çevresinde çalışır. Q bütün projektörleri birden açar ya da kapatır; yeniden basınca en son yananlar yanar.
 - ◆ V ile açılan sigorta panosunda projektörler, taretler, çitler, telsiz ve sokak lambası hattı tek tek açılır, kapanır ve sıraya konur. Pano zamanı durdurmaz.
-- ◆ Atan sigorta jeneratörün başında değişir: 5 saniyede, yanında yedek sigorta varsa 2 saniyede.
+- ◆ Atan sigorta jeneratörün başında değişir: 5 saniyede, yanında yedek sigorta varsa 2 saniyede. Sigorta atıkken Q lambalara dokunmaz, ne yapılacağını söyler; sigorta değişince yananlar yeniden yanar.
 - ◆ Yağmur açıktaki ateşi iki kat hızlı söndürür. Üstünden geçen zombi kamp ateşini ezip söndürür; odunun yarısı kalır ve ateş yeniden yakılır.
 
 ## 9. Hayatta kalanlar, ilerleme, hikâye, modlar
@@ -874,7 +894,7 @@ Dövüş kuralları:
 - ◆ Sıradan nöbetçi 120 piksele saniyede 9 hasar verir. Karanlıktaki zombiyi Nişancı da ancak 60 pikselden görür.
 - Kişi başına günde 1 yiyecek ve 1 su gider. Oyuncuda bir yiyecek 35 tokluk, bir su 50 su verir. ◆ Akşam sofrası sandıklardan kurulur, çantadan bir şey alınmaz.
 - Moral 0 ile 100 arasındadır. Sıcak yemek, ışık ve yatak yükseltir. Ölüm, açlık ve karanlık düşürür. 25 altında kişi kavga çıkarır ya da ayrılır. ◆ Önce kavga çıkar; moral düzelmezse kişi ertesi sabah ayrılır.
-- ◆ Korkusu başına gelenin morali günde bir kez 10 düşer. Büyük isteği gerçekleşenin morali bir kez 20 yükselir.
+- ◆ Korkusu başına gelenin morali günde bir kez 10 düşer. Büyük isteği gerçekleşenin morali bir kez 20 yükselir. Gerçekleşen istek, günüyle birlikte kişinin defterdeki sayfasında kalır.
 - Isırılan kişi bunu saklayabilir. Oyuncu fark edince tedavi, karantina ve gönderme arasında seçim yapar.
 - ◆ Isırık bir gün sonraki gece kazanır: kişi önce 25 saniye inler, sonra zombi olarak kalkar. Antibiyotik onu hemen iyileştirir. Karantina iki gün sürer; kişi yüzde 50, başında doktor varsa yüzde 80 olasılıkla kurtulur.
 - Ölen geri gelmez. Adı üssün duvarına yazılır.
@@ -912,8 +932,8 @@ Yönetmen günde 1 ya da 2 olay seçer. Hiçbir olay uyarısız gelmez. ◆ On g
 | Olay | Ne olur |
 | --- | --- |
 | Helikopter | 6. ile 8. gün arasında bir kez geçer, ◆ sesi en çok 45 zombiyi yola çıkarır (ilk metin: bütün bölgelerin zombisini). Telsiz bir gün önce haber verir. ◆ Haberi itfaiyenin eski telsizi verir, üste telsiz kurulmuş olması gerekmez |
-| Yardım kolisi | Dumanla iner, sürü de görür. ◆ Yiyecek, su, bandaj, 20 tabanca mermisi, iki işaret fişeği ve bir antibiyotik taşır |
-| ◆ Çerçi (ilk metin: Tüccar) | Öğlen üsse gelir, takas yapar. ◆ 3 ile 5. ve 7 ile 9. günler arasında birer kez gelir, 130 saniye bekler, sattığına değerinin 1,25 katını ister |
+| Yardım kolisi | Dumanla iner, sürü de görür. ◆ Yiyecek, su, bandaj, 20 tabanca mermisi, iki işaret fişeği ve bir antibiyotik taşır ◆ 10. günün olayı her zaman budur |
+| ◆ Çerçi (ilk metin: Tüccar) | Öğlen üsse gelir, takas yapar. ◆ 3 ile 5. ve 7 ile 9. günler arasında birer kez gelir, 130 saniye bekler, sattığına değerinin 1,25 katını ister. Çerçi dostu yeteneği olana, yetenek alındıktan sonraki ilk öğleden başlayarak her gün uğrar |
 | ◆ Yaralı yolcu (ilk metin: Yaralı yabancı) | Üsse taşı ya da bırak. Taşırken hız ×0,6 olur. Yüzde 30 olasılıkla ısırığını saklar. ◆ Yakından bakan bunu sezer: ısırılan bir elini göstermez |
 | Sigorta attı | Gece ışıklar söner, sigorta 5 saniyede elle değişir. ◆ Lambalar 12 saniye önceden titrer. Kızıl Gece’de ve son gece olmaz |
 | Sis gecesi | Görüş ×0,55, sesler öne çıkar |
@@ -931,6 +951,7 @@ Yönetmen günde 1 ya da 2 olay seçer. Hiçbir olay uyarısız gelmez. ◆ On g
 Kasabanın sırrı 20 kısa notla çözülür: Elektriği arıza kesmedi. Santralin son nöbetçisi, sürü ışığı görüp gelmesin diye şalteri kendi eliyle indirdi. Şimdi kurtulmanın yolu ışıkları yeniden yakmaktır.
 
 - ◆ Santral, göl kıyısındaki su santralidir. Elektrik 4 Ekim saat 22.40’ta kesilir; 1. gün 5 Ekim, 10. gün 14 Ekim’dir.
+- ◆ Büyük şalter türbinin yanındaki konsoldadır ve denenebilir. Tek elin yetmediğini söyler; “Kalmak” sonunun koşulları sağlanınca onuncu sabahı gösterir.
 - ◆ Çoban’ın hikâyesi: sonbaharda sürüsünü yaylalardan kasabaya indirir. 7. gün telsiz yükseklere erken kar düştüğünü söyler, 8. gün kar kasabaya iner, 9. gece Çoban’ın silueti ve çanı belirir, 10. gece kendisi gelir.
 - ◆ Hastalığın kaynağı çaya, yağmura, suya ya da ışınıma bağlanmaz. Deprem, sel, heyelan ve maden sahnesi kurulmaz.
 
@@ -940,7 +961,7 @@ Son gece, yani 10. gece, her zaman üste savunulur. Sabaha çıkan oyuncunun son
 | --- | --- | --- |
 | Tahliye | Radyo kulesi 20 metal ve 8 parçayla onarıldı, Telsizci üste | Şafakta helikopter iner |
 | Panzehir | Üç numune laboratuvara ulaştı ◆ ve orada birleştirildi | Çoban’ın sürüye etkisi kesilir, kasabada kalanlar iyileşir |
-| Kalmak | Üs seviyesi 5 ve 6 kişi | Şalter kaldırılır, bütün kasaba aydınlanır |
+| Kalmak | Üs seviyesi 5 ve ◆ oyuncudan başka 6 kişi | Şalter kaldırılır, bütün kasaba aydınlanır |
 | Yalnız şafak | Hiçbiri | Oyuncu yola çıkar |
 
 Birden çok koşul sağlanırsa oyuncu seçer. Sonuç ekranı gün gün özet verir ve 1200 × 630 piksellik paylaşılabilir bir kart üretir.
@@ -953,8 +974,8 @@ Birden çok koşul sağlanırsa oyuncu seçer. Sonuç ekranı gün gün özet ve
 | Mod | Kural |
 | --- | --- |
 | Hikâye | 10 gün, 4 son |
-| Sonsuz | Gün sınırı yok, kişisel rekor tutulur ◆ Olay takvimi on günde bir yeniden çekilir |
-| Günün Tohumu | Herkes o gün aynı haritayı ve olayları oynar, tek deneme hakkı vardır ◆ Zorluk Normal’dir, ölüm oyunu bitirir, gün oyuncunun kendi takvimiyle değişir. |
+| Sonsuz | Gün sınırı yok, kişisel rekor tutulur ◆ Olay takvimi on günde bir yeniden çekilir. Rekor yalnız dayanılan geceleri sayar, ölüp uyanılan sabah sayılmaz; yeni oyun sayfasında Sonsuz’un altında, sonsuz oyunun defterinde ve sonuç sayfasında yazar |
+| Günün Tohumu | Herkes o gün aynı haritayı, ◆ havayı ve olayları oynar, tek deneme hakkı vardır ◆ Zorluk Normal’dir, ölüm oyunu bitirir, gün oyuncunun kendi takvimiyle değişir. |
 | Tek Can | Ölüm kaydı siler. Hikâye ve Sonsuz ile birlikte seçilir ◆ Özel modda da seçilebilir |
 | Özel | Zombi sayısı, zombi hızı, ganimet ve gece uzunluğu ayarlanır ◆ Sınırlar: sayı ×0,4 ile 2, hız ×0,7 ile 1,3, ganimet ×0,5 ile 2, gece ×0,5 ile 1,6. |
 
@@ -967,13 +988,18 @@ Ayrıca 24 başarım olsun. Yarısı beceriyi, yarısı merakı ödüllendirsin.
 - Oyun ekranı sade kalsın: sol üstte gün, saat ve dalga, sol altta can ve dayanıklılık, altta 6 hızlı yuva, sağ altta mermi. Yerleşim `docs/hedef-gorunum.png` görüntüsündeki gibidir.
 - ◆ Telefonda can ve dayanıklılık da sol üste geçer, altta başparmaklara yer kalır.
 - Tokluk, su, uyku ve enfeksiyon simgeleri yalnız değer kötüleşince belirsin. ◆ Tokluk, su ve uyku 40’a inince görünür; simgenin altındaki nokta sayısı ne kadar kötü olduğunu söyler: 40’ta bir, 20’de iki, 0’da üç. Kanama, üşüme ve korku da aynı sırada durur.
-- ◆ O anki görev yalnız 1. gün üst kenarın ortasında yazar. Sonra yalnız ipucu çıkar, görevler defterde durur. Hedefin yönünü kenarda bir yıldız ve metre olarak uzaklığı gösterir (16 piksel 1 metredir).
+- ◆ O anki görev yalnız 1. gün üst kenarın ortasında yazar. Sonra yalnız ipucu çıkar, görevler defterde durur. Hedefin yönünü kenarda bir yıldız ve metre olarak uzaklığı gösterir (16 piksel 1 metredir); ilk günden sonra yıldız yalnız gündüz durur, alacakaranlıktan sonra evin yolu görünür. Hedef görüntüye girince yıldız küçülür ve onun üstünde asılı durur. Telefonda satırlar başparmağın düğmelerinin yanında biter.
 - ◆ Görüntünün dışından gelen avcı kenarda göz simgesiyle ve sayısıyla, sıradaki dalga yayla gösterilir. Gece yaklaşırken uzaktaki oyuncuya üssün yönü ve uzaklığı görünür.
+- ◆ Görüntünün dışından gelen asit ya da patlama oyuncuya değince ekranın o kenarı 1,2 saniye kızarır.
+- ◆ Haberler ve altyazılar göstergenin boş bıraktığı yerde durur: can çubuğunu, yuvaları ve oyuncuyu, açık sayfada düğmeleri ve sekmeleri örtmez. Sığmayan haberin harfi küçülür, uzunu iki parçada gelir. Sayfa açıkken yakındaki eşyanın ipucu çizilmez.
+- ◆ Görevlerin söylemediği şeyler birer kez, ilk işe yaradıkları anda söylenir: koşmak, itmek, yuvarlanmak, avlu boşken ışık, ısırık, kenardaki gözler, kulak işareti, gündüz jeneratör, sigorta panosu, harita. Kendiliğinden yapana söylenmez.
 - ◆ Alacakaranlıkta saatin yanında geceye kalan süre yazar.
 - Oyun ekranının bilgilerini tuvale çiz. Menüleri, çantayı ve ayarları HTML ile kur; böylece klavye odağı ve ekran okuyucu çalışır.
 - Ekranlar: ana menü, kayıt yuvaları, yeni oyun, çanta ve üretim, inşa çarkı, harita, defter, telsiz, ayarlar, ölüm, sonuç, yapımcılar. ◆ Eklenenler: sigorta panosu, yetenek seçimi, takas, konuşma, duraklatma, başarımlar.
 - ◆ Çanta, inşa, harita, defter, telsiz, takas ve sigorta panosu zamanı durdurmaz; çantaya bakmak bir risktir. Öteki ekranlar zamanı durdurur.
-- Ana menünün arkasında oyun canlı çalışsın: gece, yağmur, uzakta parlayan gözler. ◆ Görünen yer itfaiyenin gerçek avlusudur; yazının olduğu yan karartılır.
+- ◆ Kenarın altında süren liste alt kenarda noktalanarak solar, sonuna gelince solma kalkar.
+- ◆ Kendiliğinden açılan sayfa (yetenek, not, uyanma) ortalık üç saniye sakinleşmeden gelmez ve bir an uyur; dövüşen parmak bir şeye yanlışlıkla basmaz. Telefonda işi değişen düğme de yarım saniye uyur.
+- Ana menünün arkasında oyun canlı çalışsın: gece, yağmur, uzakta parlayan gözler. ◆ Görünen yer itfaiyenin gerçek avlusudur; yazının olduğu yan karartılır. ◆ Ateş, insanlar ve tabela yazının boş bıraktığı yerdedir: geniş ekranda sağda, dik telefonda altta.
 - ◆ İlk ziyarette “Oyna” düğmesi Hikâye modunu Normal zorlukta hemen başlatır, araya seçim ekranı girmez. Kayıt varsa aynı düğme “Devam et” olur, günü ve yeri söyler.
 - ◆ Düğmenin altında tek satır durur: “13 yaş ve üstü. Korku, stilize şiddet, az kan, yanıp sönen ışık.” Bu, yapımcının kendi sözüdür; yaş derecelendirme kurumlarının işareti kullanılmaz.
 - Sekme gizlenince oyun kendiliğinden dursun.
@@ -990,20 +1016,23 @@ Ayrıca 24 başarım olsun. Yarısı beceriyi, yarısı merakı ödüllendirsin.
 ### Ses
 
 - Bütün sesleri WebAudio ile koddan üret: adım, silah, kapı, yağmur, jeneratör, zombi, kalp atışı. Hazır ses dosyası ekleme. ◆ Sesler bir kez, ayrı bir iş parçacığında üretilir ve saklanır; menü bu sırada açıktır.
-- Tarayıcılar sesi kendiliğinden başlatmaz. Sesi ilk tıklama ya da tuşla aç.
+- Tarayıcılar sesi kendiliğinden başlatmaz. Sesi ilk tıklama ya da tuşla aç. ◆ Oyun kolunun ilk düğmesi de sesi açar; tarayıcı bunu saymazsa köşedeki bir satır neyin beklendiğini söyler.
 - Ses yönlü olsun. Sağdaki zombi sağdan, duvarın arkasındaki boğuk duyulsun. ◆ Duvar sesin düzeyini yarıya indirir ve 1200 Hz üstünü keser. Hiçbir ses yalnız tek kulağa verilmez.
 - ◆ Aynı anda en çok 48, telefonda 24 ses çalar. Yer kalmayınca önemi en düşük ses susar; çığlık hırıltının önündedir.
 - ◆ Kovalayan bir zombi 6 saniyeden uzun süre sessiz kalmaz. En yakın 24 zombi tek tek, gerisi ortak bir uğultu olarak duyulur.
 - Müzik dört katmandan oluşsun: sakin, gergin, zirve, şafak. Katmanları yönetmenin evresi açıp kapatır. ◆ Gece boyunca en az gergin, dalga sürerken zirve katmanı açıktır. Ana menünün kendi ezgisi vardır.
 - Sessizliği de kullan. Sürü gelmeden 4 saniye önce cırcır böcekleri sussun.
+- ◆ Uyarı sesleri telefonun hoparlöründe de duyulur: 500 Hz altı kesilince en çok 7 desibel yitirirler. Kalp atışı 12 desibele kadar yitirebilir.
+- ◆ Hiçbir ses birden kesilmez; döngü olmayan her ses sönerek biter.
 
 ### Erişilebilirlik
 
 - Bütün tuşlar değişebilsin. Basılı tutma yerine aç-kapat seçilebilsin.
-- Yazı boyutu üç adımda büyüsün. En küçük yazı 14 CSS pikselinden küçük olmasın. ◆ Menülerde piksel yazı yerine cihazın düz yazı tipi seçilebilir.
+- Yazı boyutu üç adımda büyüsün. En küçük yazı 14 CSS pikselinden küçük olmasın. ◆ Menülerde piksel yazı yerine cihazın düz yazı tipi seçilebilir. Oyunun göstergesi de aynı üç adımda büyür; büyük, küçüğün iki katına kadar çıkar, pencereye sığmazsa kısılır.
 - Hiçbir bilgi yalnız renkle ya da yalnız sesle verilmesin. Renge simge, sese yönlü altyazı eşlik etsin: “çığlık, sağda”. ◆ Altyazının üç kademesi vardır: Kapalı, Tehlike ve Hepsi. Oyun Tehlike ile başlar, yalnız oyuncuyu ilgilendiren tehlikenin sesi yazılır. Tehlikeli sesler ötekilerin önüne geçer, ekranda en çok iki satır durur.
-- Ekran sarsıntısı, parlama, titreşim ve kan ayrı ayrı kapansın. Tam ekran parlama saniyede 3’ten az olsun.
+- Ekran sarsıntısı, parlama, titreşim ve kan ayrı ayrı kapansın. Tam ekran parlama saniyede 3’ten az olsun. ◆ Atış, patlama, şimşek ve arızalı lamba tek sayaca bağlıdır; sınırı aşan ışık parlamaz, yumuşak yanar. Titreşim ayarı yalnız titreyebilen cihazda görünür.
 - Oyun hızı yüzde 70 ile 100 arasında, nişan yardımı üç kademede ayarlansın. ◆ Kademeler: kapalı, az, çok.
+- ◆ Zorluk ve alınan hasar (yüzde 50 ile 100 arası, onar onar) süren oyunda da ayarlardan değişir, hiçbir başarımı kapatmaz. Tek Can ve Günün Tohumu’nda kapalıdır, nedeni yazar.
 - ◆ Gece aydınlığı dört kademedir: yüzde 0, 12, 25 ve 40. Bilgisayarda kapalı, telefonda ilk kademede başlar. Yalnız görüntü değişir; ışığın kuralı ve zombinin görüşü aynı kalır.
 - ◆ Gürültü halkası kapatılabilir. Görüntü kalitesi otomatik, yüksek, orta ya da düşük seçilir.
 - Genel, etki, müzik ve arayüz sesinin düzeyi ayrı olsun.
@@ -1041,7 +1070,7 @@ TypeScript (`strict`), Vite, Canvas 2D ve WebAudio. Oyunun çalışması için d
 - `sim/` ve `world/` çizimi ve sayfayı bilmesin. Aynı kod Node içinde ekransız da çalışsın, bot testi buna dayanır.
 - Benzetim saniyede 60 sabit adımla yürüsün, çizim ara değerle akıcı görünsün. Sekme geri gelince en çok 5 adım telafi et.
 - Rastgelelik tek tohumlu üreticiden gelsin. `sim/` ve `world/` içinde `Math.random` kullanımını ESLint ile yasakla. ◆ Aynı tohumdan dört ayrı akış çıkar: yapay zekâ, ganimet, dalga, hikâye. Birinin sırası ötekini bozmaz.
-- ◆ `Date` ile `Math.sin`, `Math.pow` gibi son basamağı tarayıcıya göre değişen işlevler de orada yasaktır, yerlerine `src/core/dmath.ts` kullanılır. Günün Tohumu herkese aynı kasabayı böyle verir.
+- ◆ `Date` ile `Math.sin`, `Math.pow` gibi son basamağı tarayıcıya göre değişen işlevler ve kare dışındaki üsler (`**`) de orada yasaktır, yerlerine `src/core/dmath.ts` kullanılır. Günün Tohumu herkese aynı kasabayı böyle verir.
 - Zombi, mermi ve parçacıkları `Float32Array` havuzlarında tut. Oyun döngüsünde yeni nesne yaratma.
 - Sistemler birbirini doğrudan çağırmasın, olay hattıyla konuşsun: gürültü, hasar, ölüm, yapı değişti.
 - 400 satırı geçen dosyayı böl. ◆ ESLint denetler, boş ve yorum satırlarını saymaz.
@@ -1066,12 +1095,13 @@ TypeScript (`strict`), Vite, Canvas 2D ve WebAudio. Oyunun çalışması için d
 ### Kayıt
 
 - Üç kayıt yuvası olsun. Oyun her şafakta kendiliğinden, üsteyken elle de kaydetsin. Kayıtlar IndexedDB’de, ayarlar `localStorage` içinde dursun. ◆ Son gece başlarken de kendiliğinden kaydeder. Elle kayıt duraklatma ekranındadır; üssün dışında ve son gecede düğme kapalıdır ve nedeni yazar. Son gece ölen, gecenin başına döner.
-- Her kayıtta sürüm numarası olsun. Eski kaydı yeni sürüme çeviren işlevi ve testini yaz.
+- Her kayıtta sürüm numarası olsun. Eski kaydı yeni sürüme çeviren işlevi ve testini yaz. ◆ Kayıt, kasabanın hangi sürümle kurulduğunu da tutar; eski oyun kendi kasabasında sürer.
 - Son iki kaydı yedekle. Bozuk kayıt oyunu çökertmesin, yedeği açsın. ◆ Kaydın sonunda bir denetim toplamı vardır; tek baytı değişen kayıt açılmaz. Yedek açılınca oyuncuya söylenir.
 - Kayıt dosya olarak dışarı alınıp geri yüklenebilsin. Yüklenen dosyayı kullanmadan önce doğrula. ◆ Daha yeni bir sürümün dosyası açılmaz, nedeni söylenir.
 - Tarayıcı kayıt tutmaya izin vermiyorsa oyun yine çalışsın ve bunu oyuncuya söylesin.
 - ◆ **Askı kaydı:** oyun 10 saniyede bir ve sekme gizlenirken o anki durumu yazar, dönünce kaldığı yerden açar. Tek Can ve Günün Tohumu’nda da çalışır. Oyuncunun seçtiği bir kayıt değildir, oyun bitince silinir; ölüyken yazılmaz. “Devam et” ve albüm bu anın gününü ve yerini söyler, dosyaya da bu an yazılır.
 - ◆ Askı kaydı sayfa kapanırken `localStorage` içine de yazılır; Safari kapanırken IndexedDB’ye yazmayı kaybediyor. İki kopyadan yeni olan açılır.
+- ◆ Bir oyun aynı anda yalnız bir sekmede sürer: onu son açan sekme alır, öteki menüye döner ve nedenini söyler. Geliştirici adresiyle açılan oyunun kendi yedek yuvası vardır, üç yuvaya dokunmaz.
 - ◆ Depolama adları `zifiri` ile başlar ve `localStorage.clear()` hiç çağrılmaz; aynı adresteki başka sayfalar bu alanı paylaşır.
 - ◆ İlk kayıttan sonra tarayıcıdan kalıcı depolama istenir. Safari yedi gün uğranmayan sitenin kayıtlarını siler; oyun bunu Safari’de söyler ve kaydı dosyaya almayı önerir.
 
@@ -1081,10 +1111,10 @@ TypeScript (`strict`), Vite, Canvas 2D ve WebAudio. Oyunun çalışması için d
 - **Tekrar:** kaydedilmiş 60 saniyelik girdi, aynı tohumla her zaman aynı sonucu versin.
 - **Bot:** `npm run sim -- --days 10 --runs 200 --difficulty normal` geceleri ekransız oynasın ve her gecenin hayatta kalma oranını yazsın. Gündüzü oynatması gerekmez: bot geceye 7. bölümdeki donanımla girer. ◆ Tabloda artık her gecenin satırı vardır (ilk metin: tabloda olmayan gecede bir önceki satırı kullanır).
 - ◆ Bot oyunun gerçek kurallarıyla oynar. `--skill novice|average|expert` beceriyi, `--light timed|on|off|torch` ışık alışkanlığını seçer: zamanında yakan, hep açık bırakan, hiç yakmayan, yalnız ateşle savunan.
-- **Duman:** Playwright oyunu açsın, 60 saniye oynasın, konsolda hata olmadığını görsün. Gündüz, gece, iç mekân ve çanta için ekran görüntüsü alsın; dikey telefon boyutunda yinelesin. ◆ Aynı testler WebKit ile de koşar. Kaldığı yerden sürme, paylaşım kartı, internetsiz açılış, “Yenile” düğmesi ve her tarayıcıda aynı kasaba da sınanır.
+- **Duman:** Playwright oyunu açsın, 60 saniye oynasın, konsolda hata olmadığını görsün. Gündüz, gece, iç mekân ve çanta için ekran görüntüsü alsın; dikey telefon boyutunda yinelesin. ◆ Aynı testler WebKit ile de koşar. Firefox’la yalnız GitHub’daki denetim koşar. Kaldığı yerden sürme, paylaşım kartı, internetsiz açılış, gelmeyen dosya, iki sekme, “Yenile” düğmesi, çizimin hızı ve her tarayıcıda aynı yüz kasaba da sınanır.
 - **Geliştirici adresi:** `?seed=1234&day=5&debug=1` kare süresini, zombi sayısını, ısıyı, gerilimi ve akış oklarını göstersin. ◆ `hour=0..23` saati de seçer.
 
-Ortalama bot şöyle oynasın: isabeti ışıkta yüzde 72, loşta 58, karanlıkta 42; tepki süresi 0,2 ile 0,6 saniye arası. Usta bot bundan yüzde 20 iyi, acemi bot yüzde 20 kötüdür. ◆ Projektörleri dalga uyarısından sonra ortalama bot 0,5 ile 2,5, usta bot 0,5 ile 1,2 saniyede yakar. Çevresi sarılınca takla atıp aradan çıkmayı acemi yüzde 20, ortalama yüzde 50, usta yüzde 90 olasılıkla akıl eder.
+Ortalama bot şöyle oynasın: isabeti ışıkta yüzde 72, loşta 58, karanlıkta 42; tepki süresi 0,2 ile 0,6 saniye arası. Usta bot bundan yüzde 20 iyi, acemi bot yüzde 20 kötüdür. ◆ Projektörleri dalga uyarısından sonra ortalama bot 0,5 ile 2,5, usta bot 0,5 ile 1,2 saniyede yakar. Çevresi sarılınca takla atıp aradan çıkmayı acemi yüzde 20, ortalama yüzde 50, usta yüzde 90 olasılıkla akıl eder. Usta, savuruşunu bir vuruşun en çok zombiye değeceği yana çevirir ve kol boyunda üç zombi varsa iter; ötekiler baktıkları zombiye vurur. Köşeye takılan bot bir adım yana çekilir, ateşin ve asidin çevresinden dolaşır.
 
 ## 12. GitHub deposu ve yayın
 
@@ -1138,7 +1168,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: lts/*
+          node-version-file: .nvmrc # ◆ ilk metin: node-version: lts/*
           cache: npm
       - run: npm ci
       - run: npm test
@@ -1154,7 +1184,8 @@ jobs:
 - `base` depo adından gelir. Depo adı değişse de oyun açılır.
 - `ci.yml` her PR’da şunları çalıştırır: kod denetimi, tip denetimi, birim testleri, derleme, Playwright duman testi. ◆ Derlenen oyunun boyutu da denetlenir (`node tools/size.ts`).
 - Yayınlanan klasör 5 MB’ı geçmesin.
-- Oyun ilk açılıştan sonra internetsiz de açılsın ve telefona uygulama gibi eklenebilsin. Yeni sürüm gelince “Yenile” düğmesi çıksın. ◆ Yeni sürüm ancak düğmeye basılınca açılır, süren oyunun altından değişmez.
+- Oyun ilk açılıştan sonra internetsiz de açılsın ve telefona uygulama gibi eklenebilsin. Yeni sürüm gelince “Yenile” düğmesi çıksın. ◆ Yeni sürüm ancak düğmeye basılınca açılır, süren oyunun altından değişmez. Düğme ana menüde, duraklatma sayfasında ve defterin ilk sayfasında çıkar; oyun sürüyorsa önce kaydeder.
+- ◆ Oyunun dosyalarından biri gelmezse sayfa onu bir kez, tarayıcının belleğini atlayarak yeniden ister. Yine gelmezse iki dilde ne yapılacağını söyler ve yeniden deneme düğmesi verir; bunu ana betikten ayrı küçük bir betik yapar (`public/boot.js`).
 - Reklam, çerez ve izleme kodu olmasın. Oyun kendi adresinden başka hiçbir yere istek atmasın; bunu Playwright testi denetlesin. ◆ Sayfanın güvenlik kuralı (`Content-Security-Policy`) da başka adrese isteği engeller.
 
 ## 13. Fazlar, kabul ölçütleri, ilk adım
@@ -1281,4 +1312,4 @@ Bu metnin tamamını oku. Oyunu beş maddede özetle, çelişkili ya da eksik g�
 4. ◆ **Başlığın marka durumu.** “Zifir” ve “zifiri” için marka sicili aranmadı, sicil yalnız elle sorgulanıyor. Öneri: ücretli bir mağazaya çıkmadan önce turkpatent.gov.tr adresinde 9, 28 ve 41. sınıflara bakılsın. GitHub Pages yayını bunu beklemez.
 5. ◆ **Oyun platformu kanunu.** 7578 sayılı Kanun bir “oyun platformu” tanımı getirdi. Kişisel bir GitHub sayfasının bu tanıma girip girmediği belirsizdir ve uygulama yönetmeliği araştırmada bulunamadı. Öneri: yönetmelik çıkınca ve her durumda mağazaya çıkmadan önce yeniden bakılsın.
 6. ◆ **Süre sıkışırsa bırakılacaklar.** Önerilen sıra: bisiklet, av ve balık, pala, şifreli kasa, sokak köpeği, çerçi. Işık, gürültü, şalter, Çoban ve on gecelik yapı bu listeye girmez. Hepsinin kodu bugün depodadır; karar yalnız bir şey çıkarılacaksa gerekir.
-7. ◆ **Gerçek cihaz ve insan denemesi.** Belgelerde gerçek bir iPhone, Android telefon ya da Firefox ile yapılmış denemenin kaydı yoktur. Oyunu oynayan ve sesleri dinleyen bir insanın notu da yoktur. Öneri: Faz 8’in son denemesi bu üç yerde yapılsın, ezgileri de yöreyi bilen biri dinlesin.
+7. ◆ **Gerçek cihaz ve insan denemesi.** Belgelerde gerçek bir iPhone ya da Android telefonla yapılmış denemenin kaydı yoktur; telefonlar tarayıcıda taklit edildi. Firefox’la yalnız GitHub’daki denetim oynar. Oyunu oynayan ve sesleri dinleyen bir insanın notu da yoktur. Öneri: Faz 8’in son denemesi bir iPhone ve bir Android telefonda yapılsın, ezgileri de yöreyi bilen biri dinlesin.

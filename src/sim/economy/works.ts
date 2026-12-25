@@ -12,6 +12,7 @@ import { linkStructure } from '../gridmap.ts';
 import { KIND_LIST } from '../hurt.ts';
 import type { Sim } from '../sim.ts';
 import type { GameState, Slots, Stack, Structure } from '../state.ts';
+import { DT } from '../time.ts';
 import { layDown } from './drops.ts';
 import { atHome, isHome, midX, midY } from './places.ts';
 import { receive, stow } from './slots.ts';
@@ -149,9 +150,21 @@ export function cropOf(st: Structure): Stack | null {
   return id && st.uses >= 1 ? { id, n: Math.floor(st.uses) } : null;
 }
 
+/** Notes what was built last: it can be taken back whole as long as the hammer is still warm. */
+export function noteBuilt(s: GameState, st: Structure): void {
+  s.story.flags.built = st.id;
+  s.story.flags.builtAt = s.tick;
+}
+
+function isFresh(s: GameState, st: Structure): boolean {
+  const { built, builtAt = 0 } = s.story.flags;
+  return built === st.id && (s.tick - builtAt) * DT < BUILD.fresh;
+}
+
 /** Material that comes back when a structure is taken down. Damage lowers it, else rebuilding would beat repairing. */
 export function refundOf(s: GameState, st: Structure): Cost {
-  const share = (hasSkill(s, 'salvager') ? SKILLS.salvager.value : BUILD.refund) * (st.hp / STRUCTURES[st.kind].hp);
+  const usual = hasSkill(s, 'salvager') ? SKILLS.salvager.value : BUILD.refund;
+  const share = (isFresh(s, st) ? 1 : usual) * (st.hp / STRUCTURES[st.kind].hp);
   const value = valueOf(st);
   const out: Cost = {};
   for (const m of MATERIALS) if (value[m]) out[m] = Math.round(value[m] * share);

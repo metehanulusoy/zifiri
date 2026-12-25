@@ -9,6 +9,7 @@ import type { Command } from '../../sim/input.ts';
 import { powerReport } from '../../sim/power.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState, Structure } from '../../sim/state.ts';
+import { clockIn } from '../../sim/time.ts';
 import { nextWave } from '../../sim/waves.ts';
 import { eye, fuseBox, porcelain } from '../art/machines.ts';
 import { panel, picture } from '../art/panel.ts';
@@ -65,13 +66,10 @@ export const makeSwitches: MakeScreen = ui => {
     const full = Math.ceil(Math.min(1, r.supply > 0 ? r.load / r.supply : 0) * cells.length);
     cells.forEach((c, i) => c.classList.toggle('full', i < full));
     bar.classList.toggle('over', r.load > r.supply);
-    const min = Math.floor(r.seconds / 60);
-    setText(
-      fuel,
-      r.supply === 0
-        ? t('ui.power.noEngine')
-        : t(min > 0 ? 'ui.power.fuel' : 'ui.power.fuelShort', { n: num(r.fuel, 1), min }),
-    );
+    // Minutes would be those of the player. What counts is the clock of the town.
+    const clock = clockIn(s, r.seconds);
+    const text = r.seconds < 60 ? 'ui.power.fuelShort' : clock ? 'ui.power.fuel' : 'ui.power.fuelLong';
+    setText(fuel, r.supply === 0 ? t('ui.power.noEngine') : t(text, { n: num(r.fuel, 1), clock }));
   };
 
   const knob = (key: string, name: string, on: boolean, dead: boolean, press: () => void): HTMLButtonElement =>

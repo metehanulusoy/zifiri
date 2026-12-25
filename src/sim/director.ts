@@ -1,4 +1,4 @@
-import { clamp, dcos, dsin, TAU } from '../core/dmath.ts';
+import { clamp, datan2, dcos, dsin, TAU } from '../core/dmath.ts';
 import { HEAT } from '../data/player.ts';
 import { REGIONS } from '../data/regions.ts';
 import { DIRECTOR, type ZombieKind } from '../data/zombies.ts';
@@ -6,12 +6,13 @@ import { TILE } from '../world/grid.ts';
 import { inBase, makeStack } from './bag.ts';
 import { Ev } from './bus.ts';
 import { FAR } from './flow.ts';
-import { regionAt, resident } from './population.ts';
+import { makeRoom, regionAt, resident } from './population.ts';
 import { say } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import { countAlive, hidden, spawnZombie } from './spawn.ts';
 import { ZFlag, ZState } from './state.ts';
 import { DT, isNight } from './time.ts';
+import { source } from './zombie/steer.ts';
 
 export const Tempo = { Rise: 0, Peak: 1, Fade: 2, Rest: 3 } as const;
 
@@ -151,18 +152,31 @@ function tempo(sim: Sim): void {
   }
 }
 
-/** Heat of a cell reached the top: a far scream, and eight seconds later somebody comes. */
+/** Where the called group waits. A game that is loaded in these eight seconds looks for a new place. */
+const camps = new WeakMap<Sim, { x: number; y: number }>();
+
+const campFor = (sim: Sim, x: number, y: number): { x: number; y: number } | null =>
+  hiddenSpot(sim, x, y, DIRECTOR.callFrom[0], DIRECTOR.callFrom[1]);
+
+/** Heat of a cell reached the top: a scream from where they wait, and eight seconds later they set out. */
 function callHorde(sim: Sim): void {
   const { s } = sim;
   if (s.director.call || isNight(s)) return;
   for (let c = 0; c < s.heat.length; c++) {
     if (s.heat[c] < HEAT.full - 0.5) continue;
+    // The middle of the cell may lie in the lake or on a rock. They go as near to it as one can walk.
+    const { x, y } = sim.flow.base.nearest(
+      ((c % HEAT.cells) + 0.5) * HEAT.cell,
+      (Math.floor(c / HEAT.cells) + 0.5) * HEAT.cell,
+    );
+    const camp = campFor(sim, x, y);
+    // Nobody screams for a group that has no place to come from.
+    if (!camp) continue;
+    camps.set(sim, camp);
     s.heat[c] = -HEAT.numb;
-    const x = ((c % HEAT.cells) + 0.5) * HEAT.cell;
-    const y = (Math.floor(c / HEAT.cells) + 0.5) * HEAT.cell;
     const n = HEAT.group[0] + HEAT.group[1] * dangerAt(sim, x, y);
     s.director.call = { x, y, t: DIRECTOR.callDelay, n };
-    const a = sim.rng.ai.range(0, TAU);
+    const a = datan2(camp.y - s.player.y, camp.x - s.player.x);
     sim.bus.emit(Ev.Scream, s.player.x + dcos(a) * 600, s.player.y + dsin(a) * 600, 0);
     say(sim, 'say.horde');
     return;
@@ -175,19 +189,30 @@ function hordeArrives(sim: Sim): void {
   if (!call) return;
   call.t -= DT;
   if (call.t > 0) return;
+  let camp = camps.get(sim) ?? null;
+  // The player has come too close to it, or carries a light there: they gather somewhere else.
+  if (!camp || !hidden(sim, camp.x, camp.y)) camp = campFor(sim, call.x, call.y);
+  if (!camp) return;
   s.director.call = null;
-  const at = hiddenSpot(sim, call.x, call.y, 360, 640);
-  if (!at) return;
+  makeRoom(sim, countAlive(sim) + call.n - s.cap);
+  sim.flow.trail.aim(source(sim), call.x, call.y);
   for (let k = 0; k < call.n && countAlive(sim) < s.cap; k++) {
     // In the first two days nobody screams yet: the horde of a beginner is only slow.
     const kind = k === 0 && s.day >= 3 ? 'screamer' : k % 4 === 3 && s.day >= 2 ? 'runner' : 'walker';
-    const x = at.x + rng.ai.range(-40, 40);
-    const y = at.y + rng.ai.range(-40, 40);
-    if (!hidden(sim, x, y, 330)) continue;
+    let { x, y } = camp;
+    for (let tries = 0; tries < 12; tries++) {
+      const px = camp.x + rng.ai.range(-40, 40);
+      const py = camp.y + rng.ai.range(-40, 40);
+      if (!hidden(sim, px, py, 330)) continue;
+      x = px;
+      y = py;
+      break;
+    }
     const i = spawnZombie(sim, x, y, kind, ZState.Investigate, ZFlag.Lured);
     if (i < 0) return;
     s.zombies.tx[i] = call.x;
     s.zombies.ty[i] = call.y;
+    s.zombies.t[i] = -DIRECTOR.callPatience;
   }
 }
 

@@ -1,6 +1,7 @@
 import { AUTO_SWITCH } from '../data/player.ts';
 import { TICKS } from '../data/game.ts';
 import { canSwitch } from '../sim/economy/devices.ts';
+import { hasPower } from '../sim/economy/places.ts';
 import { yardIsEmpty } from '../sim/glare.ts';
 import type { Command } from '../sim/input.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -30,7 +31,8 @@ export class AutoSwitch {
       this.empty = empty;
       this.at = s.tick + (empty ? AUTO_SWITCH.off : AUTO_SWITCH.on) * TICKS;
     }
-    if (this.at < 0 || s.tick < this.at) return null;
+    // A blown fuse or a cold generator holds it up: the lamps get what the yard asks for as soon as there is current.
+    if (this.at < 0 || s.tick < this.at || s.base.fuse || !hasPower(s)) return null;
     this.at = -1;
     const lit = s.base.street || s.structures.some(st => st?.kind === 'projector' && st.on);
     // Too far from the generator, or somebody was faster: then it stays as it is.

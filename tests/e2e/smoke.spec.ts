@@ -139,3 +139,26 @@ test('offers a new version and opens it', async ({ page, baseURL }) => {
   await expect(page.getByRole('button', { name: tr['menu.play'] }).first()).toBeVisible();
   await door.shut();
 });
+
+test('hears of a new version that was found before the page listened', async ({ page, baseURL }) => {
+  const door = await openDoor(baseURL!);
+  w.home = door.url;
+  await page.goto(door.url);
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const old = (await page.locator('meta[name=zifiri-build]').getAttribute('content'))!;
+  // The browser looks for a new version by itself as soon as a page opens. Here the page learns of it too late:
+  // the first word about it is said, the files are still on their way.
+  await page.addInitScript(() => {
+    const all = navigator.serviceWorker;
+    const register = all.register.bind(all);
+    all.register = async (...how) => {
+      const link = await register(...how);
+      while (!link.installing && !link.waiting) await new Promise(next => setTimeout(next, 1));
+      return link;
+    };
+  });
+  door.release(old, 'f'.repeat(old.length));
+  await page.reload();
+  await expect(page.getByRole('button', { name: tr['menu.update'] })).toBeVisible();
+  await door.shut();
+});

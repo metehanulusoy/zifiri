@@ -122,16 +122,18 @@ export function reach(
     [-gap, 0],
   ]) {
     put(sim, at.x + dx, at.y + dy);
-    play(sim, 5, systems);
+    play(sim, 5, systems, { ax: -dx, ay: -dy });
     if (sim.s.player.focus?.kind === kind) return;
   }
   throw new Error(`Nothing to do here: ${kind}`);
 }
 
-/** Holds the key until the deed is done, and lets go. */
+/** Holds the key until the deed is done, and lets go. Whoever does that looks at what he is doing. */
 export function use(sim: Sim, seconds: number, systems: readonly System[]): Seen[] {
-  const seen = play(sim, Math.round(seconds * SECOND) + 2, systems, { buttons: Btn.Interact });
-  return [...seen, ...play(sim, 1, systems)];
+  const { focus, x, y } = sim.s.player;
+  const aim = focus ? { ax: focus.x - x, ay: focus.y - y } : {};
+  const seen = play(sim, Math.round(seconds * SECOND) + 2, systems, { ...aim, buttons: Btn.Interact });
+  return [...seen, ...play(sim, 1, systems, aim)];
 }
 
 /** Keys of the last lines of news. */

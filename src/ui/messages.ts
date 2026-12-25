@@ -1,58 +1,125 @@
 import type { Settings } from '../app/settings.ts';
-import { t, type TextArgs } from '../i18n/index.ts';
-import { textWidth } from '../render/font.ts';
-import { questView } from '../sim/quest/view.ts';
-import type { Sim } from '../sim/sim.ts';
+import type { TextArgs } from '../i18n/index.ts';
+import type { Box } from '../render/hud/edges.ts';
+import { freeNear, type Rooms } from '../render/hud/places.ts';
 import type { GameState } from '../sim/state.ts';
 import { Captions } from './captions.ts';
 import { h } from './dom.ts';
 import { Toasts } from './toasts.ts';
+import type { Ui } from './types.ts';
 
-/** The plate of the goal as render/hud/goal.ts writes it: its widest line, what the corners need, its lines. */
-const PLATE = { most: 236, corner: 92, line: 11, rim: 9 } as const;
-
-function linesOf(text: string, most: number): number {
-  let n = 0;
-  let line = '';
-  for (const word of text.split(' ')) {
-    const longer = line ? `${line} ${word}` : word;
-    if (n > 0 && textWidth(longer) <= most) line = longer;
-    else {
-      line = word;
-      n++;
-    }
-  }
-  return n;
+/** A place for words. They stand at the lower or at the upper end of the box and at one of its sides. */
+interface Place {
+  box: Box;
+  up: boolean;
+  side: 'left' | 'mid' | 'right';
 }
+
+/** Sizes of letters in CSS pixels per dot, from the wish down to the least that can be read. */
+interface Letters {
+  most: number;
+  least: number;
+  step: number;
+}
+
+const PHONE = 480;
+/** The least on glass, where a letter is as large as on the display. */
+const TINY = 1.4;
+/** Widest line over an open page, in pixels of the drawings. */
+const WIDEST = 240;
+
+/** How much of a box lies under others, square CSS pixels. Neighbours may share a border. */
+function under(a: Box, others: readonly Box[]): number {
+  let sum = 0;
+  for (const b of others) {
+    const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]) - 1;
+    const tall = Math.min(a[3], b[3]) - Math.max(a[1], b[1]) - 1;
+    if (w > 0 && tall > 0) sum += w * tall;
+  }
+  return sum;
+}
+
+const boxOf = (e: Element): Box => {
+  const { left, top, right, bottom } = e.getBoundingClientRect();
+  return [left, top, right, bottom];
+};
+
+/** Everything on a page that can be pressed. Of a list only the part that can be seen counts. */
+function buttonsOf(page: HTMLElement): Box[] {
+  const seen = [...page.querySelectorAll('button, input, a')].filter(e => e.getClientRects().length > 0);
+  return seen.map(e => {
+    const b = boxOf(e);
+    const list = e.closest('[data-scroll]');
+    const c = list ? boxOf(list) : b;
+    return [Math.max(b[0], c[0]), Math.max(b[1], c[1]), Math.min(b[2], c[2]), Math.min(b[3], c[3])];
+  });
+}
+
+/** The box around all lines of a list. */
+const around = (lines: readonly Box[]): Box => [
+  Math.min(...lines.map(b => b[0])),
+  Math.min(...lines.map(b => b[1])),
+  Math.max(...lines.map(b => b[2])),
+  Math.max(...lines.map(b => b[3])),
+];
+
+/** The box without a strip where its words begin and another one at the far end. */
+const cut = ([l, t, r, b]: Box, up: boolean, near: number, far: number): Box =>
+  up ? [l, t + far, r, b - near] : [l, t + near, r, b - far];
 
 /** Everything that shows up over the running game by itself: the news, and sounds in words. */
 export class Messages {
+  /** Where words stand, CSS pixels. The picture keeps its own signs clear of them. */
+  boxes: readonly Box[] = [];
   private readonly root: HTMLElement;
   private readonly toasts = new Toasts();
   private readonly captions = new Captions();
-  /** How many lines fit. Large screens have room for three, a phone or an open page for one or two. */
-  private room = 3;
-  private sounds = 2;
-  private frames = 0;
-  private display = '';
+  private readonly el = h('div', 'messages', this.toasts.el, this.captions.el);
+  private rooms: Rooms | null = null;
+  private page: HTMLElement | null = null;
+  private last = '';
 
   constructor(root: HTMLElement) {
     this.root = root;
-    root.append(h('div', 'messages', this.toasts.el, this.captions.el));
+    root.append(this.el);
   }
 
   say(key: string, args: TextArgs | undefined, subtitles: Settings['subtitles']): void {
     if (!key.startsWith('sub.')) this.toasts.say(key, args);
-    else if (subtitles !== 'off') this.captions.say(key, args, this.sounds);
+    else if (subtitles !== 'off') this.captions.say(key, args);
   }
 
-  frame(sim: Sim | null, dt: number, paused: boolean, touch: boolean): void {
-    if (sim && this.frames++ % 30 === 0) this.keepClear(sim, touch);
-    this.toasts.hold(paused);
+  /** What the display of the game leaves free. */
+  keepClear(rooms: Rooms | null): void {
+    if (!rooms) return;
+    this.rooms = rooms;
+    this.root.style.setProperty('--hud', `${rooms.dot.toFixed(3)}px`);
+  }
+
+  /** `page` is the one that lies open over the game. */
+  frame(ui: Ui, dt: number, page: HTMLElement | null): void {
+    const { toasts, captions, rooms } = this;
+    const { sim, paused } = ui.app;
+    const touch = ui.input.device === 'touch';
+    this.root.classList.toggle('touch', touch);
+    toasts.hold(paused);
     // Nothing makes a sound while the game is held, and what was heard before would only cover the page.
-    this.captions.el.hidden = paused;
-    this.toasts.frame(sim?.s ?? null, dt, this.room);
-    this.captions.frame(dt);
+    captions.el.hidden = paused;
+    const phone = Math.min(innerWidth, innerHeight) < PHONE;
+    toasts.frame(sim?.s ?? null, dt, page ? 1 : !phone ? 3 : innerWidth > innerHeight ? 2 : 1);
+    captions.frame(dt);
+    const free = page || !rooms ? '' : [rooms.news, rooms.sounds, rooms.goal].map(b => b?.map(Math.round)).join();
+    const now = [innerWidth, innerHeight, ui.scale.fp, touch, paused, free].join(' ');
+    if (now === this.last && page === this.page && !toasts.changed && !captions.changed) return;
+    this.last = now;
+    this.page = page;
+    const step = 1 / (devicePixelRatio || 1);
+    if (page) this.overPage(page, ui.scale.px, { most: ui.scale.fp, least: ui.scale.px, step });
+    else if (rooms && touch)
+      this.overGame(rooms, ui.scale.px, { most: rooms.dot, least: Math.ceil(TINY / step) * step, step });
+    else if (rooms) this.overGame(rooms, ui.scale.px, { most: ui.scale.fp, least: ui.scale.px, step });
+    this.boxes = [...this.lines(toasts.el), ...this.lines(captions.el)];
+    toasts.changed = captions.changed = false;
   }
 
   /** Forgets everything. The old news of a game that was just loaded are not news any more. */
@@ -62,35 +129,122 @@ export class Messages {
     if (s) this.toasts.skip(s);
   }
 
-  /**
-   * The display of the game is drawn on a canvas of its own with its own scale, and messages have to stay
-   * clear of it. How large one of its pixels is can be read off that canvas. Fingers need room as well.
-   */
-  private keepClear(sim: Sim, touch: boolean): void {
-    const { root } = this;
-    root.classList.toggle('touch', touch);
-    const c = root.parentElement?.querySelector<HTMLCanvasElement>('canvas#hud');
-    const px = c && c.width > 0 ? parseFloat(c.style.width) / c.width : 0;
-    const plate = touch && c ? this.plate(sim, c.width) : 0;
-    const phone = Math.min(innerWidth, innerHeight) < 480;
-    const open = root.classList.contains('open');
-    const free = root.dataset.size === '0' && innerWidth > innerHeight;
-    this.sounds = !phone || (free && !open) ? 2 : 1;
-    this.room = !phone && !open ? 3 : free && (phone ? plate === 0 && !open : innerHeight > 800) ? 2 : 1;
-    const now = `${px > 0 ? px.toFixed(3) + 'px' : ''} ${plate}`;
-    if (now === this.display) return;
-    this.display = now;
-    root.style.setProperty('--plate', String(plate));
-    if (px > 0) root.style.setProperty('--hud', px.toFixed(3) + 'px');
-    else root.style.removeProperty('--hud');
+  /** News and sounds stand in the rooms that the display leaves free. */
+  private overGame(rooms: Rooms, px: number, letters: Letters): void {
+    const { toasts, captions } = this;
+    const { news, sounds, goal, up } = rooms;
+    const gap = 3 * px;
+    const side = news[2] < innerWidth / 2 ? 'left' : 'mid';
+    // Where both share a room, the news leave one line for the sounds.
+    const line = sounds ? 0 : 13 * letters.most + gap * 2;
+    this.fit(toasts, [{ box: cut(news, up, 0, line), up, side }], letters);
+    const lines = this.lines(toasts.el);
+    const own = around(lines);
+    const used = lines.length > 0 ? own[3] - own[1] : goal && !up ? goal[3] - news[1] : 0;
+    const rest = sounds ?? cut(news, up, used > 0 ? used + gap : 0, 0);
+    this.fit(captions, [{ box: rest, up, side: sounds ? 'mid' : side }], letters);
   }
 
-  /** Height of the goal at the upper rim in pixels of the display, 0 while none is written there. */
-  private plate(sim: Sim, width: number): number {
-    const q = questView(sim);
-    if (q.part !== 'first' && !q.tip) return 0;
-    const most = Math.min(PLATE.most, width - PLATE.corner);
-    const goal = t(q.key) + (q.need > 0 ? ` ${q.have}/${q.need}` : '');
-    return (linesOf(goal, most) + (q.tip ? linesOf(t(q.tip), most) : 0)) * PLATE.line + PLATE.rim;
+  /** While a page is open the words stand at its rim: a title can be missed for a moment, a button cannot. */
+  private overPage(page: HTMLElement, px: number, letters: Letters): void {
+    const { offsetLeft: x, offsetTop: y, clientWidth: w, clientHeight: tall } = this.el;
+    const thin = innerWidth < PHONE;
+    const wide = Math.min(w, WIDEST * px);
+    const rim = (up: boolean, side: Place['side']): Place => {
+      const l = x + (side === 'left' ? 0 : side === 'right' ? w - wide : (w - wide) / 2);
+      return { box: [l, up ? y + tall / 2 : y, l + wide, up ? y + tall : y + tall / 2], up, side };
+    };
+    // An upright phone has most room at the lower end. On a large screen sounds have the corners.
+    const ends = [thin, !thin];
+    const news = ends.flatMap(up => (['mid', 'right', 'left'] as const).map(side => rim(up, side)));
+    const sounds = thin ? news : ends.flatMap(up => (['right', 'left', 'mid'] as const).map(side => rim(up, side)));
+    const paper = boxOf(page.firstElementChild ?? page);
+    const taken = buttonsOf(page);
+    this.fit(this.toasts, news, letters, taken, paper);
+    taken.push(...this.lines(this.toasts.el));
+    this.fit(this.captions, sounds, letters, taken, paper);
+  }
+
+  /**
+   * Several lines stand together only in letters of the wished size. For a single one they may be smaller, then it moves
+   * away from the rim of the page, and at last it comes in two parts.
+   */
+  private fit(
+    words: Toasts | Captions,
+    places: readonly Place[],
+    letters: Letters,
+    taken: readonly Box[] = [],
+    paper?: Box,
+  ): void {
+    const { el } = words;
+    while (this.settle(el, places, { ...letters, least: letters.most }, taken, paper) > 0) {
+      if (words.fewer()) continue;
+      if (this.settle(el, places, letters, taken, paper) === 0) return;
+      if (taken.length > 0 && this.settle(el, places, letters, taken, paper, true) === 0) return;
+      if (words !== this.toasts || !this.toasts.halve()) return;
+    }
+  }
+
+  /**
+   * Puts words where they fit and hide nothing that is `taken`, in the largest letters that do. Of two such places the
+   * one that covers less of the paper is better, then the one closer to the rim, then the earlier one. Returns how much
+   * is still wrong.
+   */
+  private settle(
+    el: HTMLElement,
+    places: readonly Place[],
+    { most, least, step }: Letters,
+    taken: readonly Box[],
+    paper?: Box,
+    slides = false,
+  ): number {
+    if (this.lines(el).length === 0) return 0;
+    let best = { place: places[0], size: most, wrong: Infinity, less: 0, far: 0 };
+    for (let size = most; size > least - step / 2 && best.wrong > 0; size -= step) {
+      const tried = places.map(({ box: [l, t, r, b], up, side }) => {
+        this.put(el, { box: [l, t, r, b], up, side }, size);
+        const lines = this.lines(el);
+        const own = around(lines);
+        const far = slides ? freeNear(own, taken, innerWidth, innerHeight, false)[1] - own[1] : 0;
+        const place: Place = { box: [l, t + far, r, b + far], up, side };
+        let wrong = Math.max(0, own[3] - own[1] - (b - t) - 1) * (r - l);
+        let less = 0;
+        for (const q of lines) {
+          const line: Box = [q[0], q[1] + far, q[2], q[3] + far];
+          wrong += under(line, taken);
+          if (paper) less += under(line, [paper]);
+        }
+        return { place, size, wrong, less, far: Math.abs(far) };
+      });
+      tried.sort((x, y) => x.wrong - y.wrong || x.less - y.less || x.far - y.far);
+      if (tried[0].wrong < best.wrong) best = tried[0];
+    }
+    this.put(el, best.place, best.size);
+    return best.wrong;
+  }
+
+  private put(el: HTMLElement, { box: [l, t, r, b], up, side }: Place, size: number): void {
+    const { style, dataset } = el;
+    dataset.end = up ? 'low' : 'high';
+    dataset.side = side;
+    style.left = `${l - this.el.offsetLeft}px`;
+    style.top = `${t - this.el.offsetTop}px`;
+    style.width = `${r - l}px`;
+    style.height = `${Math.max(0, b - t)}px`;
+    style.setProperty('--word', `${size.toFixed(3)}px`);
+  }
+
+  /** The lines as they stand on the page, without the little movements they come and go with. */
+  private lines(el: HTMLElement): Box[] {
+    const x = this.el.offsetLeft + el.offsetLeft;
+    const y = this.el.offsetTop + el.offsetTop;
+    return ([...el.children] as HTMLElement[])
+      .filter(e => e.offsetHeight > 0)
+      .map(({ offsetLeft: l, offsetTop: t, offsetWidth: w, offsetHeight: tall }) => [
+        x + l,
+        y + t,
+        x + l + w,
+        y + t + tall,
+      ]);
   }
 }

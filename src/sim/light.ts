@@ -3,7 +3,7 @@ import { DIMMED, FIRELIGHT, LIGHTS, type LightKind } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
 import { LIGHT_RULE } from '../data/zombies.ts';
 import { castRay } from '../world/cast.ts';
-import { EDGE_OPAQUE, MAP, TILE } from '../world/grid.ts';
+import { Edge, EDGE_OPAQUE, MAP, TILE, type World } from '../world/grid.ts';
 import { hasSkill } from './bag.ts';
 import type { Sim } from './sim.ts';
 import { daylight } from './time.ts';
@@ -192,6 +192,20 @@ export function isIndoors(sim: Sim, x: number, y: number): boolean {
   const tx = Math.floor(x / TILE);
   const ty = Math.floor(y / TILE);
   return tx >= 0 && ty >= 0 && tx < MAP && ty < MAP && sim.world.building[ty * MAP + tx] !== 0;
+}
+
+/** Is there a room at this point, and not a single window in its walls? */
+export function isWindowless(w: World, x: number, y: number): boolean {
+  const id = w.room[Math.floor(y / TILE) * MAP + Math.floor(x / TILE)];
+  const r = id === 0 ? undefined : w.rooms.find(q => q.id === id);
+  if (!r) return false;
+  const glass = (kind: number): boolean =>
+    kind === Edge.Window || kind === Edge.WindowBroken || kind === Edge.Shop || kind === Edge.ShopBroken;
+  for (let i = r.x; i < r.x + r.w; i++)
+    if (glass(w.edgeN[r.y * MAP + i]) || glass(w.edgeN[(r.y + r.l) * MAP + i])) return false;
+  for (let j = r.y; j < r.y + r.l; j++)
+    if (glass(w.edgeW[j * MAP + r.x]) || glass(w.edgeW[j * MAP + r.x + r.w])) return false;
+  return true;
 }
 
 /** Is a window or open door letting the day in next to this point? */

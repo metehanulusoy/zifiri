@@ -210,12 +210,15 @@ describe('touch', () => {
     const { player } = p.sim.s;
     expect(press('weapon')[0]).toBe(Btn.Alt);
     player.slots[0] = { id: 'pistol', n: 1, mag: 3 };
+    player.slots[1] = { id: 'ammo9', n: 10 };
     expect(press('weapon')[0]).toBe(Btn.Reload);
     // Without anything in front of the player there is no context button.
     expect(press('context')[0]).toBe(0);
     player.focus = { kind: 'door', id: 1, x: 0, y: 0, label: 'act.open', arg: '', hold: 0 };
     expect(press('context')[0]).toBe(Btn.Interact);
     watchGame(p.sim, true);
+    // For a moment the buttons sleep, then they mean the new thing.
+    p.frames(40);
     expect(press('context')[0]).toBe(Btn.Fire);
     expect(press('weapon')[0]).toBe(Btn.Reload);
     expect(press('roll')).toEqual([0, [], ['pause']]);
@@ -223,7 +226,7 @@ describe('touch', () => {
     p.ctx.inVehicle = true;
     player.vehicle = 0;
     p.sim.s.vehicles[0] = { ...p.sim.s.vehicles[0], kind: 'truck' };
-    p.steps(1);
+    p.frames(40);
     expect(press('weapon')).toEqual([0, ['horn'], []]);
     // The handbrake is held.
     p.finger('down', 1, ...p.mid('roll'));

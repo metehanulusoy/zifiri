@@ -6,7 +6,7 @@ import { isFree } from './collide.ts';
 import { Who } from './gridmap.ts';
 import type { Sim, System } from './sim.ts';
 import { countAlive, OFFSCREEN, spawnZombie } from './spawn.ts';
-import { ZFlag, ZState } from './state.ts';
+import { ZFlag, ZState, type GameState } from './state.ts';
 import { isNight, Part, partOf, partProgress } from './time.ts';
 
 let nests: Spot[][] = [];
@@ -19,8 +19,8 @@ export function regionAt(sim: Sim, x: number, y: number): RegionKey | undefined 
   return REGION_KEYS[sim.world.region[Math.floor(y / TILE) * MAP + Math.floor(x / TILE)] - 1];
 }
 
-/** How many live in a quarter: as many as its danger says, times the crowds chosen for the mode of one's own. */
-function regionTotal({ s }: Sim, id: number): number {
+/** How many live in a quarter. The slider of the custom game counts by day as well. */
+export function regionTotal(s: GameState, id: number): number {
   const key = REGION_KEYS[id - 1];
   return key ? Math.round(POPULATION.byDanger[REGIONS[key].danger] * s.custom.count) : 0;
 }
@@ -79,20 +79,30 @@ function settleOne(sim: Sim, id: number, asleep: boolean): boolean {
   return false;
 }
 
-function wakeRegion(sim: Sim, id: number): void {
-  const r = sim.s.regions[id];
+function wakeRegion(sim: Sim, id: number, far: number): void {
+  const { s, world } = sim;
+  const full = isSmall(sim) ? 0.55 : 1;
+  let n = 1;
+  for (const a of world.areas) if (away(sim, a) < far) n += regionTotal(s, a.id);
+  const share = Math.min(full, (s.cap * POPULATION.most) / n);
+  // Only in a town the slider has filled up is the stage too small for all who live in reach. Then everybody who
+  // woke before gives back what is more than the same share.
+  if (share < full)
+    for (const [k, q] of s.regions.entries()) {
+      const shown = q.live ? livingIn(sim, k) : 0;
+      makeRoom(sim, Math.round(shown - (shown + q.asleep + q.awake) * share), k);
+    }
+  const r = s.regions[id];
   r.live = true;
-  // In a crowded town the last quarter finds room only for some of its people.
-  const room = (sim.s.cap - countAlive(sim)) / (r.asleep + r.awake);
-  const share = Math.min(isSmall(sim) ? 0.55 : 1, room);
-  const put = (n: number, asleep: boolean): void => {
-    for (let k = 0; k < Math.round(n * share); k++) settleOne(sim, id, asleep);
+  // Whoever is not shown, or finds no place beside a horde, is kept as a number.
+  const put = (n: number, asleep: boolean): number => {
+    const shown = Math.round(n * share);
+    let k = 0;
+    for (; k < shown && countAlive(sim) < s.cap; k++) settleOne(sim, id, asleep);
+    return n - k;
   };
-  put(r.asleep, true);
-  put(r.awake, false);
-  // Numbers of a living region are kept for the part that is not shown.
-  r.asleep -= Math.round(r.asleep * share);
-  r.awake -= Math.round(r.awake * share);
+  r.asleep = put(r.asleep, true);
+  r.awake = put(r.awake, false);
 }
 
 /** Takes somebody off the stage. From now on he is only counted in a quarter. */
@@ -133,7 +143,7 @@ export function nearestQuarter(sim: Sim, x: number, y: number, resting = false):
   return best;
 }
 
-const isQuarter = (sim: Sim, id: number): boolean => regionTotal(sim, id) > 0;
+const isQuarter = (sim: Sim, id: number): boolean => regionTotal(sim.s, id) > 0;
 
 /** Counts somebody in his own quarter, or in the nearest one if he has none. */
 function goHome(sim: Sim, i: number): void {
@@ -164,12 +174,17 @@ function foldStrays(sim: Sim, far: number, forgotten: number): void {
   }
 }
 
-/** A wave that finds the stage full goes first: strollers out of sight make room, the furthest ones before the others. */
-export function makeRoom(sim: Sim, want: number): number {
+/**
+ * A wave that finds the stage full goes first: strollers out of sight make room, the furthest ones before the
+ * others. With `id` only those of one quarter.
+ */
+export function makeRoom(sim: Sim, want: number, id = 0): number {
+  if (want <= 0) return 0;
   const { zombies: z, player: p } = sim.s;
   const d2 = (i: number): number => (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
   const list: number[] = [];
-  for (let i = 0; i < z.n; i++) if (isIdle(sim, i) && beyond(sim, z.x[i], z.y[i], OFFSCREEN)) list.push(i);
+  for (let i = 0; i < z.n; i++)
+    if ((id === 0 || z.region[i] === id) && isIdle(sim, i) && beyond(sim, z.x[i], z.y[i], OFFSCREEN)) list.push(i);
   list.sort((a, b) => d2(b) - d2(a) || a - b);
   const go = list.slice(0, want);
   for (const i of go) goHome(sim, i);
@@ -193,7 +208,7 @@ function refill(sim: Sim): void {
   for (let id = 1; id < s.regions.length; id++) {
     const r = s.regions[id];
     if (r.live) restRegion(sim, id, OFFSCREEN);
-    const total = regionTotal(sim, id);
+    const total = regionTotal(s, id);
     const missing = total - r.asleep - r.awake - livingIn(sim, id);
     if (missing > 0) r.asleep += Math.round(missing * POPULATION.refill);
     const n = Math.min(Math.round(total * 1.2), r.asleep + r.awake);
@@ -227,7 +242,7 @@ export const population: System = {
     for (const p of world.spots) if (p.kind === 'nest') nests[p.region]?.push(p);
     if (!fresh) return;
     for (let id = 1; id < s.regions.length; id++) {
-      const total = regionTotal(sim, id);
+      const total = regionTotal(s, id);
       s.regions[id].asleep = Math.round(total * POPULATION.asleep);
       s.regions[id].awake = total - s.regions[id].asleep;
     }
@@ -245,7 +260,7 @@ export const population: System = {
       const r = s.regions[a.id];
       if (!r) continue;
       const d = away(sim, a);
-      if (!r.live && d < range && r.asleep + r.awake > 0 && countAlive(sim) < s.cap) wakeRegion(sim, a.id);
+      if (!r.live && d < range && r.asleep + r.awake > 0 && countAlive(sim) < s.cap) wakeRegion(sim, a.id, far);
       else if (r.live && d > far) restRegion(sim, a.id, 500);
       if (
         r.live &&

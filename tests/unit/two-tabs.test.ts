@@ -33,12 +33,15 @@ describe('a game that is open in two tabs', () => {
     expect(old.keeper.lost).toBe(true);
     expect(fresh.keeper.lost).toBe(false);
     expect(await fresh.keeper.save(fresh.sim, () => '')).toBe(true);
+    run(fresh.sim, 300, {}, [clock]);
+    fresh.keeper.putAside(fresh.sim);
+    await settled();
 
     // The tab that was left behind is brought to the front, saves at dawn and is closed.
     expect(await old.keeper.save(old.sim, () => '')).toBe(false);
     old.keeper.putAside(old.sim);
     await settled();
-    expect(await tickOf(0)).toBe(1200);
+    expect(await tickOf(0)).toBe(1500);
   });
 
   it('has nothing to do with the games beside it', () => {
@@ -58,6 +61,7 @@ describe('a game that is open in two tabs', () => {
     const again = tab(0, 9);
     await saves.remove(0);
     expect(again.keeper.lost).toBe(true);
+    await settled();
     again.keeper.putAside(again.sim);
     await settled();
     expect(await saves.read(0)).toBeNull();

@@ -90,8 +90,10 @@ export class Steps {
     return borders[k] === 2;
   }
 
-  /** `crowd` holds the steps of others: cells they stand on are no way through. */
-  spread(sim: Sim, starts: readonly number[], crowd?: Uint8Array): void {
+  /**
+   * `crowd` holds the steps of others: cells they stand on are no way through. Nor are those where it is `hot`.
+   */
+  spread(sim: Sim, starts: readonly number[], crowd?: Uint8Array, hot?: (x: number, y: number) => boolean): void {
     const { at, from, queue, free, x0, y0 } = this;
     at.fill(NEVER);
     this.borders.fill(0);
@@ -114,7 +116,7 @@ export class Steps {
         const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
         if (nx < 0 || ny < 0 || nx >= SPAN || ny >= SPAN) continue;
         const j = ny * SPAN + nx;
-        if (at[j] <= d || free[j] === 0 || (crowd && crowd[j] <= 1)) continue;
+        if (at[j] <= d || free[j] === 0 || (crowd && crowd[j] <= 1) || hot?.(...this.centre(j))) continue;
         const crosses = (x + x0) >> 1 !== (nx + x0) >> 1 || (y + y0) >> 1 !== (ny + y0) >> 1;
         if (crosses && this.closed(sim, x, y, nx, ny)) continue;
         at[j] = d;

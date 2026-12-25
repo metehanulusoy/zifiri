@@ -1,6 +1,22 @@
+import { dcos, dsin } from '../core/dmath.ts';
 import { EDGE_BLOCKS, Edge, MAP, SUB, SUBS, TILE } from '../world/grid.ts';
 import { edgeBetween, edgeKind, edgeStops, solidStops, type WhoId } from './gridmap.ts';
 import type { Sim } from './sim.ts';
+
+/** On somebody's toes, or as close as this to where the pointer rests: there is no question about the direction. */
+const TOES = 6;
+const POINTED = 12;
+
+/** Cosine between where the player looks and where a thing lies: 1 straight ahead of him or under his pointer. */
+export function ahead(sim: Sim, x: number, y: number): number {
+  const { player: p } = sim.s;
+  const { ax, ay } = sim.input;
+  const dx = x - p.x;
+  const dy = y - p.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < TOES || (dx - ax) ** 2 + (dy - ay) ** 2 < POINTED * POINTED) return 1;
+  return (dx * dcos(p.angle) + dy * dsin(p.angle)) / d;
+}
 
 /** Everything the player builds is chest high: both sides can hit each other across it. Only the house is closed. */
 function closed(sim: Sim, key: number): boolean {

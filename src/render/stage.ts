@@ -16,7 +16,7 @@ import { Camera, TURNS } from './camera.ts';
 import { FLAG, rimmed } from './color.ts';
 import { BAYER, Compositor } from './composite.ts';
 import type { Surface } from './font.ts';
-import { Frame } from './frame.ts';
+import { Frame, type Hero } from './frame.ts';
 import { Blows } from './fx/blows.ts';
 import { Decals } from './fx/decals.ts';
 import { flames } from './fx/flames.ts';
@@ -26,6 +26,7 @@ import { Prints } from './fx/prints.ts';
 import { Effects } from './fx/react.ts';
 import { Vignette, Weather } from './fx/weather.ts';
 import { drawPlan, type Plan } from './ghost.ts';
+import type { Box } from './hud/edges.ts';
 import { blend, INK, paint } from './hud/ink.ts';
 import { LightMap } from './lightmap.ts';
 import { Lights } from './lights.ts';
@@ -53,6 +54,10 @@ export interface StageView {
   menu: { x: number; y: number } | null;
   /** Shown when a stick aims instead of a mouse. */
   aim: AimDots | null;
+  /** Parts of the picture that words cover. */
+  taken?: readonly Box[];
+  /** A page lies over the picture. */
+  covered?: boolean;
   /** How strongly a burning quarter colours the sky, 0..1. */
   fire: number;
 }
@@ -61,17 +66,6 @@ export interface StageView {
 export class Stock {
   readonly lib = new Library();
   readonly horde = new Horde(new Dead());
-}
-
-/** The player, on a little picture of his own that glides between the pixels of the big one. */
-interface Hero {
-  px: Uint32Array;
-  w: number;
-  h: number;
-  /** Place on the visible picture in fractions of a pixel. */
-  x: number;
-  y: number;
-  shown: boolean;
 }
 
 const HERO = { left: 40, right: 52, up: 62, down: 30 } as const;
@@ -90,7 +84,7 @@ const SHARE = [1, 0.7, 0.45] as const;
 export class Stage {
   readonly cam = new Camera();
   readonly out: Surface = { w: 0, h: 0, px: new Uint32Array(0) };
-  readonly hero: Hero = { px: new Uint32Array(0), w: 0, h: 0, x: 0, y: 0, shown: false };
+  readonly hero: Hero = { px: new Uint32Array(0), w: 0, h: 0, x: 0, y: 0, shown: false, body: null };
   readonly sim: Sim;
   readonly fx: Effects;
   readonly horde: Horde;
@@ -112,7 +106,7 @@ export class Stage {
   private readonly life: Life;
   private readonly weather = new Weather();
   private readonly vignette = new Vignette();
-  private readonly signs = new Signs();
+  readonly signs = new Signs();
   /** How far each roof has dissolved, 0..16. */
   private readonly fade = new Uint8Array(256);
   private readonly open = new Float32Array(256);
@@ -237,7 +231,7 @@ export class Stage {
     const y = own.py + (own.y - own.py) * alpha;
     // First the side, then the corner of the picture: the other way round one frame looks past the player.
     this.approach(dt);
-    if (v.menu) cam.follow(v.menu.x, v.menu.y, 0, 0, dt, true);
+    if (v.menu) cam.beside(v.menu.x, v.menu.y, dt);
     else cam.follow(x, y, v.leadX, v.leadY, dt, calm);
 
     const { flares } = this.lights;
@@ -289,12 +283,18 @@ export class Stage {
     this.weather.draw(frame, cam, this.sky, out.px, this.time);
     if (v.menu) curtain(out);
     else {
-      if (v.plan) drawPlan(out, cam, this.lib, sim.world, v.plan, v.text);
+      const { body } = this.hero;
+      // The figure is laid over the picture afterwards, and over any words that stand under it.
+      let taken = body ? [...(v.taken ?? []), body] : (v.taken ?? []);
+      if (v.plan) taken = [...taken, drawPlan(out, cam, this.lib, sim.world, v.plan, v.text, taken)];
       this.signs.draw(sim, cam, frame, this.fx, out, {
         key: v.key,
         scale: v.text,
         noiseRing: cfg.noiseRing,
         aim: v.aim,
+        taken,
+        body,
+        covered: v.covered === true,
       });
     }
     closeIn(out, this.vignette, s);
@@ -347,7 +347,7 @@ export class Stage {
   private figure(v: StageView, x: number, y: number, dt: number, car: Vehicle | null): void {
     const { hero, cam, frame, folk, sim, out, tmp } = this;
     const { player: p } = sim.s;
-    hero.shown = false;
+    Object.assign(hero, { shown: false, body: null });
     if (v.menu) return;
     let sprite: Sprite;
     let pal: Uint32Array;
@@ -417,6 +417,8 @@ export class Stage {
     }
     hero.x = x0 + (ex - hx) - cam.fracX;
     hero.y = y0 + (ey - hy) - cam.fracY;
+    const [left, top] = [hx + sprite.ox, hy + sprite.oy - lift];
+    hero.body = car ? null : [left, top, left + sprite.w, top + sprite.h];
     hero.shown = true;
   }
 

@@ -45,6 +45,32 @@ describe('narrow places', () => {
     expect(sim.s.zombies.y[0]).toBeGreaterThan((ROW + 2) * TILE);
   });
 
+  it('goes the long way round instead of through a gap no body fits through', () => {
+    const west = ROW * 2 * SUBS + GAP * 2;
+    const narrow: ((w: World) => void)[] = [
+      // A crate in one half of the gap, and beside the other half the end of a wall.
+      w => {
+        w.solid[west] = 1;
+        setEdge(w, GAP + 1, ROW, Side.W, Edge.Wall);
+      },
+      // Two crates corner to corner, one on either side.
+      w => {
+        w.solid[west] = w.solid[west + 1 - SUBS] = 1;
+      },
+    ];
+    for (const block of narrow) {
+      const w = divided();
+      block(w);
+      const field = march(w, GAP, ROW - 2, []).flow.base;
+      // It is still better than no way at all.
+      expect(field.at(GAP, ROW - 1)).toBeLessThan(FAR);
+      setEdge(w, GAP + 12, ROW, Side.N, Edge.None);
+      const sim = march(w, GAP + 0.5, ROW - 2, ['walker', 'walker', 'runner']);
+      run(sim, 60 * 25, {}, SYSTEMS);
+      for (let i = 0; i < 3; i++) expect(sim.s.zombies.y[i]).toBeGreaterThan((ROW + 2) * TILE);
+    }
+  });
+
   it('knows a way out for somebody who was pushed beside a piece of furniture', () => {
     const w = testWorld();
     // Nobody plans to stand where a bed takes half of the tile, but there is room for a body.

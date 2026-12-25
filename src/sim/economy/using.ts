@@ -12,6 +12,7 @@ import type { Sim } from '../sim.ts';
 import type { Action, Patch, Stack } from '../state.ts';
 import { begin } from './acts.ts';
 import { handOver, inFront } from './drops.ts';
+import { armedSlot, rearm, select } from './hand.ts';
 import { ITEM_IDS, itemIndex } from './ids.ts';
 import { fitOn } from './smith.ts';
 import { isUsedTorch, moveStack } from './slots.ts';
@@ -64,10 +65,12 @@ export function useSlot(sim: Sim, i: number): void {
       else setDown(sim, i, 'candle');
       return;
     case 'mod':
-      fitOn(sim, p.hot, i);
+      fitOn(sim, i === p.hot ? armedSlot(s) : p.hot, i);
+      if (!p.slots[i]) rearm(s, i);
       return;
     case 'gear':
       wear(sim, i, stack.id);
+      if (!p.slots[i]) rearm(s, i);
       return;
     default:
       say(sim, `why.use.${def.group === 'quest' ? stack.id : def.group}`);
@@ -77,15 +80,17 @@ export function useSlot(sim: Sim, i: number): void {
 function takeInHand(sim: Sim, i: number): void {
   const { player: p } = sim.s;
   p.reload = 0;
-  if (i < BAG.hot) p.hot = i;
+  if (i < BAG.hot) select(sim.s, i);
   else moveStack(p.slots, i, p.slots, p.hot);
 }
 
-function spend(sim: Sim, i: number): void {
+/** One less in the slot. What was held for it is done, or gone: the weapon comes back into the hand. */
+function spend(sim: Sim, i: number, done = false): void {
   const { slots } = sim.s.player;
   const stack = slots[i]!;
   stack.n--;
   if (stack.n <= 0) slots[i] = null;
+  if (done || !slots[i]) rearm(sim.s, i);
 }
 
 /** Lights the torch or puts it out. It stays in its slot while it burns, so the slot also puts it out. */
@@ -168,7 +173,7 @@ export function finishUse(sim: Sim, a: Action): void {
   const i = p.slots[a.slot]?.id === id ? a.slot : p.slots.findIndex(q => q?.id === id);
   if (i < 0) return;
   const def = ITEMS[id];
-  spend(sim, i);
+  spend(sim, i, true);
   if (def.heal) {
     const before = p.hp;
     p.hp = Math.min(maxHealth(s), p.hp + def.heal);

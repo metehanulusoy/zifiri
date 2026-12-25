@@ -6,6 +6,7 @@ import { deathKeys } from '../../sim/quest/death.ts';
 import { epilogue } from '../../sim/quest/endings.ts';
 import type { GameState } from '../../sim/state.ts';
 import { isRed } from '../../sim/time.ts';
+import { nightsHeld } from '../../sim/waves.ts';
 import { notice, noticeBoard } from '../art/board.ts';
 import { panel } from '../art/panel.ts';
 import { button, h } from '../dom.ts';
@@ -94,6 +95,9 @@ function ledger(s: GameState): HTMLElement {
   );
 }
 
+/** For none and for one night. */
+const LASTED = ['ui.result.lost.first', 'ui.result.lost.one'];
+
 /** What happened, in a few sentences: the ending with everybody in it, or what stopped a single life. */
 function story(s: GameState): HTMLElement {
   if (s.over === 'won')
@@ -110,22 +114,16 @@ function story(s: GameState): HTMLElement {
         ),
       ),
     );
-  const nights = s.report.length;
+  const nights = s.mode === 'endless' ? nightsHeld(s) : s.report.length;
   const best = s.mode === 'endless' && nights > 0 && nights >= records.nights;
   return h(
     'article',
     'sheet',
     h('h2', 't1', t('ui.result.lost')),
-    h('p', 'sheet-text', t(nights === 0 ? 'ui.result.lost.first' : 'ui.result.lost.d', { n: nights })),
+    h('p', 'sheet-text', t(LASTED[nights] ?? 'ui.result.lost.d', { n: nights })),
     h('p', 'sheet-text', t(deathKeys(causeOf(s)).text)),
     s.mode === 'endless' &&
-      h(
-        'p',
-        'sheet-text',
-        sign('star'),
-        ' ',
-        best ? t('ui.result.best') : t('ui.result.bestIs', { n: records.nights }),
-      ),
+      h('p', 'sheet-text', sign('star'), ' ', best ? t('ui.result.best') : t('ui.record', { n: records.nights })),
   );
 }
 

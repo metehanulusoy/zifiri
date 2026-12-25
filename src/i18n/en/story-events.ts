@@ -7,11 +7,11 @@ export const events: Record<keyof typeof reference, string> = {
   'event.way.w': 'the west',
 
   'event.board': 'Jobs of the day',
-  'event.board.d': 'Three jobs every morning. Good until dusk, and the pay is already lying there.',
+  'event.board.d': 'Three jobs every morning: go to the flag and what lies there is yours. Until dusk.',
   'event.board.none': 'The board is empty. Wait for morning.',
   'event.job': 'Job of the day',
-  'event.job.warn': 'Three new jobs on the board, good until dusk.',
-  'event.job.line': '{region}: {n} {item}',
+  'event.job.warn': 'Three flags on the map: go there, take it, keep it. Until dusk.',
+  'event.job.line': '{region}: fetch {n} {item}',
   'event.job.done': 'Job done. {n} {item} in your bag.',
   'event.job.over': "Dusk. The day's jobs are off the board.",
   'event.do.job': 'Take the stash',
@@ -27,7 +27,7 @@ export const events: Record<keyof typeof reference, string> = {
   'event.aid': 'Aid drop',
   'event.aid.d':
     'It comes down on a parachute and marks its place with smoke. You are not the only one who can see smoke.',
-  'event.aid.warn': 'A plane flew over, low. There is a parachute opening: {region}.',
+  'event.aid.warn': 'A plane flew over, low, and dropped a crate. Look here: {region}.',
   'event.aid.land': 'The box is down. The horde can see that smoke too.',
   'event.aid.done': 'You have what was in the box. Now get away from it.',
   'event.do.aid': 'Open the box',

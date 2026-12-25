@@ -89,6 +89,29 @@ describe('fog', () => {
     expect(half).toBeGreaterThan(full * 1.5);
   });
 
+  it('has billows at night, and is grey rather than blue', () => {
+    const { px, w, h } = picture({ sky: 'fog', t: NIGHT, far: 0 }, false).out;
+    const blocks: number[] = [];
+    const sum = [0, 0, 0];
+    // Only what lies so far to both sides that nothing but fog is left of it.
+    for (let y = 0; y + 12 <= h; y += 12)
+      for (let x = 0; x + 12 <= w; x += 12) {
+        if (Math.abs(x + 6 - w / 2) < 180) continue;
+        let light = 0;
+        for (let k = 0; k < 144; k++) {
+          const c = px[(y + ((k / 12) | 0)) * w + x + (k % 12)];
+          [0, 8, 16].forEach((shift, i) => {
+            sum[i] += (c >> shift) & 255;
+            light += ((c >> shift) & 255) / 432;
+          });
+        }
+        blocks.push(light);
+      }
+    blocks.sort((a, b) => a - b);
+    expect(blocks[Math.floor(blocks.length * 0.9)] - blocks[Math.floor(blocks.length * 0.1)]).toBeGreaterThan(9);
+    expect(sum[2] / (sum[0] + sum[1])).toBeLessThan(0.82);
+  });
+
   it('takes nothing away in clear weather and next to nothing in snow or a storm', () => {
     for (const sky of ['storm', 'snow'] as const)
       expect(contrast({ sky, t: NOON, far: 100 })).toBeGreaterThan(

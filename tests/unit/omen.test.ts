@@ -136,6 +136,23 @@ describe('the Shepherd in the ninth night', () => {
     expect(watch(lit, 170).went - since).toBeLessThan(1);
   });
 
+  it('looks for another place when a lamp shines on the first one', () => {
+    const dark = night();
+    watch(dark, 170, stands);
+    const first = { ...omenOf(dark)! };
+    const lit = night();
+    place(lit, 'projector', Math.floor(first.x / TILE) - 6, Math.floor(first.y / TILE), 0, {
+      powered: true,
+      angle: 0,
+    });
+    watch(lit, 170, stands);
+    const at = { ...omenOf(lit)! };
+    expect(at).not.toMatchObject({ x: first.x, y: first.y });
+    expect(lightSeen(lit, at.x, at.y)).toBeLessThan(LIGHT_RULE.dark);
+    const since = nightTime(lit.s);
+    expect(watch(lit, 170).went - since).toBeGreaterThan(8.5);
+  });
+
   it('is in the picture while he stands there', () => {
     const sim = night();
     const { player: p } = sim.s;

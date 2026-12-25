@@ -2,7 +2,7 @@ import type { AimContext } from '../app/contracts.ts';
 import type { InputFrame } from '../sim/input.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Actions } from './actions.ts';
-import { assistFrame, nearestTarget } from './assist.ts';
+import { assistFrame, nearestTarget, pointedAt } from './assist.ts';
 import { length, screenToWorld, type Vec } from './math.ts';
 import type { Mouse } from './mouse.ts';
 import type { Pads } from './pads.ts';
@@ -31,6 +31,8 @@ export class Body {
   private readonly mouse: Mouse;
   private readonly steer = new Steer();
   private went = false;
+  /** Number of the zombie under the pointer, -1 for none. */
+  private held = -1;
 
   constructor(actions: Actions, thumbs: Thumbs, pads: Pads, mouse: Mouse) {
     this.actions = actions;
@@ -87,7 +89,12 @@ export class Body {
       return;
     }
     if (this.byMouse && mouse.seen) {
-      steer.point((mouse.x - ctx.px) / ctx.scale, (mouse.y - ctx.py) / ctx.scale, ctx.angle);
+      const x = (mouse.x - ctx.px) / ctx.scale;
+      const y = (mouse.y - ctx.py) / ctx.scale;
+      steer.point(x, y, ctx.angle);
+      const { sim } = this;
+      this.held = sim && !this.placing && !ctx.inVehicle ? pointedAt(sim, x, y, ctx.angle, this.held) : -1;
+      if (this.held >= 0) steer.aimAt(sim!, this.held);
       return;
     }
     const { x, y } = this.pads.aim;

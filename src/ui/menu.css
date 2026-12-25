@@ -47,16 +47,15 @@
 .go-line {
   color: var(--cream);
 }
-/* The start page rules over every canvas on the stage by its id, and only an important rule hides one of them. */
 .lever .on,
 .lit .lever .off {
-  display: none !important;
+  display: none;
 }
 .lit .lever .on {
-  display: block !important;
+  display: block;
 }
 .menu-note {
-  max-width: calc(210 * var(--px));
+  max-width: calc(210 * var(--px) * var(--g));
   padding: 0 calc(2 * var(--px));
   /* On a phone the words lie right over the sign of the fire station. */
   background: rgb(20 18 30 / 0.6);
@@ -112,7 +111,15 @@
 }
 
 @media (min-aspect-ratio: 1/1) and (min-height: 481px) {
+  .twice {
+    row-gap: calc(3 * var(--px));
+    padding-bottom: calc(5 * var(--px));
+  }
+  .twice .menu-note {
+    max-width: calc(400 * var(--px));
+  }
   .twice .signs {
+    justify-self: start;
     grid-template-columns: 1fr 1fr;
     column-gap: calc(8 * var(--px));
   }
@@ -154,10 +161,18 @@
 }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   .menu {
-    grid-template: 'head signs' auto 'go signs' auto 'note signs' 1fr / auto auto;
+    grid-template: 'head signs' auto 'go signs' auto 'note note' auto / minmax(0, auto) auto;
     align-content: start;
-    column-gap: calc(18 * var(--px));
+    gap: calc(2 * var(--px)) clamp(6 * var(--px), 9vw - 40px, 18 * var(--px));
     padding-left: calc(var(--safe-l) + 12 * var(--px));
+    padding-bottom: calc(var(--safe-b) + 2 * var(--px));
+  }
+  .go {
+    min-width: min(calc(190 * var(--px)), 46vw);
+    padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(4 * var(--px)) calc(10 * var(--px));
+  }
+  .dirsign {
+    min-width: 0;
   }
   .menu-head {
     grid-area: head;
@@ -165,12 +180,16 @@
   .menu-go {
     grid-area: go;
   }
+  /* The version stands in the corner beside it. */
   .menu-note {
     grid-area: note;
+    max-width: calc(100vw - 114 * var(--px));
   }
+  /* Language stands in the corner above. */
   .signs {
     grid-area: signs;
-    align-self: center;
+    align-self: start;
+    margin-top: calc(var(--safe-t) + var(--tap) + 6 * var(--px));
   }
   .menu-sub {
     font-size: calc(10 * var(--fp));

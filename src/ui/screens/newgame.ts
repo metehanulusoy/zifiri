@@ -7,6 +7,7 @@ import { button, fill, h, only } from '../dom.ts';
 import { parseSeed, percent, seedText } from '../format.ts';
 import { caps, closeButton, screen, sign } from '../parts/bits.ts';
 import { setTick, slider, tick, tickGroup } from '../parts/choice.ts';
+import { records } from '../records.ts';
 import type { MakeScreen } from '../types.ts';
 import { chooseSlot, dailyDone, dailySeed, linkedSeed, markDaily, randomSeed, SLOTS, startNew } from './start.ts';
 
@@ -33,10 +34,15 @@ export const makeNewGame: MakeScreen = (ui, data) => {
   const today = dailySeed(new Date());
   const listed = (): Promise<(SaveInfo | null)[]> => ui.app.saves.list().catch(() => []);
 
+  const record = records.nights > 0 ? ` ${t('ui.record', { n: records.nights })}` : '';
   const modes = tickGroup(
     'mode',
     t('ui.new.mode'),
-    MODES.map(id => ({ id, label: t('ui.mode.' + id), text: t(`ui.mode.${id}.d`) })),
+    MODES.map(id => ({
+      id,
+      label: t('ui.mode.' + id),
+      text: t(`ui.mode.${id}.d`) + (id === 'endless' ? record : ''),
+    })),
     mode,
     id => {
       mode = id;
@@ -139,7 +145,7 @@ export const makeNewGame: MakeScreen = (ui, data) => {
     ui.closeAll();
   };
 
-  const levelBox = h('fieldset', 'form-part', h('legend', 'form-label', t('ui.new.diff')), levels.el);
+  const levelBox = h('fieldset', 'form-part form-levels', h('legend', 'form-label', t('ui.new.diff')), levels.el);
   const drawPlaces = (): void => {
     fill(
       places,
@@ -200,10 +206,10 @@ export const makeNewGame: MakeScreen = (ui, data) => {
         h(
           'div',
           { class: 'form-body scroll', data: { scroll: '' } },
-          h('fieldset', 'form-part', h('legend', 'form-label', t('ui.new.mode')), modes.el),
+          h('fieldset', 'form-part form-modes', h('legend', 'form-label', t('ui.new.mode')), modes.el),
           levelBox,
           h('div', 'form-part', rules, life, seedRow),
-          h('div', 'form-part', h('p', 'form-label', t('ui.new.place')), places),
+          h('div', 'form-part form-places', h('p', 'form-label', t('ui.new.place')), places),
         ),
         h('footer', 'form-foot', warn, go),
       ),

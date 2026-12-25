@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { BAG, ITEMS, MATERIALS, type Cost, type ItemId } from '../../src/data/items.ts';
 import { NOISE } from '../../src/data/player.ts';
 import { BUILD, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
+import { planned, shapeOf } from '../../src/render/actors/things.ts';
 import { countIn, makeStack } from '../../src/sim/bag.ts';
 import { build, canBuild, costOf, refundOf, siteOf } from '../../src/sim/build.ts';
 import { Cause, Ev } from '../../src/sim/bus.ts';
+import { doors } from '../../src/sim/doors.ts';
 import { benchLevel } from '../../src/sim/economy/places.ts';
 import { edgeStops, TILES, Who } from '../../src/sim/gridmap.ts';
 import { hurtPlayer } from '../../src/sim/hurt.ts';
@@ -13,9 +15,10 @@ import { interact } from '../../src/sim/interact.ts';
 import { items } from '../../src/sim/items.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import type { Person } from '../../src/sim/state.ts';
+import { ZState, type Person } from '../../src/sim/state.ts';
 import { Ground, MAP, TILE } from '../../src/world/grid.ts';
 import { HOUSE, place, run, testSim } from '../helpers.ts';
+import { SECOND } from './story-kit.ts';
 
 const LIST = [interact, items, build];
 
@@ -76,6 +79,32 @@ describe('where things may stand', () => {
     expect(canBuild(sim, 'spikes', 101, 108, 0)).toBe('why.water');
     at(sim, 91, 110);
     expect(canBuild(sim, 'spikes', 90, 110, 0)).toBe('why.blocked');
+  });
+
+  it('gives everything back to somebody who changes his mind at once', () => {
+    const sim = game(RICH);
+    const { s } = sim;
+    run(sim, 1, { cmds: [{ type: 'build', kind: 'barricade', x: 103, y: 109, rot: 0 }] }, LIST);
+    run(sim, SECOND * 4, {}, LIST);
+    const wall = s.structures.find(st => st?.kind === 'barricade')!;
+    const { wood } = costOf(s, 'barricade');
+    expect(refundOf(s, wall)).toEqual({ wood });
+    // A damaged one is worth less all the same.
+    wall.hp /= 2;
+    expect(refundOf(s, wall).wood).toBe(wood! / 2);
+    wall.hp *= 2;
+    s.tick += BUILD.fresh * SECOND;
+    expect(refundOf(s, wall)).toEqual({ wood: Math.round(wood! * BUILD.refund) });
+  });
+
+  it('shows as many points in a pit as it has falls left', () => {
+    const sim = game(RICH);
+    place(sim, 'spikes', 105, 108);
+    const pit = sim.s.structures.at(-1)!;
+    const shown = shapeOf(pit).name;
+    expect(shown).toBe(shapeOf(planned('spikes', 105, 108, 0)).name);
+    pit.hp -= 1;
+    expect(shapeOf(pit).name).not.toBe(shown);
   });
 
   it('knows indoors from outdoors, home from abroad and does not build through a wall', () => {
@@ -221,6 +250,32 @@ describe('repair', () => {
     expect(8 - has(sim, 'wood')).toBeLessThanOrEqual(4);
     expect(6 - has(sim, 'metal')).toBeGreaterThanOrEqual(2);
     expect(6 - has(sim, 'metal')).toBeLessThanOrEqual(3);
+  });
+
+  it('says what is missing while they hammer at the wall, and never offers to jump into them', () => {
+    const systems = [interact, build, doors];
+    const sim = testSim({}, systems);
+    const { player: p } = sim.s;
+    p.slots.fill(null);
+    // Out on the meadow, with nothing else to do near by.
+    Object.assign(p, { x: 118.5 * TILE, y: 120 * TILE + 12, angle: -Math.PI / 2 });
+    const st = place(sim, 'barricade', 118, 120, 0, { hp: 120 });
+    const look = (): string | undefined => {
+      run(sim, 6, { ax: 0, ay: -40 }, systems);
+      return p.focus?.label;
+    };
+    expect(look()).toBe('act.climb');
+    const i = spawnZombie(sim, p.x, p.y - 26, 'walker', ZState.Attack);
+    expect(look()).toBe('do.short');
+    expect(p.focus).toMatchObject({ arg: '@item.wood', hold: 0 });
+    run(sim, 3, { buttons: Btn.Interact, ax: 0, ay: -40 }, systems);
+    expect(sim.s.news.at(-1)?.key).toBe('why.material');
+    expect(p.mode).toBe('free');
+    // Whole again there is nothing to say, but the way over it stays shut.
+    st.hp = 300;
+    expect(look()).toBe(undefined);
+    sim.s.zombies.alive[i] = 0;
+    expect(look()).toBe('act.climb');
   });
 
   it('is never free: many small repairs cost as much as one big one', () => {

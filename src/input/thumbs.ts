@@ -1,8 +1,9 @@
 import type { ActionId } from '../app/settings.ts';
 import type { Actions } from './actions.ts';
-import type { ButtonId, TouchLayout } from './layout.ts';
+import type { ButtonId, Rect, TouchLayout } from './layout.ts';
 import { newScene, type Mode, type Scene } from './scene.ts';
 import { Touch, type TouchListener } from './touch.ts';
+import { SETTLE_MS } from './tuning.ts';
 
 export interface ThumbHost {
   readonly actions: Actions;
@@ -42,6 +43,12 @@ export class Thumbs implements TouchListener {
   private readonly host: ThumbHost;
   /** What each button meant when it went down; it means the same when it comes up. */
   private readonly told = new Map<ButtonId, ActionId>();
+  /** What the hands were for a moment ago, and since when they are for something else. */
+  private before: Mode = 'foot';
+  private since = -Infinity;
+  /** Where the button with the words stood, and until when. */
+  private readonly offer: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  private offered = -Infinity;
 
   constructor(layout: TouchLayout, host: ThumbHost) {
     this.host = host;
@@ -54,6 +61,16 @@ export class Thumbs implements TouchListener {
     this.told.clear();
   }
 
+  /** Once per frame, after the scene has been read. */
+  watch(): void {
+    const now = this.host.now();
+    if (this.scene.mode !== this.before) this.since = now;
+    this.before = this.scene.mode;
+    if (!this.isShown('context')) return;
+    this.offered = now;
+    Object.assign(this.offer, this.touch.layout.spots.context);
+  }
+
   isShown(id: ButtonId): boolean {
     const { mode, offers, hasLamp } = this.scene;
     if (id === 'context' && !offers) return false;
@@ -63,14 +80,16 @@ export class Thumbs implements TouchListener {
 
   /** The action behind a button. */
   meaning(id: ButtonId): ActionId | null {
-    const { mode, gun } = this.scene;
+    const { mode, gun, push, uses } = this.scene;
     switch (id) {
       case 'camera':
         return null;
       case 'context':
         return mode === 'place' ? 'fire' : 'interact';
       case 'weapon':
-        return mode === 'drive' ? 'horn' : mode === 'place' || gun ? 'reload' : 'alt';
+        if (mode === 'drive') return 'horn';
+        if (mode === 'place' || (gun && !push)) return 'reload';
+        return uses && !push ? 'fire' : 'alt';
       case 'roll':
         return mode === 'place' ? 'pause' : 'roll';
       case 'switches':
@@ -82,7 +101,8 @@ export class Thumbs implements TouchListener {
 
   pressButton(id: ButtonId): void {
     const a = this.meaning(id);
-    if (!a) return;
+    // The last plank is on the wall, and the thumb on its way to "no" would roll. For a moment nothing counts.
+    if (!a || this.host.now() - this.since < SETTLE_MS) return;
     const { actions } = this.host;
     this.host.rumble(0, 0.25, 12);
     // There is no holding and aiming with the same thumb, so on glass sneaking is always switched.
@@ -108,7 +128,14 @@ export class Thumbs implements TouchListener {
   strikeAt(x: number, y: number, sure: boolean): void {
     const { mode } = this.scene;
     if (mode === 'sleep') this.poke('interact');
-    else this.ask(false, x, y, sure);
+    else if (!this.wasOffered(x, y)) this.ask(false, x, y, sure);
+  }
+
+  /** Has the button with the words just gone from here? Then the tap was meant for it and is no blow. */
+  private wasOffered(x: number, y: number): boolean {
+    const { offer: r } = this;
+    if (this.isShown('context') || this.host.now() - this.offered > SETTLE_MS) return false;
+    return x > r.x - 8 && x < r.x + r.w + 8 && y > r.y - 8 && y < r.y + r.h + 8;
   }
 
   flick(x: number, y: number): void {

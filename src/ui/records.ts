@@ -1,6 +1,7 @@
 import { ACHIEVEMENT_IDS, type AchievementId } from '../data/achievements.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { GameState } from '../sim/state.ts';
+import { nightsHeld } from '../sim/waves.ts';
 
 const KEY = 'zifiri.records';
 
@@ -72,7 +73,7 @@ export class Records {
 
   private take(s: GameState): void {
     const { now } = this;
-    const nights = s.mode === 'endless' ? s.day - 1 : 0;
+    const nights = s.mode === 'endless' ? nightsHeld(s) : 0;
     const kills = Math.floor(s.player.stats.kills ?? 0);
     const next = together(now, { nights, kills, done: s.achievements as AchievementId[] });
     if (next.nights === now.nights && next.done.length === now.done.length) return;

@@ -40,6 +40,8 @@ export const POPULATION = {
   refill: 0.6,
   /** Regions further than this from the player only exist as numbers. */
   liveRange: 900,
+  /** Share of the places on the stage that all regions in reach may fill together; the rest is left for a wave. */
+  most: 0.75,
   /**
    * Whoever belongs to no quarter and has not seen the player for so many seconds joins one. Newcomers begin at 99,
    * so a group that was sent somewhere has time to get there and to wait a while.

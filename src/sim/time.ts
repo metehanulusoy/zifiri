@@ -72,6 +72,12 @@ export function clockText(s: GameState): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+/** What the clock will say so many seconds from now, empty when the day is over by then. */
+export function clockIn(s: GameState, seconds: number): string {
+  const t = s.t + seconds * TICKS;
+  return t < dayLength(s) ? clockText({ ...s, t }) : '';
+}
+
 /** Red nights come on days 3, 6 and 9, later on every third day. */
 export function isRed(day: number): boolean {
   return day !== DAY.storyDays && day % ENDLESS.redEvery === 0;

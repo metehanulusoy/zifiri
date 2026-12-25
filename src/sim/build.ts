@@ -10,13 +10,14 @@ import { acting, advance, begin } from './economy/acts.ts';
 import { handOver, layDown } from './economy/drops.ts';
 import { distance2, midX, midY, reaches, structure } from './economy/places.ts';
 import { canBuild, costOf, siteMiddle, WALLS } from './economy/site.ts';
-import { cropOf, handBack, lacksFor, mend, raise, refundOf, repairRate } from './economy/works.ts';
+import { cropOf, handBack, lacksFor, mend, noteBuilt, raise, refundOf, repairRate } from './economy/works.ts';
 import { edgeStructure, TILES } from './gridmap.ts';
 import { KIND_LIST, removeStructure } from './hurt.ts';
+import { isBeset } from './near.ts';
 import { From, makeNoise } from './noise.ts';
 import { say } from './say.ts';
 import type { Deed, Sim, System } from './sim.ts';
-import type { GameState, Structure } from './state.ts';
+import type { Focus, GameState, Structure } from './state.ts';
 import { DT } from './time.ts';
 
 export { canBuild, costOf, refundOf };
@@ -58,7 +59,7 @@ function finishBuilding(sim: Sim, id: number): void {
     removeStructure(sim, old, false);
     handBack(sim, back, sim.s.player.x, sim.s.player.y);
   }
-  raise(sim, kind, x, y, rot);
+  noteBuilt(s, raise(sim, kind, x, y, rot));
 }
 
 /** What the next level of a structure is and what it costs, or null when there is none. */
@@ -124,26 +125,35 @@ function atHand(sim: Sim, id: number): Structure | null {
   return null;
 }
 
-/** The damaged structure next to the player for which he has the material, walls first. */
-function damaged(sim: Sim, reach: number): Structure | null {
+/** The nearest damaged structure of a certain sort that the player can reach. */
+function damaged(sim: Sim, reach: number, fits: (st: Structure) => boolean): Structure | null {
   const { s } = sim;
   let best: Structure | null = null;
   let score = reach * reach;
   for (const st of s.structures) {
     if (!st || st.hp > STRUCTURES[st.kind].hp - 0.5) continue;
     const d2 = distance2(s, st);
-    if (d2 > score || !reaches(sim, st, reach) || lacksFor(s, st)) continue;
+    if (d2 > score || !reaches(sim, st, reach) || !fits(st)) continue;
     score = d2;
     best = st;
   }
   return best;
 }
 
+/** While they are hammering at a wall it matters to know why nothing can be done about it. */
+function short(sim: Sim, reach: number): (Focus & { rank: number }) | null {
+  const { s } = sim;
+  const st = damaged(sim, reach, q => STRUCTURES[q.kind].place === 'edge' && isBeset(s, midX(q), midY(q)));
+  if (!st) return null;
+  const arg = `@item.${lacksFor(s, st)}`;
+  return { kind: 'structure', id: st.id, x: midX(st), y: midY(st), label: 'do.short', arg, hold: 0, rank: 5 };
+}
+
 const mending: Deed = {
   kind: 'structure',
   find(sim, _x, _y, reach) {
-    const st = damaged(sim, reach);
-    if (!st) return null;
+    const st = damaged(sim, reach, q => !lacksFor(sim.s, q));
+    if (!st) return short(sim, reach);
     const { hp, place } = STRUCTURES[st.kind];
     // At a wall there is nothing else to do; a slightly scratched chest is opened rather than mended.
     const first = place === 'edge' || st.hp < hp * WORK.broken;
@@ -177,6 +187,10 @@ const mending: Deed = {
   done(sim, id) {
     const st = structure(sim.s, id);
     if (!st) return;
+    if (lacksFor(sim.s, st)) {
+      say(sim, 'why.material');
+      return;
+    }
     if (st.hp > STRUCTURES[st.kind].hp * 0.99) st.hp = STRUCTURES[st.kind].hp;
     sim.grid.version++;
     sim.bus.emit(Ev.Repaired, midX(st), midY(st), id);

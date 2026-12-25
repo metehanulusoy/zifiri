@@ -35,6 +35,8 @@ export interface StructureDef {
   /** Seconds of hammering. */
   time: number;
   indoor: 'any' | 'only' | 'never';
+  /** One of them is enough for a house: after it stands the hands are free again. */
+  single: boolean;
 }
 
 const s = (place: 'edge' | 'tile', hp: number, cost: Cost, more: Partial<StructureDef> = {}): StructureDef => ({
@@ -46,6 +48,7 @@ const s = (place: 'edge' | 'tile', hp: number, cost: Cost, more: Partial<Structu
   solid: place === 'tile',
   time: 1.2,
   indoor: 'any',
+  single: false,
   ...more,
 });
 
@@ -58,16 +61,16 @@ export const STRUCTURES: Record<StructureKind, StructureDef> = {
   barbed: s('tile', 200, { metal: 2 }, { solid: false, indoor: 'never' }),
   spikes: s('tile', 8, { wood: 8 }, { solid: false, indoor: 'never', time: 2 }),
   projector: s('tile', 150, { metal: 6, parts: 2 }, { bench: 1, power: 2, time: 1.8 }),
-  generator: s('tile', 300, { metal: 14, parts: 6 }, { bench: 2, power: -10, time: 3 }),
+  generator: s('tile', 300, { metal: 14, parts: 6 }, { bench: 2, power: -10, time: 3, single: true }),
   turret: s('tile', 250, { metal: 16, parts: 10 }, { bench: 2, power: 3, time: 3 }),
   rainCatcher: s('tile', 150, { wood: 8, cloth: 2 }, { bench: 1, indoor: 'never' }),
   garden: s('tile', 100, { wood: 10 }, { bench: 1, solid: false, indoor: 'never' }),
-  workbench: s('tile', 200, { wood: 12, metal: 6 }, { time: 2 }),
-  infirmary: s('tile', 150, { wood: 10, cloth: 6 }, { bench: 1, indoor: 'only', time: 2 }),
+  workbench: s('tile', 200, { wood: 12, metal: 6 }, { time: 2, single: true }),
+  infirmary: s('tile', 150, { wood: 10, cloth: 6 }, { bench: 1, indoor: 'only', time: 2, single: true }),
   bed: s('tile', 80, { wood: 6, cloth: 4 }, { indoor: 'only' }),
-  radio: s('tile', 100, { metal: 6, parts: 6 }, { bench: 2, power: 1, indoor: 'only', time: 2 }),
-  campfire: s('tile', 60, { wood: 4 }, { solid: false }),
-  chest: s('tile', 150, { wood: 10, metal: 2 }),
+  radio: s('tile', 100, { metal: 6, parts: 6 }, { bench: 2, power: 1, indoor: 'only', time: 2, single: true }),
+  campfire: s('tile', 60, { wood: 4 }, { solid: false, single: true }),
+  chest: s('tile', 150, { wood: 10, metal: 2 }, { single: true }),
   torchStand: s('tile', 40, { wood: 2, cloth: 1 }, { solid: false }),
 };
 
@@ -76,6 +79,8 @@ export const BUILD = {
   /** Rebuilding from nothing costs half the material. */
   repairCost: 0.5,
   refund: 0.7,
+  /** Whoever changes his mind so soon after building, in seconds, gets everything back. */
+  fresh: 20,
   reach: 72,
   benchRange: 320,
   /** Workbench upgrades: each level costs the same again. */

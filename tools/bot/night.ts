@@ -1,5 +1,5 @@
 import { TICKS, type Difficulty } from '../../src/data/game.ts';
-import { ZOMBIES, ZOMBIE_KINDS } from '../../src/data/zombies.ts';
+import { SPECIAL, ZOMBIES, ZOMBIE_KINDS } from '../../src/data/zombies.ts';
 import { CAUSE_KIND, Ev } from '../../src/sim/bus.ts';
 import { createState, openSim } from '../../src/sim/create.ts';
 import { step, SYSTEMS } from '../../src/sim/index.ts';
@@ -101,6 +101,8 @@ export function openNight(task: Task, day: number): { sim: Sim; bot: Bot } {
   openInside(sim);
   if (task.habit === 'torch') onlyFire(sim);
   s.t = NIGHT_START - 46 * TICKS;
+  // The minute in which a beginner is spared is long over when the first night comes.
+  s.tick = SPECIAL.mercyTime * TICKS;
   return { sim, bot: new Bot(sim, task.level, task.habit, task.seed * 977 + day) };
 }
 

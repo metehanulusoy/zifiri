@@ -11,12 +11,15 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { ZFlag } from '../../src/sim/state.ts';
 import { sees } from '../../src/world/cast.ts';
 import { EDGE_BULLET, MAP, TILE, type Building } from '../../src/world/grid.ts';
+import { Bottle } from './bottle.ts';
+import { Feet } from './feet.ts';
 import { forMe, forThem, NEVER, SPAN, type Steps } from './ground.ts';
 import { Harm } from './harm.ts';
 import { Lamps } from './lamps.ts';
 import { Pockets } from './pockets.ts';
 import { gap, isPressed } from './roll.ts';
-import { GRADE, NERVE, type Level, type LightHabit } from './skill.ts';
+import { GRADE, LEAVES, NERVE, SHOVES, SWEEPS, type Level, type LightHabit } from './skill.ts';
+import { atArm, bestSwing } from './sweep.ts';
 
 const HITS = { lit: 0.72, dim: 0.58, dark: 0.42 } as const;
 const REACT = [0.2, 0.6] as const;
@@ -47,8 +50,13 @@ export class Bot {
   private readonly rng: Rng;
   private readonly grade: number;
   private readonly nerve: number;
+  private readonly sweeps: boolean;
+  private readonly shoves: boolean;
+  /** Steps that a place outside costs him when he runs. */
+  private readonly yard: number;
   private readonly lamps: Lamps;
   private readonly house: Building;
+  private readonly feet: Feet;
   private readonly mine: Steps = forMe();
   private readonly open: Steps = forThem();
   private readonly theirs: Steps = forThem();
@@ -56,23 +64,29 @@ export class Bot {
   private readyAt = 0;
   private shotAt = 0;
   private rollAt = 0;
+  private shoveAt = 0;
   private goal = -1;
   private flee = false;
   /** Zombies that could be here in a few steps without breaking anything. */
   private loose = 0;
-  private crowd: { x: number; y: number; until: number } | null = null;
   /** Those that could spit at a place, apart from the one that is being shot at. */
   private readonly spitters: [number, number][] = [];
   private readonly harm = new Harm();
   private readonly pockets: Pockets;
+  private readonly bottle: Bottle;
 
   constructor(sim: Sim, level: Level, habit: LightHabit, seed: number) {
     this.sim = sim;
     this.rng = new Rng(seed, 'bot');
     this.grade = GRADE[level];
     this.nerve = NERVE[level];
+    this.sweeps = SWEEPS[level];
+    this.shoves = SHOVES[level];
+    this.yard = LEAVES[level] ? 0 : YARD;
     this.pockets = new Pockets(sim);
+    this.bottle = new Bottle(sim, this.pockets);
     this.lamps = new Lamps(sim, level, habit, this.rng);
+    this.feet = new Feet(sim, this.rng);
     const { base } = sim.s;
     const id = sim.world.building[Math.floor(base.y / TILE) * MAP + Math.floor(base.x / TILE)];
     this.house = sim.world.buildings.find(b => b.id === id)!;
@@ -141,7 +155,10 @@ export class Bot {
       best = i;
     }
     theirs.spread(sim, sources);
-    mine.spread(sim, [here], theirs.at);
+    // Whoever stands in a puddle walks out of it by the shortest way. The others go round it.
+    const { harm } = this;
+    const wet = !harm.any || harm.at(p.x, p.y, 2);
+    mine.spread(sim, [here], theirs.at, wet ? undefined : (x, y) => harm.at(x, y, 4));
     if (best !== this.prey) {
       this.prey = best;
       this.readyAt = sim.s.tick + Math.round((this.rng.range(...REACT) / this.grade) * TICKS);
@@ -166,7 +183,7 @@ export class Bot {
       if (m > 46) continue;
       const t = theirs.at[i];
       if (t <= m * 0.6 || this.harm.at(...mine.centre(i), 9)) continue;
-      const v = Math.min(t, 42) - m * 0.35 - (this.inside(...mine.centre(i)) ? 0 : YARD);
+      const v = Math.min(t, 42) - m * 0.35 - (this.inside(...mine.centre(i)) ? 0 : this.yard);
       if (v > score) {
         score = v;
         best = i;
@@ -290,6 +307,7 @@ export class Bot {
     if (d < 3) return;
     f.mx = (x - p.x) / d;
     f.my = (y - p.y) / d;
+    this.feet.free(f);
   }
 
   /** Is a blow the better answer to the prey? */
@@ -299,7 +317,7 @@ export class Bot {
     if (this.pockets.shotsLeft() === 0) return true;
     const k = this.kind(prey);
     const small = k === 'walker' || k === 'crawler' || k === 'runner' || k === 'screamer';
-    return small && loose <= 2 && p.stamina > 14 && this.far(prey) < 34;
+    return small && loose <= (this.shoves ? 4 : 2) && p.stamina > 14 && this.far(prey) < 34;
   }
 
   private choose(): 'blade' | 'pistol' | 'shotgun' {
@@ -317,46 +335,16 @@ export class Bot {
     return this.pockets.rounds() > 0 ? 'pistol' : shells > 0 ? 'shotgun' : 'blade';
   }
 
-  /** A bottle for the thickest crowd, as long as nothing of one's own stands in it. */
-  private lob(f: InputFrame): boolean {
-    const { player: p, zombies: z, structures, tick } = this.sim.s;
-    const slot = this.pockets.slotOf('molotov');
-    if (slot < 0) {
-      this.crowd = null;
-      return false;
-    }
-    if (!this.crowd && tick % 30 === 0) {
-      let most = 6;
-      for (let i = 0; i < z.n; i++) {
-        if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Wave) === 0) continue;
-        const d = this.far(i);
-        if (d < 66 || d > 165) continue;
-        let n = 0;
-        for (let k = 0; k < z.n; k++)
-          if (z.alive[k] === 1 && (z.x[k] - z.x[i]) ** 2 + (z.y[k] - z.y[i]) ** 2 < 34 ** 2) n++;
-        if (n <= most) continue;
-        if (
-          structures.some(st => st && (st.x * TILE + 8 - z.x[i]) ** 2 + (st.y * TILE + 8 - z.y[i]) ** 2 < 50 ** 2)
-        )
-          continue;
-        most = n;
-        this.crowd = { x: z.x[i], y: z.y[i], until: tick + 40 };
-      }
-    }
-    if (!this.crowd) return false;
-    if (tick > this.crowd.until) {
-      this.crowd = null;
-      return false;
-    }
-    f.ax = this.crowd.x - p.x;
-    f.ay = this.crowd.y - p.y;
-    if (p.hot !== slot) {
-      if (tick % 6 === 0) f.cmds.push({ type: 'slot', i: slot });
-      return true;
-    }
-    if (p.cool > 0 || p.action) return true;
-    f.buttons |= Btn.Fire;
-    this.crowd = null;
+  /** Three at arm's length: whatever is in the hand, first of all there has to be room. */
+  private shove(f: InputFrame): boolean {
+    const { sim } = this;
+    const { player: p, tick } = sim.s;
+    if (tick < this.shoveAt || p.mode !== 'free' || p.stamina < 24 || p.cool > 0 || atArm(sim) < 3) return false;
+    const way = bestSwing(sim);
+    if (!way) return false;
+    this.shoveAt = tick + 50;
+    [f.ax, f.ay] = way;
+    f.buttons |= Btn.Alt;
     return true;
   }
 
@@ -369,13 +357,13 @@ export class Bot {
       this.reload(f);
       return;
     }
-    if (this.lob(f)) return;
+    if (this.bottle.use(f)) return;
     const dx = z.x[prey] - p.x;
     const dy = z.y[prey] - p.y;
     const d = this.far(prey);
     f.ax = dx;
     f.ay = dy;
-    if (p.action) return;
+    if (p.action || (this.shoves && this.shove(f))) return;
     const arm = this.choose();
     const slot = this.pockets.slotOf(arm);
     if (slot >= 0 && slot !== p.hot) {
@@ -384,6 +372,7 @@ export class Bot {
     }
     if (tick < this.readyAt) return;
     if (arm === 'blade') {
+      if (this.sweeps) [f.ax, f.ay] = bestSwing(sim) ?? [dx, dy];
       if (d < 31 && p.cool <= 0) f.buttons |= tick % 2 === 0 ? Btn.Fire : 0;
       else if (this.loose >= 3 && d < 24 && tick % 40 === 0) f.buttons |= Btn.Alt;
       return;

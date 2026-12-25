@@ -97,6 +97,30 @@ describe('a blow from outside the picture', () => {
     expect(cam.blows).toEqual([{ x: -1, y: 0, t: BLOW_TIME }]);
   });
 
+  it('goes when its time is over, even if an older one from another side was renewed', () => {
+    const { sim, cam, blows } = scene();
+    const { player: p } = sim.s;
+    const s: Surface = { w: 220, h: 220, px: new Uint32Array(220 * 220) };
+    const blast = (far: number): void => {
+      sim.bus.emit(Ev.Explosion, p.x + far, p.y, 200, 0);
+      hurtPlayer(sim, 1, Cause.Blast);
+    };
+    let most = 0;
+    for (let k = 0; k < 150; k++) {
+      if (k === 0 || k === 60) blast(150);
+      if (k === 6) blast(-150);
+      blows.follow(sim, cam, FRAME);
+      sim.bus.clear();
+      for (const b of cam.blows) expect(b.t).toBeGreaterThan(0);
+      s.px.fill(0);
+      new Edges().draw(s, { sim, cam, time: 0 } as HudView, []);
+      most = Math.max(most, s.px.filter(c => c !== 0).length);
+    }
+    expect(cam.blows).toHaveLength(0);
+    // Two arcs at the most, never the whole rim.
+    expect(most).toBeLessThan(2500);
+  });
+
   it('lights up the rim on its side and nowhere else', () => {
     const { sim, cam } = scene();
     const s: Surface = { w: 220, h: 220, px: new Uint32Array(220 * 220) };

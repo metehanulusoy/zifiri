@@ -11,13 +11,14 @@
 .zui.left .bag {
   grid-template:
     '. top top' auto
-    'card bag side' minmax(0, 1fr) / calc(136 * var(--px)) calc(174 * var(--px)) calc(188 * var(--px));
+    'card bag side' minmax(0, 1fr) / minmax(0, calc(136 * var(--px) * var(--g))) calc(174 * var(--px))
+    calc(188 * var(--px));
 }
 .zui.left .plan {
-  grid-template: 'head head' auto 'side wheel' minmax(0, 1fr) / minmax(0, calc(172 * var(--px))) auto;
+  grid-template: 'head head' auto 'side wheel' minmax(0, 1fr) / minmax(0, calc(172 * var(--px) * var(--g))) auto;
 }
 .zui.left .plan-sheet {
-  grid-template-columns: minmax(0, calc(170 * var(--px))) auto;
+  grid-template-columns: minmax(0, calc(170 * var(--px) * var(--g))) auto;
 }
 .zui.left .map-box {
   order: 1;
@@ -31,7 +32,7 @@
 }
 @media (max-height: 480px) and (min-width: 760px) {
   .zui.left .bag {
-    grid-template-columns: calc(240 * var(--px)) minmax(0, calc(188 * var(--px)));
+    grid-template-columns: calc(236 * var(--px)) minmax(0, calc(188 * var(--px)));
   }
 }
 @media (max-aspect-ratio: 1/1) and (max-width: 760px) {
@@ -47,6 +48,8 @@
   .zui.left .map-box {
     order: 0;
   }
+}
+@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 760px) {
   .zui.left .map-tools {
     right: auto;
     left: var(--4);

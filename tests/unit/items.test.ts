@@ -372,6 +372,7 @@ describe('texts', () => {
     ...Object.entries(LARDERS).flatMap(([kind, n]) => Array.from({ length: n! }, (_, k) => `food.${kind}.${k}`)),
     ...['why.bench1', 'why.bench2', 'why.bench3', 'say.out.campfire', 'say.out.torchStand'],
     ...['why.use.material', 'why.use.ammo', 'build.turret.blind'],
+    ...['build.shuts.window', 'build.shuts.door', 'build.shuts.gap'],
     ...ITEM_IDS.filter(id => ITEMS[id].group === 'quest' && ITEMS[id].use === 0).map(id => `why.use.${id}`),
   ]);
 

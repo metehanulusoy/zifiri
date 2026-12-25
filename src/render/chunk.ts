@@ -4,13 +4,15 @@ import { BASE } from '../data/palette.ts';
 import { FLAG, hex } from './color.ts';
 import { darken, type Frame } from './frame.ts';
 import { CHUNK } from './ground.ts';
-import { NO_LINE, type Plot } from './raster.ts';
+import { NO_LINE, ROCK, type Plot } from './raster.ts';
 
 /** Chunks are drawn a little larger than they are, so outlines know their neighbours. */
 export const PAD = 2;
 export const WORK = CHUNK + PAD * 2;
 const INK = (hex(BASE.ink) | 0x03000000) >>> 0;
 const G = (FLAG.GROUND << 24) >>> 0;
+/** Rock that is lower than the rock before it by more than this gets a line there. */
+const DROP = 7;
 
 export interface Chunk {
   C: Uint32Array;
@@ -45,6 +47,7 @@ export interface Placed {
   y: number;
   z: number;
   flags: number;
+  owner: number;
 }
 
 /** A stain keeps what the ground knows about itself: puddles, shade, indoors. */
@@ -87,9 +90,9 @@ export function lineAt(P: Plot, i: number, y: number): number {
   for (let k = 0; k < 4; k++) {
     const j = k === 0 ? i - 1 : k === 1 ? i + 1 : k === 2 ? i - size : i + size;
     const o = O[j];
-    if (o === 0 || o === NO_LINE || o === me) continue;
+    if (o === 0 || o === NO_LINE || (o === me && o !== ROCK)) continue;
     const d = y + (k === 2 ? -1 : k === 3 ? 1 : 0) + Z[j];
-    if (depth < d + 3 && Z[j] >= top) top = Math.max(1, Z[j]);
+    if (depth < d + (o === me ? -DROP : 3) && Z[j] >= top) top = Math.max(1, Z[j]);
   }
   return top;
 }

@@ -5,6 +5,7 @@ import { noise } from '../../src/sim/noise.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
 import { waves } from '../../src/sim/waves.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import type { World } from '../../src/world/grid.ts';
 import { run, testSim } from '../helpers.ts';
 
 /** Without the zombies' own system the horde appears and stands still: enough to count it, and quick. */
@@ -27,8 +28,8 @@ export function watch(
   return seen;
 }
 
-export function dusk(day: number, more = {}): Sim {
-  const sim = testSim(more, NIGHT);
+export function dusk(day: number, more = {}, world?: World): Sim {
+  const sim = testSim(more, NIGHT, world);
   sim.debug.god = true;
   sim.s.day = day;
   sim.s.t = NIGHT_START - 30;

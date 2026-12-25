@@ -1,11 +1,25 @@
 import type { Mask, Sprite } from './bake.ts';
 import { FLAG } from './color.ts';
+import type { Box } from './hud/edges.ts';
 
 /** Hidden border around the visible picture, so moving sprites never need clipping. */
 export const GUARD = 72;
 
 const GROUND_BIT = FLAG.GROUND << 24;
 const SHADE_BIT = FLAG.SHADE << 24;
+
+/** The player, on a little picture of his own that glides between the pixels of the big one. */
+export interface Hero {
+  px: Uint32Array;
+  w: number;
+  h: number;
+  /** Place on the visible picture in fractions of a pixel. */
+  x: number;
+  y: number;
+  shown: boolean;
+  /** What the figure covers of the picture. Null while he drives or is not shown. */
+  body: Box | null;
+}
 
 /** Colour plus height per pixel. Higher always means nearer, so drawing order does not matter. */
 export class Frame {

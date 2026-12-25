@@ -13,8 +13,8 @@ import { targetStreet } from '../world/street.ts';
 
 /** The middle of the yard, which the dead walk around, in tiles. */
 const VIEW = { x: 141, y: 137 } as const;
-/** Where the camera looks: the roof of the station lies behind the menu and the yard to the right of it. */
-const LOOK = { x: 135.1, y: 133.9 } as const;
+/** What the picture is about: the fire in front of the station and its sign. */
+const LOOK = { x: 133.1, y: 134.2 } as const;
 const CROWD: readonly ZombieKind[] = ['walker', 'walker', 'walker', 'walker', 'runner', 'armored', 'spitter'];
 /** The dead circle around the yard, outside the wire: from and to, in pixels from its middle. */
 const RING = { from: 205, to: 330 } as const;
@@ -55,7 +55,7 @@ export class Backdrop {
       on: true,
       powered: true,
       angle,
-      // For a projector this is how far it has warmed up.
+      // A floodlight keeps here how far it has warmed up, everything else what it still has to burn.
       fuel: kind === 'projector' ? 1 : 1e6,
       level: 1,
       uses: 8,

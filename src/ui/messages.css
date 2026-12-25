@@ -1,17 +1,15 @@
 /*
- * News and sounds in words over the running game. They keep clear of what other people draw there: the display on
- * its own canvas (--hud is the size of one of its pixels) and the buttons for the thumbs (--touch is their size,
- * --band the strip they take below the picture while the phone stands up).
+ * News and sounds in words. messages.ts gives each of them a box, over the running game where the display leaves room,
+ * else at the rim of the open page, and the size of its letters: --word is one dot of them. --hud is one pixel of the
+ * display.
  */
 .zui {
   --hud: calc(1.34 * var(--px));
 }
-.zui.touch {
-  --hud: calc(0.84 * var(--px));
-}
 .messages {
   position: absolute;
-  inset: 0;
+  inset: calc(var(--safe-t) + 4 * var(--px)) calc(var(--safe-r) + 4 * var(--px)) calc(var(--safe-b) + 4 * var(--px))
+    calc(var(--safe-l) + 4 * var(--px));
   z-index: 3;
   pointer-events: none;
 }
@@ -20,23 +18,21 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: calc(3 * var(--px));
-  width: max-content;
-}
-.toasts {
-  left: calc(var(--safe-l) + 6 * var(--px));
-  top: calc(var(--safe-t) + 60 * var(--hud));
-  align-items: flex-start;
-  max-width: calc(160 * var(--px));
-}
-.captions {
-  left: 50%;
-  bottom: calc(var(--safe-b) + 46 * var(--hud));
-  transform: translateX(-50%);
   align-items: center;
-  max-width: 90vw;
+  gap: calc(3 * var(--px));
+  font-size: calc(10 * var(--word, var(--fp)));
+}
+:is(.toasts, .captions)[data-end='low'] {
+  justify-content: flex-end;
+}
+:is(.toasts, .captions)[data-side='left'] {
+  align-items: flex-start;
+}
+:is(.toasts, .captions)[data-side='right'] {
+  align-items: flex-end;
 }
 .toast {
+  max-width: 100%;
   padding: calc(2 * var(--px)) calc(5 * var(--px)) calc(3 * var(--px)) calc(7 * var(--px));
   background: var(--coal);
   color: var(--cream);
@@ -59,101 +55,24 @@
     transform: translateX(calc(-12 * var(--px)));
   }
 }
-
-/*
- * Fingers. The display fills the upper left, small buttons the upper right, the thumbs both lower corners.
- * Lying down there is room between display and buttons, below the goal while one is written there.
- */
-@media (orientation: landscape) {
-  .zui.touch :is(.toasts, .captions) {
-    top: calc(var(--safe-t) + 4 * var(--px) + var(--plate, 0) * var(--hud));
-    max-width: calc((100vw - var(--safe-l) - var(--safe-r) - 120 * var(--hud) - 216px * var(--touch, 1)) / 2);
-  }
-  .zui.touch .toasts {
-    left: calc(var(--safe-l) + 116 * var(--hud));
-  }
-  .zui.touch .captions {
-    left: auto;
-    right: calc(var(--safe-r) + 212px * var(--touch, 1));
-    bottom: auto;
-    transform: none;
-    align-items: flex-end;
-  }
-}
-/* On glass the words are as large as the ones of the display, and shorter: nobody reads three lines while walking. */
-.zui.touch:not(.open) .messages {
-  font-size: calc(10 * var(--hud));
-}
+/* On glass only a sound close by is worth a second word. */
 .zui.touch:not(.open) .cap-how:not(.near) {
   display: none;
 }
-/* Standing up both share one column between the feet of the player and the quick slots. */
-@media (orientation: portrait) {
-  .zui.touch:not(.open) .messages {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-    gap: calc(3 * var(--px));
-    padding: 0 calc(var(--safe-r) + 8px) calc(max(var(--safe-b), var(--band, 0px)) + 62 * var(--hud))
-      calc(var(--safe-l) + 8px);
-  }
-  .zui.touch:not(.open) .messages > * {
-    position: static;
-    transform: none;
-    align-items: center;
-    max-width: 100%;
-  }
-}
-
-/*
- * While a panel is open the news stand at its upper rim, on a phone left of the button that closes it: a title can
- * be missed for a moment, a button cannot. Sounds matter most just then, because nobody sees what is coming.
- */
-.zui.open .messages {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: calc(3 * var(--px));
-  padding: calc(var(--safe-t) + 4 * var(--px)) calc(var(--safe-r) + 48px + 12 * var(--px)) 0
-    calc(var(--safe-l) + 4 * var(--px));
-}
-.zui.open .messages > * {
-  position: static;
-  transform: none;
-  align-items: inherit;
-  max-width: min(100%, calc(210 * var(--px) * var(--g)));
-}
-@media (min-width: 1000px) {
-  .zui.open .messages {
-    align-items: center;
-    padding: calc(var(--safe-t) + 5 * var(--px)) calc(100 * var(--fp)) 0;
-  }
-  .zui.open .messages > * {
-    max-width: 100%;
-  }
-}
-/* A large screen has a corner of its own for the sounds. */
-@media (min-height: 700px) and (min-width: 1000px) {
-  .zui.open .messages > .captions {
-    position: absolute;
-    inset: calc(var(--safe-t) + 5 * var(--px)) calc(var(--safe-r) + 5 * var(--px)) auto auto;
-    align-items: flex-end;
-  }
-}
 
 .caption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 calc(4 * var(--px));
+  max-width: 100%;
   padding: calc(1 * var(--px)) calc(6 * var(--px)) calc(2 * var(--px));
   background: rgb(20 18 30 / 0.8);
   color: var(--snow);
 }
+.caption > * + * {
+  margin-left: calc(4 * var(--px));
+}
 .cap-arrow {
-  width: calc(7 * var(--fp));
-  height: calc(7 * var(--fp));
+  display: inline-block;
+  width: calc(7 * var(--word, var(--fp)));
+  height: calc(7 * var(--word, var(--fp)));
   background: var(--cap-arrow) 0 0 / contain no-repeat;
   image-rendering: pixelated;
 }

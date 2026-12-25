@@ -15,6 +15,8 @@ export const PLAYER = {
   rollSpeed: 190,
   rollSafe: 0.2,
   reach: 28,
+  /** So many pixels further away counts what lies beside the player, and twice as many what lies behind him. */
+  turn: 12,
   vaultTime: 0.55,
   /** Working with the hands, wading through wire. */
   busySpeed: 0.4,
@@ -59,8 +61,11 @@ export const WAKE = {
   infection: 20,
   /** Dying by day costs two hours. */
   daySkip: 65,
-  /** Budget left when somebody dies at night comes back as damage to the weakest walls. */
-  nightHarm: 12,
+  /**
+   * Every point of budget left when somebody dies at night costs the weakest walls this much. A night that was held to
+   * its end costs them 10 to 28 per point and the ammunition on top, so to die in it is never the cheaper way.
+   */
+  nightHarm: 30,
   bodies: 3,
   hurtChance: 0.2,
 } as const;

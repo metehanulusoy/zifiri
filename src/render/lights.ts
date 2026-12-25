@@ -319,7 +319,8 @@ export class Lights {
     const { list, n } = collectLamps(sim);
     const l = this.one;
     // Before the fuse goes the lamps dip about three times in two seconds.
-    const dip = !fire && this.flares.blink(DIP, s.story.flags.flicker === 1 && !calm && (time * 1.5) % 1 < 0.2);
+    const dark = s.story.flags.flicker === 1 && !calm && (time * 1.5) % 1 < 0.2;
+    const dip = !fire && this.flares.blink(DIP, dark, 0.2 / 1.5);
     for (let k = 0; k < n; k++) {
       const lamp = list[k];
       if (FIRELIGHT.kinds.includes(lamp.kind) !== fire) continue;

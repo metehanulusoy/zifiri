@@ -290,9 +290,11 @@ export const makeMap: MakeScreen = ui => {
       draw();
       words();
     },
+    // By what is typed: plus and minus lie somewhere else on every keyboard. With Ctrl they belong to the browser.
     key(e) {
-      if (e.code === 'Equal' || e.code === 'NumpadAdd') zoom(2);
-      else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoom(1);
+      if (e.ctrlKey || e.metaKey) return false;
+      if (e.key === '+' || e.key === '=') zoom(2);
+      else if (e.key === '-' || e.key === '_') zoom(1);
       else return false;
       return true;
     },

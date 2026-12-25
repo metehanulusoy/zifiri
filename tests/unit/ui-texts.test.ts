@@ -54,6 +54,7 @@ const BUILT: Record<string, readonly (string | number)[]> = {
   'ui.rule.': ['count', 'speed', 'loot', 'night'],
   'ui.slots.file.': ['ok', 'damaged', 'newer', 'full'],
   'ui.stat.': [
+    'held',
     ...['kills', 'searched', 'built', 'crafted', 'joined', 'jobs', 'trades'],
     ...['chopped', 'fish', 'game', 'foraged', 'books', 'damage', 'deaths'],
   ],

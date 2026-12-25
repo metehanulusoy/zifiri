@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Placer } from '../../src/app/placer.ts';
 import type { Plan } from '../../src/render/ghost.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
+import { CHEST, TILT } from '../../src/input/math.ts';
 import { siteMiddle } from '../../src/sim/economy/site.ts';
 import { Btn, idleInput } from '../../src/sim/input.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -35,7 +36,7 @@ const ray = (degrees: number): [number, number] => [
 /** What the ghost shows to somebody without a mouse who has just taken a structure into the hand. */
 function ghost(sim: Sim, kind: StructureKind, degrees: number, placer = new Placer()): Plan {
   if (!placer.kind) placer.start(kind);
-  return { ...placer.look(sim, ...ray(degrees), false, 1)! };
+  return { ...placer.look(sim, ...ray(degrees), null, 1)! };
 }
 
 const middle = (p: Plan): { x: number; y: number } => siteMiddle(p.kind, p.x, p.y, p.rot);
@@ -118,23 +119,64 @@ describe('the ghost of a wall without a mouse', () => {
     expect(ghost(sim, 'reinforced', 270)).toMatchObject({ x: 81, y: 80, rot: 0, reason: '' });
   });
 
-  it('leaves the mouse alone', () => {
+  it('reaches for a gap further off instead of standing just before it', () => {
     const sim = room();
-    stand(sim, WINDOW.x, WINDOW.y - 14);
+    for (const x of [79, 81]) place(sim, 'barricade', x, 80);
+    for (const d of [2, 12, 30, 44, 56]) {
+      stand(sim, 80.5 * TILE, 80 * TILE + d);
+      expect({ d, ...ghost(sim, 'barricade', 270) }).toMatchObject({ d, x: 80, y: 80, rot: 0 });
+    }
+    expect(ghost(sim, 'barricade', 270).shuts).toBe('build.shuts.gap');
+  });
+});
+
+describe('the ghost of a wall under a mouse', () => {
+  /** Points at a place of the ground from afar; the camera looks straight north. */
+  function pointed(sim: Sim, x: number, y: number, kind: StructureKind = 'barricade', placer = new Placer()): Plan {
+    if (!placer.kind) placer.start(kind);
+    const { player: p } = sim.s;
+    return { ...placer.look(sim, x - p.x, y - p.y + CHEST / TILT, 0, 1)! };
+  }
+
+  it('lies where the pointer is', () => {
+    const sim = room();
+    stand(sim, 80.5 * TILE, 82.5 * TILE);
+    expect(pointed(sim, 81.5 * TILE, 81.5 * TILE, 'campfire')).toMatchObject({ x: 81, y: 81 });
+    // Somebody who points at a wall points at its middle, not at the ground behind it.
+    expect(pointed(sim, 80.5 * TILE, 81 * TILE - 7 / TILT)).toMatchObject({ x: 80, y: 81, rot: 0, shuts: '' });
+  });
+
+  it('jumps into a hole right beside the pointer, and not into one further off', () => {
+    const sim = room();
+    stand(sim, WINDOW.x, WINDOW.y - 24);
+    const plan = pointed(sim, WINDOW.x - 11, WINDOW.y - 14);
+    expect({ ...middle(plan), shuts: plan.shuts }).toEqual({ ...WINDOW, shuts: 'build.shuts.window' });
+    expect(middle(pointed(sim, WINDOW.x - 20, WINDOW.y - 30))).not.toEqual(WINDOW);
+  });
+
+  it('stays where it was turned to', () => {
+    const sim = room();
+    stand(sim, WINDOW.x, WINDOW.y - 24);
     const placer = new Placer();
-    placer.start('barricade');
-    expect(placer.look(sim, -22, -27, true, 1)).toMatchObject({ x: 104, y: 103, rot: 1 });
+    const at: [number, number] = [WINDOW.x - 11, WINDOW.y - 14];
+    expect(middle(pointed(sim, ...at, 'barricade', placer))).toEqual(WINDOW);
+    placer.take(sim, idleInput());
+    placer.take(sim, { ...idleInput(), buttons: Btn.Reload });
+    expect(pointed(sim, ...at, 'barricade', placer)).toMatchObject({ rot: 1, shuts: '' });
   });
 });
 
 describe('a structure in the hand', () => {
   /** Builds with the button held down and tells what is still in the hand and what reaches the game afterwards. */
-  function build(wood: number): { kind: StructureKind | null; buttons: number; stands: number } {
+  function build(
+    wood: number,
+    what: StructureKind = 'barricade',
+  ): { kind: StructureKind | null; buttons: number; stands: number } {
     const sim = room();
     sim.s.player.slots[0] = { id: 'wood', n: wood };
-    stand(sim, WINDOW.x, WINDOW.y - 14);
+    stand(sim, WINDOW.x, WINDOW.y - (what === 'barricade' ? 14 : 60));
     const placer = new Placer();
-    ghost(sim, 'barricade', 90, placer);
+    ghost(sim, what, 90, placer);
     placer.take(sim, idleInput());
     let buttons = 0;
     for (let tick = 0; tick < 120; tick++) {
@@ -143,7 +185,7 @@ describe('a structure in the hand', () => {
       buttons |= f.buttons;
       run(sim, 1, f);
     }
-    return { kind: placer.kind, buttons, stands: sim.s.structures.filter(st => st?.kind === 'barricade').length };
+    return { kind: placer.kind, buttons, stands: sim.s.structures.filter(st => st?.kind === what).length };
   }
 
   it('is gone with the last of the material, and the button that built it strikes nobody', () => {
@@ -152,6 +194,10 @@ describe('a structure in the hand', () => {
 
   it('stays for the next one while there is enough', () => {
     expect(build(12)).toEqual({ kind: 'barricade', buttons: 0, stands: 1 });
+  });
+
+  it('leaves the hand when nobody needs a second one, although there would be enough', () => {
+    expect(build(12, 'campfire')).toEqual({ kind: null, buttons: 0, stands: 1 });
   });
 });
 

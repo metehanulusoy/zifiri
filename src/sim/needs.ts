@@ -8,11 +8,11 @@ import { Cause, Ev } from './bus.ts';
 import { isSnowing, isWetOut, maxHealth, weather } from './fitness.ts';
 import { hurtPlayer } from './hurt.ts';
 import { Btn } from './input.ts';
-import { collectLamps, isIndoors, lightAt } from './light.ts';
+import { collectLamps, isIndoors, isWindowless, lightAt } from './light.ts';
 import { say } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import type { GameState } from './state.ts';
-import { DT } from './time.ts';
+import { daylight, DT } from './time.ts';
 
 /** Share of a day in one tick; needs are given per day in the tables. */
 const PER_DAY = 1 / DAY.total;
@@ -100,7 +100,9 @@ function fear(sim: Sim): void {
   const { player: p } = s;
   if (s.tick % 12 !== 0) return;
   const own = p.torch > 0 || (p.light.on && p.light.charge > 0) || inCab(s) || p.mode === 'sleep';
-  const dark = !own && lightAt(sim, p.x, p.y) < NEEDS.darkBelow && !lightAtHome(sim);
+  // By day only a room without a window is dark enough, as in the picture.
+  const day = daylight(s) > 0 && !isWindowless(sim.world, p.x, p.y);
+  const dark = !own && !day && lightAt(sim, p.x, p.y) < NEEDS.darkBelow && !lightAtHome(sim);
   const before = p.dark;
   p.dark = dark ? Math.min(60, p.dark + 0.2) : Math.max(0, p.dark - 1.2);
   if (before <= NEEDS.fearAfter && p.dark > NEEDS.fearAfter) say(sim, 'say.afraid');

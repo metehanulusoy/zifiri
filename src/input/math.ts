@@ -2,6 +2,8 @@ import { PAD } from './tuning.ts';
 
 /** The tilted view squeezes the ground by this much; the same number as TILT in render/bake.ts. */
 export const TILT = 0.72;
+/** A mouse is measured from the chest of the player, so many world pixels above the feet: from there he aims. */
+export const CHEST = 12;
 
 export interface Vec {
   x: number;

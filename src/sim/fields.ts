@@ -1,6 +1,7 @@
 import { Ev } from './bus.ts';
 import { From } from './noise.ts';
-import type { System } from './sim.ts';
+import type { Sim, System } from './sim.ts';
+import { ZFlag, ZState } from './state.ts';
 import { source } from './zombie/steer.ts';
 
 /** Tiles worked on per tick: a new map of ways is spread over some frames. */
@@ -8,9 +9,24 @@ const PER_TICK = { player: 2400, base: 5000, lure: 2400, trail: 2400 } as const;
 
 let lureAt = -999;
 
+/** Whoever was on the way to a place that had called him when the game was saved still knows the way there. */
+function recall(sim: Sim): void {
+  const { flow, s } = sim;
+  const { zombies: z } = s;
+  let last = -1;
+  for (let i = 0; i < z.n; i++) {
+    if (z.alive[i] === 0 || z.state[i] !== ZState.Investigate || (z.flags[i] & ZFlag.Lured) === 0) continue;
+    if (last < 0 || z.t[i] < z.t[last]) last = i;
+  }
+  if (last < 0) return;
+  flow.trail.aim(source(sim), z.tx[last], z.ty[last]);
+  flow.trail.run(1e9);
+}
+
 /**
- * Maps of ways that every zombie reads: to the player, to the base and to the last loud noise. The fourth leads to the
- * trail of the player and is only aimed when somebody hunts him, see zombie/horde.ts.
+ * Maps of ways that every zombie reads: to the player, to the base and to the last loud noise. The fourth is only
+ * aimed when somebody needs it: at night by those who hunt the player, to his trail, see zombie/horde.ts, and by day
+ * by the director, to the place that has called a group.
  */
 export const fields: System = {
   name: 'fields',
@@ -21,6 +37,7 @@ export const fields: System = {
     flow.base.run(1e9);
     flow.player.aim(source(sim), s.player.x, s.player.y);
     flow.player.run(1e9);
+    recall(sim);
   },
   step(sim) {
     const { s, flow, grid } = sim;

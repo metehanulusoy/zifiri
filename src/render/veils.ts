@@ -22,10 +22,10 @@ export function closeIn(out: Surface, rim: Vignette, s: GameState): void {
 /** Darkens the side of the title picture where the words stand. */
 export function curtain({ px, w, h }: Surface): void {
   const lying = w > h;
-  const reach = lying ? w * 0.52 : h;
+  const reach = lying ? w * 0.52 : h * 0.8;
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
-      const far = lying ? x / reach : 0.35 + (y / reach) * 0.3;
+      const far = lying ? x / reach : 0.35 + (y / reach) ** 2 * 0.65;
       if (far >= 1) continue;
       // Four steps of darkness, mixed by the same pattern as every other shade.
       const k = (1 - far) * 5.5 + BAYER[((y & 3) << 2) | (x & 3)] / 16;

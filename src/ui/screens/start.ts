@@ -5,8 +5,15 @@ import type { Ui } from '../types.ts';
 
 export const SLOTS = 3;
 
+interface Choice {
+  save: SaveInfo | null;
+  free: number;
+  /** No place is free: whoever takes that one has to ask first. */
+  full: boolean;
+}
+
 /** The game played last, and the slot a new one should go to: a free one, else the oldest. */
-export function chooseSlot(list: readonly (SaveInfo | null)[]): { save: SaveInfo | null; free: number } {
+export function chooseSlot(list: readonly (SaveInfo | null)[]): Choice {
   let save: SaveInfo | null = null;
   let free = -1;
   let oldest = 0;
@@ -19,17 +26,16 @@ export function chooseSlot(list: readonly (SaveInfo | null)[]): { save: SaveInfo
     if (!save || s.at > save.at) save = s;
     if (s.at < (list[oldest]?.at ?? Infinity)) oldest = i;
   }
-  return { save, free: free < 0 ? oldest : free };
+  return { save, free: free < 0 ? oldest : free, full: free < 0 };
 }
 
-export async function newestSave(
-  saves: SaveStore,
-): Promise<{ save: SaveInfo | null; free: number; available: boolean }> {
-  if (!saves.available) return { save: null, free: 0, available: false };
+export async function newestSave(saves: SaveStore): Promise<Choice & { available: boolean }> {
+  const none = { save: null, free: 0, full: false, available: false };
+  if (!saves.available) return none;
   try {
     return { ...chooseSlot(await saves.list()), available: true };
   } catch {
-    return { save: null, free: 0, available: false };
+    return none;
   }
 }
 

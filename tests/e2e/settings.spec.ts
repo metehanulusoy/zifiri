@@ -61,8 +61,8 @@ test('every setting does something and is still there after a reload', async ({ 
   }
   const after = await stand(page);
   const same = Object.keys(before).filter(k => before[k] === after[k]);
-  // The keys have a page of their own, and the size of the buttons on the glass is only for glass.
-  const other = ['keys', 'pad', ...(hasTouch ? [] : ['touchSize'])];
+  // The keys have a page of their own. Without glass there are no buttons on it and nothing that shakes.
+  const other = ['keys', 'pad', ...(hasTouch ? [] : ['touchSize', 'vibration'])];
   expect(same.filter(k => k !== 'fullScreen').sort(), 'settings no control has changed').toEqual(other.sort());
 
   await page.reload();

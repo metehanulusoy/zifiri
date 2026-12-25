@@ -17,6 +17,10 @@ export function isHome(s: GameState, st: Structure): boolean {
   return inBase(s, midX(st), midY(st));
 }
 
+/** Does a generator feed the base right now? */
+export const hasPower = (s: GameState): boolean =>
+  s.structures.some(st => st?.kind === 'generator' && st.on && st.fuel > 0 && isHome(s, st));
+
 export function distance2(s: GameState, st: Structure): number {
   return (midX(st) - s.player.x) ** 2 + (midY(st) - s.player.y) ** 2;
 }

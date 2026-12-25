@@ -121,10 +121,10 @@ function chaos(): (sim: Sim, frame: number) => void {
 }
 
 describe('flashing light', () => {
-  it('never comes more than three times in a second, however much happens', () => {
+  it('comes fewer than three times in a second, however much happens', () => {
     const worst = watch(true, 10, chaos());
     expect(worst).toBeGreaterThan(0);
-    expect(worst).toBeLessThanOrEqual(3);
+    expect(worst).toBeLessThan(3);
   });
 
   it('does not come at all when the player has switched it off', () => {
@@ -152,6 +152,23 @@ describe('flashing light', () => {
     expect(watch(true, 2, blast)).toBe(1);
   });
 
+  it('belongs to a lamp that dips from the moment it goes dark until it has come back', () => {
+    const f = new Flares();
+    f.step(5);
+    expect(f.ask()).toBe(true);
+    // The shot of this very moment has sunk before the lamp comes back, so the two are not one flash.
+    expect(f.blink(1, true, 0.2)).toBe(true);
+    f.step(0.1);
+    expect(f.ask()).toBe(false);
+    // Counted from its return, not from the beginning of the dark.
+    f.step(1);
+    expect(f.ask()).toBe(true);
+    f.step(0.1);
+    expect(f.ask()).toBe(false);
+    f.step(0.1);
+    expect(f.ask()).toBe(true);
+  });
+
   it('is counted over all sources together', () => {
     const f = new Flares();
     const rng = new Rng(9, 'flares');
@@ -167,8 +184,7 @@ describe('flashing light', () => {
     }
     // Two in neighbouring pictures are one flash for the eye.
     const flashes = begun.filter((k, i) => i === 0 || k - begun[i - 1] > 1);
-    for (const from of flashes)
-      expect(flashes.filter(k => k >= from && k < from + FRAMES).length).toBeLessThanOrEqual(3);
-    expect(flashes.length).toBeGreaterThan(20);
+    for (const from of flashes) expect(flashes.filter(k => k >= from && k < from + FRAMES).length).toBeLessThan(3);
+    expect(flashes.length).toBeGreaterThan(14);
   });
 });

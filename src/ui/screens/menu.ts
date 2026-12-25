@@ -20,14 +20,25 @@ const SIGNS: { id: ScreenId; key: string; color: Color }[] = [
   { id: 'credits', key: 'menu.credits', color: 'signblue' },
 ];
 
+/** The cables of the lamps are never shorter than this. */
+const SHORTEST = 6;
+
+interface Lamps {
+  el: HTMLElement;
+  light: (on: boolean) => void;
+  frame: (dt: number) => void;
+  /** Pulls the lamps up by as much as is missing below, as far as the cables reach. */
+  pull: (missing: number) => void;
+}
+
 /** The name of the game with three bulbs. They burn while the big button has the focus. */
-function lamps(ui: Ui): { el: HTMLElement; light: (on: boolean) => void; frame: (dt: number) => void } {
+function lamps(ui: Ui): Lamps {
   const el = h('div', 'logo');
   const px = ui.scale.px;
   const [w, hgt] = [innerWidth / px, innerHeight / px];
   const k = Math.max(2, Math.min(4, Math.floor(Math.min((w - 12) / 60, hgt / 62))));
   // In a low window the cables get shorter first, so that every sign keeps its place on the post.
-  const cable = hgt < 240 ? 6 : w < hgt ? 14 : Math.round(Math.max(8, Math.min(34, hgt - 304)));
+  const cable = hgt < 240 ? SHORTEST : w < hgt ? 14 : Math.round(Math.max(8, Math.min(34, hgt - 304)));
   const lay = logoLayout(GAME.title, k, cable);
   const cache = new Map<string, HTMLCanvasElement>();
   let shown = '';
@@ -48,6 +59,10 @@ function lamps(ui: Ui): { el: HTMLElement; light: (on: boolean) => void; frame: 
   calmState();
   return {
     el,
+    pull(missing) {
+      const by = Math.min(cable - SHORTEST, Math.ceil(Math.max(0, missing) / px));
+      el.style.marginTop = by > 0 ? `${-by * px}px` : '';
+    },
     light(v) {
       on = v;
       time = 0;
@@ -144,10 +159,13 @@ export const makeMenu: MakeScreen = ui => {
   const el = screen('menu', GAME.title, 'bare', page, lang, foot);
   el.dataset.wait = '';
 
-  /** Signs that would hang below the edge of the window get a second post. */
+  /** Signs that would hang below the edge of the window get a second post, and the lamps go up. */
   const fit = onNewSize(() => {
+    const missing = (): number => page.scrollHeight - page.clientHeight;
     page.classList.remove('twice');
-    page.classList.toggle('twice', page.scrollHeight > page.clientHeight + 2);
+    lights.pull(0);
+    page.classList.toggle('twice', missing() > 2);
+    lights.pull(missing());
   });
 
   /** Fills the big button once it is known whether somebody has played here before. */
@@ -162,7 +180,12 @@ export const makeMenu: MakeScreen = ui => {
       act = () =>
         void begin(async () => {
           // Asked only now: another tab may have begun a game since.
-          const { free } = await newestSave(ui.app.saves);
+          const { free, full } = await newestSave(ui.app.saves);
+          // Or three of them. Then this page is out of date, and nothing is replaced without a question.
+          if (full) {
+            ui.redraw();
+            return false;
+          }
           await startNew(ui, { mode: 'story', difficulty: 'normal', seed: linkedSeed() }, free);
           return true;
         });

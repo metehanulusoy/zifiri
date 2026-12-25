@@ -232,7 +232,7 @@ export class Plot {
   }
 
   /** Copies a baked model in. Models bring their own outline, so they own no line here. */
-  stamp(sp: Sprite, pal: Uint32Array, x: number, y: number, lift: number, flags: number): void {
+  stamp(sp: Sprite, pal: Uint32Array, x: number, y: number, lift: number, flags: number, owner = NO_LINE): void {
     const { size, C, Z, O } = this;
     const left = Math.floor(x * this.cos - y * this.sin) - this.u0 + sp.ox;
     const top = Math.floor((x * this.sin + y * this.cos) * TILT) - this.v0 + sp.oy - lift;
@@ -250,7 +250,7 @@ export class Plot {
         if (z < Z[i]) continue;
         Z[i] = z;
         C[i] = (pal[c] | fl) >>> 0;
-        O[i] = NO_LINE;
+        O[i] = owner;
         this.used = true;
       }
     }
@@ -259,3 +259,5 @@ export class Plot {
 
 /** Owner of pixels that never get a line around them. */
 export const NO_LINE = 0xffff;
+/** Owner of rock: blocks that touch are one mountain, and there is a line only where it drops away. */
+export const ROCK = 0xfffe;

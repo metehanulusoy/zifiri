@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TICKS } from '../../src/data/game.ts';
 import { XP } from '../../src/data/player.ts';
 import { ICON_INKS, SKILL_ICONS, SKILL_ICON_SIZE } from '../../src/data/skill-icons.ts';
 import { BASE } from '../../src/data/palette.ts';
@@ -9,10 +10,12 @@ import { CARDS } from '../../src/data/who.ts';
 import { ZOMBIE_KINDS } from '../../src/data/zombies.ts';
 import { Ev } from '../../src/sim/bus.ts';
 import { By } from '../../src/sim/hurt.ts';
+import { Btn } from '../../src/sim/input.ts';
 import { addXp, levelShare, skills, skillValue } from '../../src/sim/skills.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZState } from '../../src/sim/state.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { NIGHT_START } from '../../src/sim/time.ts';
 import { people as en } from '../../src/i18n/en/people.ts';
 import { people as tr } from '../../src/i18n/tr/people.ts';
 import { order, run, testSim } from '../helpers.ts';
@@ -151,7 +154,42 @@ describe('the offer', () => {
     expect(p.offer).toEqual([]);
     sim.s.zombies.x[i] = p.x + 400;
     wait(sim);
+    expect(p.offer).toEqual([]);
+    run(sim, CARDS.quiet * TICKS, {}, SYSTEMS);
     expect(p.offer.length).toBe(3);
+  });
+
+  it('waits until the hand that was fighting has come to rest', () => {
+    const sim = start();
+    const p = sim.s.player;
+    p.picks = 1;
+    for (let k = 0; k < 6; k++) {
+      run(sim, 3, { buttons: k % 2 === 0 ? Btn.Fire : Btn.Alt }, SYSTEMS);
+      run(sim, 50, {}, SYSTEMS);
+    }
+    expect(p.offer).toEqual([]);
+    run(sim, CARDS.quiet * TICKS, {}, SYSTEMS);
+    expect(p.offer.length).toBe(3);
+  });
+
+  it('waits for the end of a wave, not for the end of the night', () => {
+    const sim = testSim({ day: 3 }, SYSTEMS);
+    const { s } = sim;
+    s.t = NIGHT_START + 60;
+    s.player.picks = 1;
+    s.night.queue = [0];
+    const still = (seconds: number): void => {
+      for (let k = 0; k < seconds * TICKS; k++) {
+        // Nobody appears in this test, the night only knows that somebody will.
+        run(sim, 1, {}, [skills]);
+      }
+    };
+    still(6);
+    expect(s.player.offer).toEqual([]);
+    s.night.queue = [];
+    s.night.left = 0;
+    still(4);
+    expect(s.player.offer.length).toBe(3);
   });
 
   it('ignores choices that are not on the table', () => {

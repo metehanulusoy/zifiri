@@ -16,5 +16,7 @@ export default defineConfig({
     reportCompressedSize: true,
   },
   preview: { port: 4173, strictPort: true },
+  // Working copies and notes live there; watching them keeps a whole core busy.
+  server: { watch: { ignored: ['**/plans/**', '**/test-results/**'] } },
   plugins: [texts(), offline()],
 });

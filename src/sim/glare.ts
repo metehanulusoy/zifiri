@@ -24,6 +24,14 @@ export function yardIsEmpty(s: GameState): boolean {
   return true;
 }
 
+const isAtHome = ({ base }: GameState, x: number, y: number): boolean =>
+  (x - base.x) ** 2 + (y - base.y) ** 2 <= GLARE.radius * GLARE.radius;
+
+/** A flare out in the town gives all its heat when it is lit. At home its light is paid for like that of a lamp. */
+export function flareHeat(sim: Sim, x: number, y: number): void {
+  if (!isAtHome(sim.s, x, y)) addHeat(sim, x, y, LIGHTS.flare.heat);
+}
+
 /**
  * Glare: every lamp that burns over an empty yard in the dark makes the next wave bigger, second by second. With the
  * horde at the wall light is free. Light at home is paid for here and nowhere else; a lamp further out leaves heat
@@ -39,9 +47,7 @@ function shine(sim: Sim): void {
   let street = false;
   for (let k = 0; k < n; k++) {
     const l = list[k];
-    const dx = l.x - base.x;
-    const dy = l.y - base.y;
-    if (dx * dx + dy * dy > GLARE.radius * GLARE.radius) {
+    if (!isAtHome(s, l.x, l.y)) {
       // A flare gave all its heat when it was lit.
       if (l.kind !== 'flare') addHeat(sim, l.x, l.y, LIGHTS[l.kind].heat);
       continue;
@@ -57,15 +63,12 @@ function shine(sim: Sim): void {
   if (isWasted(s)) base.trace += (base.glow - GLARE.free) * (1 - daylight(s));
 }
 
-/** A flare gives off all its heat when it is lit, but not at home, where its light is paid for as glare. */
-export function flareHeat(sim: Sim, x: number, y: number): void {
-  const { base } = sim.s;
-  if ((x - base.x) ** 2 + (y - base.y) ** 2 > GLARE.radius ** 2) addHeat(sim, x, y, LIGHTS.flare.heat);
-}
+/** Nobody has been near for some seconds: the pause between two waves. */
+export const isLull = (s: GameState): boolean => s.base.traceT > GLARE.grace;
 
 /** True while light is being wasted: the next wave grows with every second of it. By day nobody sees a lamp. */
 export function isWasted(s: GameState): boolean {
-  return s.base.traceT > GLARE.grace && s.base.glow > GLARE.free && daylight(s) < 1;
+  return isLull(s) && s.base.glow > GLARE.free && daylight(s) < 1;
 }
 
 /** What the wasted light does to the next wave: 1 is no change. */

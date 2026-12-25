@@ -90,9 +90,10 @@ function investigate(sim: Sim, i: number): void {
     } else if (ai.chance(0.12)) roam(sim, i, z.x[i] + ai.range(-30, 30), z.y[i] + ai.range(-30, 30));
     return;
   }
-  const { player, lure } = sim.flow;
+  const { player, lure, trail } = sim.flow;
   if (player.leadsTo(x, y, 72) && follow(sim, i, player)) return;
   if (lure.leadsTo(x, y, 90) && follow(sim, i, lure)) return;
+  if (trail.leadsTo(x, y, 90) && follow(sim, i, trail)) return;
   roam(sim, i, x, y);
 }
 
@@ -215,7 +216,9 @@ function aura(sim: Sim): void {
 function afterBlow(sim: Sim, i: number): void {
   const { zombies: z } = sim.s;
   z.t[i] = 0;
-  z.state[i] = z.lost[i] < SENSES.loseAfter ? ZState.Chase : ZState.Wander;
+  // Whoever was called to a place goes on when the door on the way is down.
+  const called = (z.flags[i] & ZFlag.Lured) !== 0;
+  z.state[i] = z.lost[i] < SENSES.loseAfter ? ZState.Chase : called ? ZState.Investigate : ZState.Wander;
 }
 
 export const zombies: System = {
@@ -244,7 +247,8 @@ export const zombies: System = {
         if (z.cool[i] <= 0) afterBlow(sim, i);
       } else if (state === ZState.Attack) {
         if (swingArm(sim, i)) afterBlow(sim, i);
-      } else if (state === ZState.Chase && trick(sim, i)) {
+      } else if ((state === ZState.Chase || z.kind[i] === SHEPHERD) && trick(sim, i)) {
+        // The Shepherd roars wherever he is hurt, at the wall as well and with nobody in sight.
         if ((z.flags[i] & ZFlag.Charging) !== 0) continue;
       } else if (!engage(sim, i)) pace[i] = speedOf(sim, i, air);
       // On the way towards a wall that is already being worked on there is nothing left to walk.

@@ -201,6 +201,20 @@ describe('first day', () => {
     expect(tip()).toBe('');
   });
 
+  it('names the way to close the window only to somebody who stands before it', () => {
+    const sim = inTown(QUEST);
+    const { s } = sim;
+    s.story.quest = QUEST_IDS.indexOf('board');
+    const shop = insideOf(sim, giftBox(sim, 'pistol'));
+    put(sim, shop.x, shop.y);
+    play(sim, (QUESTS.board.wait + STEP.shows) * SECOND, QUEST);
+    expect([currentQuest(s), questView(sim).tip, s.story.seen]).toEqual(['board', '', []]);
+    const { x, y } = questView(sim);
+    put(sim, x - 40, y);
+    play(sim, (QUESTS.board.wait + 0.5) * SECOND, QUEST);
+    expect(questView(sim).tip).toBe('tip.board');
+  });
+
   it('keeps the story out of the night', () => {
     const sim = inTown(QUEST, { day: 4 });
     play(sim, 8, QUEST);
@@ -278,8 +292,12 @@ describe('story goals', () => {
     expect(done(play(sim, 7, QUEST))).toEqual(['battery']);
     s.player.slots[3] = makeStack('tyre');
     expect(done(play(sim, 7, QUEST))).toEqual(['tyre']);
-    truck(sim).fuel = 2;
-    expect([questView(sim).have, questView(sim).need]).toEqual([2, TRUCK.needsFuel]);
+    // Both parts are still in the bag: only what is in the truck counts.
+    const counted = (): number[] => [questView(sim).have, questView(sim).need];
+    truck(sim).fuel = TRUCK.needsFuel;
+    expect(counted()).toEqual([1, 3]);
+    Object.assign(truck(sim), { hasBattery: true, hasTyre: true });
+    expect(counted()).toEqual([3, 3]);
     s.story.flags.truckRuns = 1;
     expect(done(play(sim, 7, QUEST))).toEqual(['drive']);
   });

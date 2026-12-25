@@ -104,6 +104,22 @@ function missing(s: GameState, w: Wave): number {
   return Math.max(0, v);
 }
 
+/**
+ * What wave `k` leaves on the account. The last share alone may be too small for the new kinds, so the waves before
+ * it save up for them: the nearest ones first, and none more than half of its share.
+ */
+function aside(s: GameState, k: number): number {
+  const { waves } = s.night;
+  const last = waves.length - 1;
+  if (k === last) return 0;
+  let lack = missing(s, waves[last]);
+  let saved = 0;
+  for (let j = 0; j < last; j++)
+    if (j > k) lack -= plain(s, waves[j]) / 2;
+    else saved += plain(s, waves[j]) / 2;
+  return Math.max(0, Math.min(lack, saved));
+}
+
 /** May the wave that is `left` waves before the last one of the night bring a giant? */
 const giantsAllowed = (day: number, left: number): boolean =>
   left < GIANT_WAVES[Math.min(day, GIANT_WAVES.length) - 1];
@@ -140,11 +156,9 @@ function shop(sim: Sim, budget: number, last: number, most: number): { kinds: nu
 /** Lets wave `k` shop with its share and whatever is on the account of the night, where the rest goes back to. */
 function buy(sim: Sim, k: number, share: number, most = Infinity): number[] {
   const { night } = sim.s;
-  const last = night.waves.length - 1 - k;
-  // The last share alone may be too small for the new kinds, so the wave before it saves up for them.
-  const aside = last === 1 ? Math.min(share / 2, missing(sim.s, night.waves[k + 1])) : 0;
-  const { kinds, left } = shop(sim, share + night.carry - aside, last, most);
-  night.carry = left + aside;
+  const kept = aside(sim.s, k);
+  const { kinds, left } = shop(sim, share + night.carry - kept, night.waves.length - 1 - k, most);
+  night.carry = left + kept;
   return kinds;
 }
 
@@ -282,9 +296,13 @@ function dawn(sim: Sim): void {
   const { zombies: z, player: p, night } = s;
   const last = s.day - 1;
   const held = night.waves.length > 0 && p.mode !== 'dead';
-  if (held && (night.home >= nightLength(s) * DT * WAVES.homeShare || last === NIGHTS.length))
+  // Older games did not count. There every night so far is taken for one that was held.
+  p.stats[HELD] ??= last - 1;
+  if (held && (night.home >= nightLength(s) * DT * WAVES.homeShare || last === NIGHTS.length)) {
+    p.stats[HELD]++;
+    Object.assign(s.story.flags, { [WON]: last, [FELL]: night.killed });
     sim.bus.emit(Ev.NightWon, p.x, p.y, last);
-  else if (held) say(sim, 'say.nightAway');
+  } else if (held) say(sim, 'say.nightAway');
   for (let i = 0; i < z.n; i++) {
     if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Wave) === 0) continue;
     z.flags[i] &= ~(ZFlag.Wave | ZFlag.Hunter | ZFlag.Gathering);
@@ -302,6 +320,14 @@ function dawn(sim: Sim): void {
   }
   s.night = createNight();
 }
+
+/** Flags: the last night that was held, and how many of the horde fell in it. */
+export const WON = 'won';
+export const FELL = 'fell';
+/** The nights that were held, in the statistics. Whoever lies unconscious until dawn has held nothing. */
+const HELD = 'held';
+
+export const nightsHeld = ({ day, player }: GameState): number => player.stats[HELD] ?? day - 1;
 
 export const waves: System = {
   name: 'waves',
@@ -339,7 +365,10 @@ export const waves: System = {
     [Ev.Landed](sim, e) {
       const { bus, s } = sim;
       // What he throws burns or is loud where it comes down. Only the acid is not his.
-      if (isNight(s) && bus.a(e) !== LANDED.acid) leaveTrail(s, bus.x(e), bus.y(e));
+      if (!isNight(s) || bus.a(e) === LANDED.acid) return;
+      // What has fallen into the lake is looked for on the shore, or nobody would ever get there and give up.
+      const { x, y } = sim.flow.base.nearest(bus.x(e), bus.y(e));
+      leaveTrail(s, x, y);
     },
   },
 };

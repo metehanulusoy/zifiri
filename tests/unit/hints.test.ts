@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings, type ActionId } from '../../src/app/settings.ts';
+import { LESSON_IDS } from '../../src/data/lessons.ts';
 import { QUEST_IDS, QUESTS, type QuestId } from '../../src/data/quests.ts';
 import { setLang, t } from '../../src/i18n/index.ts';
+import { touchLayout } from '../../src/input/layout.ts';
 import { nameFor, RING } from '../../src/input/names.ts';
 import { Camera } from '../../src/render/camera.ts';
 import type { Surface } from '../../src/render/font.ts';
 import { drawGoal } from '../../src/render/hud/goal.ts';
 import { Hud, type HudView } from '../../src/render/hud/hud.ts';
 import { INK } from '../../src/render/hud/ink.ts';
+import { drawMorning } from '../../src/render/hud/morning.ts';
 import { createState, openSim } from '../../src/sim/create.ts';
 import { edgeCentre } from '../../src/sim/gridmap.ts';
-import { questView } from '../../src/sim/quest/view.ts';
+import { NOW, questView } from '../../src/sim/quest/view.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { NIGHT_START } from '../../src/sim/time.ts';
 import type { ScreenId } from '../../src/ui/types.ts';
 import { MAP, TILE } from '../../src/world/grid.ts';
 import { generateTown } from '../../src/world/town.ts';
@@ -21,10 +25,10 @@ import { Booth, type El } from './page-kit.ts';
 const PAD = 'Xbox 360 Controller';
 const FIRST = QUEST_IDS.filter(id => QUESTS[id].part === 'first' && QUESTS[id].key);
 
-describe('the control that a hint names', () => {
-  const name = (device: 'keyboard' | 'pad' | 'touch', a: string, more = {}): string =>
-    nameFor(device, a as ActionId, { ...defaultSettings('tr'), ...more }, false, PAD);
+const name = (device: 'keyboard' | 'pad' | 'touch', a: string, more = {}): string =>
+  nameFor(device, a as ActionId, { ...defaultSettings('tr'), ...more }, false, PAD);
 
+describe('the control that a hint names', () => {
   it('exists for every lesson of the first day on every device', () => {
     for (const id of FIRST)
       for (const d of ['keyboard', 'pad', 'touch'] as const)
@@ -110,6 +114,23 @@ describe('the pages on a pad', () => {
     expect(bar(b).hidden, 'the settings are no part of the ring').toBe(true);
   });
 
+  it('name the control of the goal in the notebook, where a hint can be read again', () => {
+    for (const [device, id, words] of [
+      ['keyboard', 'board', 'B Ahşap barikatı'],
+      ['pad', 'board', 'Select RB Ahşap barikatı'],
+      ['touch', 'board', 'İnşa Ahşap barikatı'],
+      ['touch', 'hit', 'Sağ çubuk Halkanın dışına'],
+      ['pad', 'grocery', 'Bakkal karşıda.'],
+    ] as const) {
+      const b = booth();
+      b.device = device;
+      b.sim!.s.story.quest = QUEST_IDS.indexOf(id);
+      b.ui.open('notebook');
+      const now = b.page.querySelector('.book-part')!;
+      expect(now.children.map(e => e.textContent).find(line => line.startsWith(words))).toBeTruthy();
+    }
+  });
+
   it('number the cards of a new skill only for somebody with number keys', () => {
     for (const device of ['keyboard', 'pad', 'touch'] as const) {
       const b = booth();
@@ -186,6 +207,24 @@ describe('the goal at the upper rim', () => {
     }
   });
 
+  it('makes room for a word about the night that has just been held', () => {
+    const { sim, v, s } = lesson('board', 0);
+    const drawn = (): number => s.px.fill(0).length && [drawMorning(s, v) ? 1 : 0][0];
+    expect(drawn(), 'no night yet').toBe(0);
+    sim.s.day = 2;
+    sim.s.t = 60;
+    Object.assign(sim.s.story.flags, { won: 1, fell: 9 });
+    const box = drawMorning(s, v)!;
+    expect(box[0] + box[2]).toBeCloseTo(s.w, -1);
+    expect(s.px.some(c => c === INK.gold)).toBe(true);
+    // It fits on the narrowest telephone as well, and makes way for the next goal.
+    expect(drawMorning({ ...s, w: 180 }, v)![0]).toBeGreaterThanOrEqual(0);
+    sim.s.t = 9 * 60;
+    expect(drawn(), 'later').toBe(0);
+    Object.assign(sim.s, { day: 3, t: 60 });
+    expect(drawn(), 'a night that was not held').toBe(0);
+  });
+
   it('explains the buttons for a structure in the hand only where they carry no words', () => {
     for (const touch of [false, true]) {
       const q = lesson('night', 0, { touch, placing: true });
@@ -206,6 +245,81 @@ describe('the goal at the upper rim', () => {
     beside.sim.s.player.focus = { kind: 'search', x: x - 8, y, id: 0, key: '', hold: 0 } as never;
     drawGoal(beside.s, beside.v);
     expect(gold(beside, x, y)).toBe(0);
+  });
+
+  it('leaves the star when the words have gone, until it gets dark', () => {
+    /** What is on the display after so many seconds of a goal of the second day, at this hour of the clock. */
+    const shown = (seconds: number, at: number): { words: boolean; dots: number } => {
+      const q = lesson('battery', -900);
+      q.sim.s.day = 2;
+      q.sim.s.t = at;
+      q.sim.s.story.flags['q.wait'] = seconds;
+      const words = drawGoal(q.s, q.v) !== null;
+      return { words, dots: q.s.px.reduce((n, c) => n + (c !== 0 ? 1 : 0), 0) };
+    };
+    const { wait } = QUESTS.battery;
+    expect(shown(wait + 1, NIGHT_START / 2).words).toBe(true);
+    const later = shown(wait + 60, NIGHT_START / 2);
+    expect(later.words).toBe(false);
+    expect(later.dots).toBeGreaterThan(60);
+    expect(shown(wait + 60, NIGHT_START + 60)).toEqual({ words: false, dots: 0 });
+  });
+
+  it('says at night only what it has to say, without the job that waits for the morning', () => {
+    /** Height of the box with the words, and how much is painted below it: the star and its metres. */
+    const shown = (at: number): { tall: number; dots: number } => {
+      const q = lesson('battery', -900);
+      Object.assign(q.sim.s, { day: 2, t: at });
+      q.sim.s.story.flags[NOW] = LESSON_IDS.indexOf('lampsOut') + 1;
+      const [, y0, , y1] = drawGoal(q.s, q.v)!;
+      expect(q.asked).toEqual(['master']);
+      return { tall: y1 - y0, dots: q.s.px.subarray((y1 + 1) * q.s.w).filter(c => c !== 0).length };
+    };
+    const day = shown(NIGHT_START / 2);
+    const night = shown(NIGHT_START + 60);
+    expect(night.tall).toBe(day.tall);
+    expect(night.tall).toBeLessThan(24);
+    expect(day.dots).toBeGreaterThan(60);
+    expect(night.dots).toBe(0);
+  });
+
+  it('tells a box that holds every line of it, however small the phone is', () => {
+    const q = lesson('hit', 0, { touch: true, corner: { w: 72, h: 50 } });
+    for (const width of [420, 284]) {
+      const px = new Uint32Array(width * 160);
+      const low = drawGoal({ w: width, h: 160, px }, q.v)![3];
+      const lowest = Math.floor(px.lastIndexOf(INK.gold) / width);
+      expect(low, `${width} dots`).toBeGreaterThanOrEqual(lowest);
+      expect(low, `${width} dots`).toBeLessThan(lowest + 6);
+    }
+  });
+
+  // Small phones lying down, with letters a step larger than the normal ones.
+  it.each([
+    [640, 360, false],
+    [640, 360, true],
+    [568, 320, true],
+  ])('ends beside the buttons round the thumb, %i x %i, left hand %s', (w, h, leftHanded) => {
+    const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+    const { spots, corner } = touchLayout({ w, h, dpr: 3, dot: 2, inset }, 1, leftHanded);
+    const round = [spots.roll, spots.weapon, spots.crouch, spots.light];
+    for (const id of FIRST) {
+      const q = lesson(id, 0, {
+        touch: true,
+        corner: { w: corner.w / 2, h: corner.h / 2 },
+        bow: round.map(b => [b.x / 2, b.y / 2, (b.x + b.w) / 2, (b.y + b.h) / 2]),
+        key: a => name('touch', a, { leftHanded }),
+      });
+      const s = { w: w / 2, h: h / 2, px: new Uint32Array((w * h) / 4) };
+      drawGoal(s, q.v);
+      let hidden = 0;
+      s.px.forEach((c, i) => {
+        if (c !== INK.gold && c !== INK.text) return;
+        const [x, y] = [(i % s.w) * 2 + 1, Math.floor(i / s.w) * 2 + 1];
+        if (round.some(b => Math.hypot(x - b.x - b.w / 2, y - b.y - b.h / 2) < b.w / 2)) hidden++;
+      });
+      expect(hidden, id).toBe(0);
+    }
   });
 
   it('shows the door to somebody who has to go out', () => {

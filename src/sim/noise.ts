@@ -8,7 +8,17 @@ import { ZFlag, ZState } from './state.ts';
 import { isNight } from './time.ts';
 
 /** Who makes the noise. Steps leave no heat; engines and generators add theirs per second. */
-export const From = { Step: 0, Weapon: 1, World: 2, Engine: 3, Generator: 4, Lure: 5, Work: 6, Zombie: 7 } as const;
+export const From = {
+  Step: 0,
+  Weapon: 1,
+  World: 2,
+  Engine: 3,
+  Generator: 4,
+  Lure: 5,
+  Work: 6,
+  Zombie: 7,
+  Scream: 8,
+} as const;
 
 /** The only way to be loud. Rain swallows some of it, thunder nearly everything. */
 export function makeNoise(sim: Sim, x: number, y: number, radius: number, from: number): void {
@@ -49,6 +59,9 @@ function hear(sim: Sim, x: number, y: number, r: number, from: number): void {
     if (d2 > inner * inner && !sees(sim.world, x, y, z.x[i], z.y[i])) continue;
     const state = z.state[i];
     if (state === ZState.Attack || state === ZState.Stun || (state === ZState.Chase && !lure)) continue;
+    // Whoever was called to a place does not turn round for the window his neighbour breaks on the way. A scream
+    // is another matter: there is somebody to be had.
+    if (from === From.World && (z.flags[i] & ZFlag.Lured) !== 0) continue;
     if (state === ZState.Chase && z.lost[i] < 1) continue;
     if (state === ZState.Sleep) z.flags[i] &= ~ZFlag.Lying;
     if (state !== ZState.Investigate || lure) sim.bus.emit(Ev.Noticed, z.x[i], z.y[i], i, z.kind[i], 0);

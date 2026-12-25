@@ -1,5 +1,5 @@
+import { LESSON_IDS, LESSONS, type LessonId } from '../../data/lessons.ts';
 import { QUEST_IDS, QUESTS, STEP, type QuestDef, type QuestId } from '../../data/quests.ts';
-import { isWasted } from '../glare.ts';
 import type { Sim } from '../sim.ts';
 import type { GameState } from '../state.ts';
 import { isNight } from '../time.ts';
@@ -19,6 +19,8 @@ export interface QuestView {
   tip: string;
   /** Action whose key belongs to the hint, empty without one. */
   action: string;
+  /** The hint has nothing to do with the goal: something is being told for the first and only time. */
+  aside: boolean;
   /** Where the goal lies in pixels, NaN when it has no place. */
   x: number;
   y: number;
@@ -33,6 +35,7 @@ const view: QuestView = {
   key: '',
   tip: '',
   action: '',
+  aside: false,
   x: NaN,
   y: NaN,
   have: 0,
@@ -43,10 +46,13 @@ export const currentQuest = (s: GameState): QuestId => QUEST_IDS[Math.min(s.stor
 
 export const tipKey = (id: QuestId): string => 'tip.' + id;
 
-/** The one rule of light that nobody guesses. It is said over the first empty yard and never again after that. */
-export const LAMPS_TIP = 'tip.lampsOut';
-export const teachesLamps = (s: GameState): boolean =>
-  s.night.warned > 0 && isNight(s) && isWasted(s) && !s.story.seen.includes(LAMPS_TIP);
+/** Flag: the number of the lesson that is being told, counted from 1; 0 for none. */
+export const NOW = 'q.lesson';
+
+export const lessonKey = (id: LessonId): string => 'tip.' + id;
+
+/** The lesson on the screen, null without one. */
+export const lessonNow = (s: GameState): LessonId | null => LESSON_IDS[(s.story.flags[NOW] ?? 0) - 1] ?? null;
 
 /** Is the hint of the current step on the screen? */
 export function showsTip(s: GameState, id: QuestId): boolean {
@@ -65,10 +71,12 @@ export function questView(sim: Sim): QuestView {
   const count = step.count?.(sim);
   view.id = id;
   view.part = def.part;
-  view.key = 'quest.' + id;
-  const lamps = teachesLamps(s);
-  view.tip = lamps ? LAMPS_TIP : showsTip(s, id) ? tipKey(id) : '';
-  view.action = lamps ? 'master' : def.key;
+  // By day the first night is still something to get ready for.
+  view.key = 'quest.' + id + (id === 'night' && !isNight(s) ? '.day' : '');
+  const lesson = lessonNow(s);
+  view.tip = lesson ? lessonKey(lesson) : showsTip(s, id) ? tipKey(id) : '';
+  view.action = lesson ? LESSONS[lesson].key : def.key;
+  view.aside = lesson !== null;
   view.x = at ? at.x : NaN;
   view.y = at ? at.y : NaN;
   view.have = count ? count[0] : 0;

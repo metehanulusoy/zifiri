@@ -1,10 +1,9 @@
-import { dcos, dsin } from '../core/dmath.ts';
 import { TICKS } from '../data/game.ts';
 import { LOOT, SEARCH } from '../data/loot.ts';
 import type { ContainerKind } from '../data/loot-def.ts';
-import { NOISE } from '../data/player.ts';
+import { NOISE, PLAYER } from '../data/player.ts';
 import { PROPS, type PropDef } from '../data/props.ts';
-import { Edge, MAP, TILE, type World } from '../world/grid.ts';
+import type { World } from '../world/grid.ts';
 import { lootOf } from '../world/rooms/spots.ts';
 import { makeStack } from './bag.ts';
 import { handOver } from './economy/drops.ts';
@@ -13,6 +12,8 @@ import { tellFood } from './economy/larder.ts';
 import { isOpenTo } from './economy/places.ts';
 import { Ev } from './bus.ts';
 import { propsNear } from './near.ts';
+import { isWindowless } from './light.ts';
+import { ahead } from './reach.ts';
 import { From, makeNoise } from './noise.ts';
 import { say } from './say.ts';
 import type { Deed, Sim, System } from './sim.ts';
@@ -56,8 +57,6 @@ const isLocked = (sim: Sim, kind: ContainerKind): boolean => kind === 'safe' && 
 function nearestPlace(sim: Sim): number {
   const { s, world } = sim;
   const { player: p } = s;
-  const fx = dcos(p.angle);
-  const fy = dsin(p.angle);
   let best = -1;
   let score = Infinity;
   propsNear(sim, p.x, p.y, SEARCH.reach + WIDEST, i => {
@@ -67,9 +66,7 @@ function nearestPlace(sim: Sim): number {
     if (isKnown(box) && box.items.every(q => !q)) return;
     touch(world, i, p.x, p.y);
     if (spot.d > SEARCH.reach) return;
-    const dx = spot.x - p.x;
-    const dy = spot.y - p.y;
-    const v = spot.d + 9 * (1 - (dx * fx + dy * fy) / Math.max(1, Math.sqrt(dx * dx + dy * dy)));
+    const v = spot.d + PLAYER.turn * (1 - ahead(sim, spot.x, spot.y));
     if (v >= score || !isOpenTo(sim, world.props[i].x, world.props[i].y)) return;
     score = v;
     best = i;
@@ -78,19 +75,7 @@ function nearestPlace(sim: Sim): number {
 }
 
 /** A room without a window: dark, and nobody has cleared it out yet. */
-export function isDarkRoom(w: World, prop: number): boolean {
-  const p = w.props[prop];
-  const id = w.room[Math.floor(p.y / TILE) * MAP + Math.floor(p.x / TILE)];
-  const r = id === 0 ? undefined : w.rooms.find(q => q.id === id);
-  if (!r) return false;
-  const glass = (kind: number): boolean =>
-    kind === Edge.Window || kind === Edge.WindowBroken || kind === Edge.Shop || kind === Edge.ShopBroken;
-  for (let x = r.x; x < r.x + r.w; x++)
-    if (glass(w.edgeN[r.y * MAP + x]) || glass(w.edgeN[(r.y + r.l) * MAP + x])) return false;
-  for (let y = r.y; y < r.y + r.l; y++)
-    if (glass(w.edgeW[y * MAP + r.x]) || glass(w.edgeW[y * MAP + r.x + r.w])) return false;
-  return true;
-}
+export const isDarkRoom = (w: World, prop: number): boolean => isWindowless(w, w.props[prop].x, w.props[prop].y);
 
 /** Rows in the window of an opened cupboard; there is always room to put something back. */
 const ROOM = 8;

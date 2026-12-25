@@ -1,8 +1,11 @@
 import type { AimContext } from '../app/contracts.ts';
 import type { ActionId } from '../app/settings.ts';
+import { CHEST } from '../input/math.ts';
 import type { Sim } from '../sim/sim.ts';
 import { cursorCss, type CursorKind } from './cursor.ts';
+import type { Box } from './hud/edges.ts';
 import { Hud } from './hud/hud.ts';
+import type { Rooms } from './hud/places.ts';
 import { sizesFor } from './size.ts';
 import { Stage, type StageView, type Stock } from './stage.ts';
 
@@ -16,6 +19,8 @@ export interface Layout {
   band: number;
   /** CSS pixels that the small buttons take in the upper right corner, 0 without them. */
   corner: { w: number; h: number };
+  /** The large buttons round the thumb, CSS pixels. */
+  bow?: readonly { x: number; y: number; w: number; h: number }[];
 }
 
 interface Layer {
@@ -42,6 +47,8 @@ function layer(el: HTMLCanvasElement, opaque: boolean): Layer {
   return { el, ctx, image: null, px: null };
 }
 
+const scaled = (b: Box, k: number): Box => [b[0] * k, b[1] * k, b[2] * k, b[3] * k];
+
 /** Copies pixels to a canvas; the ImageData is only a window onto the renderer's own memory. */
 function show(l: Layer, px: Uint32Array, w: number, h: number): void {
   if (l.px !== px || !l.image || l.el.width !== w || l.el.height !== h) {
@@ -61,6 +68,10 @@ export class Screen {
   stage: Stage | null = null;
   /** Something to draw over the finished picture before it is shown, for the developer view. */
   over: ((stage: Stage) => void) | null = null;
+  /** Is a page open over the game? */
+  covered = false;
+  /** Where the page shows words over the picture, CSS pixels. The signs in the world and the goal give way to them. */
+  words: readonly Box[] = [];
   /** Device pixels per game pixel and per pixel of the display. */
   k = 4;
   private hs = 4;
@@ -109,9 +120,9 @@ export class Screen {
 
   arrange(layout: Layout): void {
     const { layout: old } = this;
+    this.layout = layout;
     const same = old.corner.w === layout.corner.w && old.corner.h === layout.corner.h && old.band === layout.band;
     if (same && old.touch === layout.touch && old.textSize === layout.textSize) return;
-    this.layout = layout;
     this.measure();
   }
 
@@ -156,8 +167,15 @@ export class Screen {
   }
 
   draw(view: StageView, alpha: number, dt: number): void {
+    if (this.dpr !== devicePixelRatio) {
+      // The window has come to a screen with finer dots. It keeps its size, so no browser calls that a resize.
+      this.measure();
+      dispatchEvent(new Event('resize'));
+    }
     const { stage, world, dpr, k } = this;
     if (!stage) return;
+    const { signs = [], goal } = this.rooms ?? {};
+    view.taken = [...this.words, ...signs, ...(goal ? [goal] : [])].map(b => scaled(b, dpr / k));
     stage.draw(view, alpha, dt);
     this.over?.(stage);
     const { cam, out, hero } = stage;
@@ -192,8 +210,39 @@ export class Screen {
     const { bright, inset } = this;
     const css = this.hs / this.dpr;
     const corner = { w: Math.ceil(this.layout.corner.w / css), h: Math.ceil(this.layout.corner.h / css) };
-    hud.draw({ sim, cam, touch, css, corner, inset, time, placing, count, bright, key });
+    const bow = layout.bow?.map(({ x, y, w, h }): Box => [x / css, y / css, (x + w) / css, (y + h) / css]);
+    const words = this.words.map(b => scaled(b, 1 / css));
+    const { covered } = this;
+    const { x, y, w, h } = stage.signs.plate;
+    const prompt = w > 0 ? scaled([x, y, x + w, y + h], this.k / this.hs) : null;
+    hud.draw({
+      sim,
+      cam,
+      touch,
+      css,
+      corner,
+      bow,
+      inset,
+      time,
+      placing,
+      count,
+      bright,
+      words,
+      prompt,
+      covered,
+      key,
+    });
     show(glass, hud.s.px, hud.s.w, hud.s.h);
+  }
+
+  /** Where words find room between the display and the player, CSS pixels. Null while no display is shown. */
+  get rooms(): Rooms | null {
+    const { rooms } = this.hud;
+    if (!this.stage || !rooms) return null;
+    const dot = this.hs / this.dpr;
+    const { news, sounds, goal, signs, up } = rooms;
+    const of = (b: Box): Box => scaled(b, dot);
+    return { dot, up, news: of(news), sounds: sounds && of(sounds), goal: goal && of(goal), signs: signs.map(of) };
   }
 
   /** 0 for a dark corner, 1 for snow in the beam of a lamp. A few dozen pixels are enough to tell. */
@@ -228,7 +277,7 @@ export class Screen {
     ctx.angle = cam.angle;
     ctx.scale = k / dpr;
     ctx.px = (cam.sx(own.x, own.y) - cam.fracX) * ctx.scale;
-    ctx.py = (cam.sy(own.x, own.y, p.vehicle >= 0 ? 0 : 12) - cam.fracY) * ctx.scale;
+    ctx.py = (cam.sy(own.x, own.y, p.vehicle >= 0 ? 0 : CHEST) - cam.fracY) * ctx.scale;
     ctx.inVehicle = p.vehicle >= 0;
   }
 

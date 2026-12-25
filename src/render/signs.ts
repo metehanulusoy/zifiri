@@ -1,6 +1,7 @@
 import { hasText, t } from '../i18n/index.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { SPECIAL } from '../data/zombies.ts';
+import { REASONS } from '../sim/interact.ts';
 import type { Sim } from '../sim/sim.ts';
 import { GRAVITY } from '../sim/throw.ts';
 import { iconBox, iconPixels, ICON_SIZE } from '../ui/icons/index.ts';
@@ -10,7 +11,9 @@ import type { Camera } from './camera.ts';
 import { drawText, fill, textWidth, type Surface } from './font.ts';
 import type { Frame } from './frame.ts';
 import type { Effects, Pop } from './fx/react.ts';
+import type { Box } from './hud/edges.ts';
 import { blend, INK, veil } from './hud/ink.ts';
+import { placeFor, touch } from './hud/places.ts';
 
 const TONES: Record<Pop['tone'], number> = { good: INK.good, bad: INK.red, plain: INK.text, gold: INK.gold };
 const BLACK = INK.dark;
@@ -30,12 +33,18 @@ export interface SignView {
   scale: number;
   noiseRing: boolean;
   aim: AimDots | null;
+  /** Parts of the picture that words cover. */
+  taken: readonly Box[];
+  /** The figure of the player. It is laid over the picture afterwards, so words under it could not be read. */
+  body: Box | null;
+  /** A page lies over the picture. What one could do out there waits until it is closed. */
+  covered: boolean;
 }
 
 /** Signs that belong to a place in the world. They are drawn after the light, so darkness never hides them. */
 export class Signs {
-  /** Where the prompt of this picture stands. Rising words keep clear of it. */
-  private readonly plate = { x: 0, y: 0, w: 0, h: 0 };
+  /** Where the prompt of this picture stands. Rising words and the star of the goal keep clear of it. */
+  readonly plate = { x: 0, y: 0, w: 0, h: 0 };
 
   draw(sim: Sim, cam: Camera, f: Frame, fx: Effects, out: Surface, v: SignView): void {
     if (v.noiseRing || fx.rings.some(r => r.loud)) this.rings(cam, fx, out);
@@ -252,21 +261,34 @@ export class Signs {
       return;
     }
     const f = p.focus;
-    if (!f || p.mode !== 'free') return;
-    const k = v.scale;
+    const { key } = v;
+    // The keys belong to an open page.
+    if (!f || p.mode !== 'free' || v.covered) return;
     const label = t(f.label, { arg: f.arg });
-    const can = f.label !== 'act.locked' && f.label !== 'act.needBar' && f.label !== 'act.blocked';
-    const cap = can && v.key !== '' ? textWidth(v.key, k) + 6 * k : 0;
-    const w = cap + textWidth(label, k) + 8 * k;
-    const h = 13 * k;
-    const x = Math.max(2, Math.min(out.w - w - 2, Math.round(cam.sx(f.x, f.y)) - (w >> 1)));
-    const y = Math.max(2, Math.round(cam.sy(f.x, f.y, 34)) - h);
+    const can = !REASONS.has(f.label);
+    const capOf = (k: number): number => (can && key !== '' ? textWidth(key, k) + 6 * k : 0);
+    const boxOf = (k: number): Box => {
+      const w = capOf(k) + textWidth(label, k) + 8 * k;
+      const x = Math.max(2, Math.min(out.w - w - 2, Math.round(cam.sx(f.x, f.y)) - (w >> 1)));
+      const y = Math.max(2, Math.round(cam.sy(f.x, f.y, 34)) - 13 * k);
+      const own: Box = [x, y, x + w, y + 13 * k];
+      if (!v.body || !touch(own, v.body)) return own;
+      const over = v.body[1] - 2 - 13 * k;
+      return over < 2 ? own : [x, over, x + w, over + 13 * k];
+    };
+    const { at, k, moved } = placeFor(boxOf, v.scale, v.taken, out.w, out.h);
+    // On glass the button says the same, so there it need not look for another place.
+    if (moved && key === '') return;
+    const [x, y] = at;
+    const cap = capOf(k);
+    const w = at[2] - x;
+    const h = at[3] - y;
     Object.assign(this.plate, { x, y, w, h });
     veil(out, x, y, w, h, BLACK, 214);
     if (cap > 0) {
       fill(out, x + 2 * k, y + 2 * k, cap - 2 * k, 9 * k, INK.text);
       fill(out, x + 2 * k, y + 10 * k, cap - 2 * k, k, INK.dim);
-      drawText(out, v.key, x + 4 * k, y + 3 * k, BLACK, k);
+      drawText(out, key, x + 4 * k, y + 3 * k, BLACK, k);
     }
     drawText(out, label, x + cap + 4 * k, y + 3 * k, can ? INK.text : INK.dim, k);
   }

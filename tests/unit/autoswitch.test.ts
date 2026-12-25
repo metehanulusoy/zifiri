@@ -47,6 +47,18 @@ describe('the automatic switch', () => {
     expect(lit()).toBe(false);
   });
 
+  it('waits for the current when the generator stands still', () => {
+    const { sim, lit, pass, horde } = yard();
+    const engine = sim.s.structures.find(st => st?.kind === 'generator')!;
+    engine.on = false;
+    horde(true);
+    pass(AUTO_SWITCH.on + 5);
+    expect(lit()).toBe(false);
+    engine.on = true;
+    pass(1);
+    expect(lit()).toBe(true);
+  });
+
   it('leaves the switch to the player who touches it, until the yard changes', () => {
     const { sim, lit, pass, horde } = yard();
     horde(true);
@@ -59,6 +71,18 @@ describe('the automatic switch', () => {
     expect(lit()).toBe(false);
     horde(true);
     pass(AUTO_SWITCH.on + 1);
+    expect(lit()).toBe(true);
+  });
+
+  it('waits for a blown fuse to be changed', () => {
+    const { sim, lit, pass, horde } = yard();
+    sim.s.base.fuse = true;
+    horde(true);
+    pass(AUTO_SWITCH.on + 5);
+    expect(lit()).toBe(false);
+    expect(sim.s.news).toEqual([]);
+    sim.s.base.fuse = false;
+    pass(1);
     expect(lit()).toBe(true);
   });
 

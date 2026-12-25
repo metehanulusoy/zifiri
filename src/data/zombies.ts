@@ -133,7 +133,7 @@ export const SPECIAL = {
   /** The shepherd roars when his health falls past these shares, and the fuse of the base blows. */
   roarAt: [0.75, 0.5, 0.25],
   roarWindup: 2,
-  /** A flare or a bomb this close to him breaks it off. */
+  /** A flare or a bomb this close to him breaks the roar while his staff is up. */
   roarBreak: 48,
   /** Seconds of a bright beam that stir and wake a sleeper. */
   beamStir: 0.6,
@@ -143,6 +143,9 @@ export const SPECIAL = {
   /** Only these have teeth that infect. */
   biters: ['walker', 'runner', 'crawler', 'armored', 'shade'],
   bleedChance: 0.3,
+  /** So many seconds from the start of a new game no blow and no bite takes a beginner below this health. */
+  mercyTime: 90,
+  mercyHealth: 40,
   maxPerEdge: 3,
 } as const;
 
@@ -170,5 +173,9 @@ export const DIRECTOR = {
   /** Share of rests that bring a find, and share that bring a far sound. */
   gift: 0.4,
   sound: 0.45,
+  /** Seconds between the far scream and the group a hot cell calls, and how far from the cell it starts out. */
   callDelay: 8,
+  callFrom: [360, 640],
+  /** So many seconds longer than others they go on looking for the place, however long the way around the houses. */
+  callPatience: 60,
 } as const;

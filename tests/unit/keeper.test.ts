@@ -3,6 +3,7 @@ import type { SaveStore } from '../../src/app/contracts.ts';
 import { REGION_KEYS } from '../../src/data/regions.ts';
 import { Keeper } from '../../src/app/keeper.ts';
 import { createSaveStore } from '../../src/app/saves.ts';
+import { COPIES, use } from '../../src/app/store.ts';
 import { sealState } from '../../src/sim/create.ts';
 import { clock } from '../../src/sim/clock.ts';
 import { death } from '../../src/sim/death.ts';
@@ -131,6 +132,22 @@ describe('the keeper of games', () => {
     await settled();
     disk.full = false;
     expect((await saves.read(0))?.state.tick).toBe(300);
+  });
+
+  it('falls back on the save before when the last one is broken, also after a change of the difficulty', async () => {
+    const sim = begin();
+    play(sim, 5);
+    await save(sim);
+    sim.s.difficulty = 'easy';
+    play(sim, 5);
+    await save(sim);
+    // The second save lies in the second place of the slot.
+    await use(COPIES, 'readwrite', false, store => {
+      const ask = store.get(1);
+      ask.onsuccess = () => store.put({ ...ask.result, bytes: new Uint8Array(9) }, 1);
+    });
+    const found = await saves.read(0);
+    expect([found?.repaired, found?.state.tick]).toEqual([true, 300]);
   });
 
   it('names day and place of the moment the player left, not of the last save', async () => {

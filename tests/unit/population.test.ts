@@ -5,12 +5,12 @@ import { clock } from '../../src/sim/clock.ts';
 import { fields } from '../../src/sim/fields.ts';
 import { population } from '../../src/sim/population.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import { OFFSCREEN, spawnZombie } from '../../src/sim/spawn.ts';
+import { countAlive, OFFSCREEN, spawnZombie } from '../../src/sim/spawn.ts';
 import { ZFlag, ZState } from '../../src/sim/state.ts';
 import { dayLength, NIGHT_START } from '../../src/sim/time.ts';
 import { waves } from '../../src/sim/waves.ts';
 import { zombies } from '../../src/sim/zombies.ts';
-import { TILE } from '../../src/world/grid.ts';
+import { TILE, type World } from '../../src/world/grid.ts';
 import { run, testSim, testWorld } from '../helpers.ts';
 import { dusk, NIGHT } from './night-kit.ts';
 
@@ -18,28 +18,33 @@ import { dusk, NIGHT } from './night-kit.ts';
 const HOUSES = 3;
 const MARKET = 2;
 
-/** The test meadow with beds for its quarter in the north-west, far from the player. */
-function quarter(systems = [clock, population]): Sim {
-  const w = testWorld();
+/** Beds for a quarter in a square of eighteen tiles. */
+function beds(w: World, region: number, tile: number): void {
   for (let k = 0; k < 36; k++)
     w.spots.push({
       kind: 'nest',
-      x: (64 + (k % 6) * 3) * TILE,
-      y: (64 + Math.floor(k / 6) * 3) * TILE,
-      region: HOUSES,
+      x: (tile + (k % 6) * 3) * TILE,
+      y: (tile + Math.floor(k / 6) * 3) * TILE,
+      region,
       building: 0,
       n: 0,
       angle: 0,
     });
+}
+
+/** The test meadow with beds for its quarter in the north-west, far from the player. */
+function quarter(systems = [clock, population]): Sim {
+  const w = testWorld();
+  beds(w, HOUSES, 64);
   return testSim({}, systems, w);
 }
 
-function tally(sim: Sim): { all: number; asleep: number } {
+function tally(sim: Sim, id = HOUSES): { all: number; asleep: number } {
   const { zombies: z } = sim.s;
   let all = 0;
   let asleep = 0;
   for (let i = 0; i < z.n; i++) {
-    if (z.alive[i] === 0 || z.region[i] !== HOUSES) continue;
+    if (z.alive[i] === 0 || z.region[i] !== id) continue;
     all++;
     if (z.state[i] === ZState.Sleep) asleep++;
   }
@@ -92,6 +97,56 @@ describe('the people of a quarter', () => {
     expect(s.zombies.alive[near]).toBe(1);
     expect(s.zombies.state[near]).toBe(ZState.Wander);
     expect(s.zombies.x[near]).toBe(s.player.x + 200);
+  });
+});
+
+describe('the slider for the number of zombies', () => {
+  const SYSTEMS = [clock, population];
+  const both = [HOUSES, MARKET];
+
+  /** The player in the north-west, with the houses in reach and the market far away. */
+  function crowd(count: number, cap = 300): Sim {
+    const w = testWorld();
+    beds(w, HOUSES, 64);
+    w.areas.push({ id: MARKET, key: 'market', x: 200, y: 200, w: 40, l: 40 });
+    beds(w, MARKET, 210);
+    const sim = testSim({ mode: 'custom', custom: { count, speed: 1, loot: 1, night: 1 }, cap }, SYSTEMS, w);
+    sim.s.player.x = sim.s.player.y = 30 * TILE;
+    run(sim, 30, {}, SYSTEMS);
+    return sim;
+  }
+
+  it('counts by day as well', () => {
+    expect([0.4, 1, 2].map(n => tally(crowd(n)).all)).toEqual([5, 12, 24]);
+  });
+
+  it('leaves a wave its room in the fullest town, and every quarter in reach the same share', () => {
+    const room = 200 * POPULATION.most;
+    const sim = crowd(20, 200);
+    const { player: p, regions } = sim.s;
+    const shown = (): number[] => both.map(id => tally(sim, id).all);
+    const total = (): number[] => both.map((id, k) => shown()[k] + regions[id].asleep + regions[id].awake);
+    expect(total()).toEqual([240, 240]);
+    expect(Math.abs(shown()[0] - room)).toBeLessThan(3);
+    p.x = p.y = 170 * TILE;
+    run(sim, 30, {}, SYSTEMS);
+    // The houses, which had the stage for themselves, have given back half of it.
+    for (const n of shown()) expect(Math.abs(n - room / 2)).toBeLessThan(3);
+    expect(total()).toEqual([240, 240]);
+  });
+});
+
+describe('a stage full of the horde', () => {
+  it('takes no more than its limit; the rest of a quarter waits as a number', () => {
+    const SYSTEMS = [clock, population];
+    const sim = quarter(SYSTEMS);
+    const { s } = sim;
+    s.cap = 40;
+    for (let k = 0; k < 35; k++)
+      spawnZombie(sim, (100 + k) * TILE, 150 * TILE, 'walker', ZState.Wander, ZFlag.Wave);
+    run(sim, 30, {}, SYSTEMS);
+    const { asleep, awake, live } = s.regions[HOUSES];
+    expect([live, countAlive(sim), tally(sim).all, asleep + awake]).toEqual([true, 40, 5, 7]);
   });
 });
 

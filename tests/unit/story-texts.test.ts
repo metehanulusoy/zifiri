@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ACTIONS } from '../../src/app/settings.ts';
 import { DAY } from '../../src/data/game.ts';
 import { HAPPENINGS, TOWER } from '../../src/data/happenings.ts';
+import { LESSON_IDS } from '../../src/data/lessons.ts';
 import { ROLES } from '../../src/data/people.ts';
 import { QUEST_IDS, QUESTS } from '../../src/data/quests.ts';
 import { POPULATION } from '../../src/data/regions.ts';
@@ -15,7 +16,6 @@ import { GLYPHS } from '../../src/render/glyphs.ts';
 import { Cause, CAUSE_KIND } from '../../src/sim/bus.ts';
 import { deathKeys } from '../../src/sim/quest/death.ts';
 import { ENDING_IDS } from '../../src/sim/quest/endings.ts';
-import { LAMPS_TIP } from '../../src/sim/quest/view.ts';
 
 const LANGS: Record<string, Record<string, string>> = { tr, en };
 const keys = Object.keys(tr);
@@ -64,7 +64,8 @@ describe('texts of the story', () => {
       ...['true', 'trap'].flatMap(k => [`event.call.${k}.0`, `event.call.${k}.1`]),
       ...Array.from({ length: 20 }, (_, k) => [`note.${k + 1}`, `note.${k + 1}.d`]).flat(),
       ...QUEST_IDS.flatMap(id => [`quest.${id}`, `tip.${id}`]),
-      LAMPS_TIP,
+      ...LESSON_IDS.map(id => `tip.${id}`),
+      'quest.night.day',
       ...ENDING_IDS.flatMap(id =>
         ['', '.d', '.line', '.dead', '.dog', ...ROLES.map(r => '.' + r)].map(q => `ending.${id}${q}`),
       ),

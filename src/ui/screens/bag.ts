@@ -179,7 +179,7 @@ export const makeBag: MakeScreen = (ui): Screen => {
     if (hadBox)
       tab(
         'box',
-        () => boxTitle(sim),
+        () => (p.box?.kind === 'chest' ? t('ui.box.chest') : boxTitle(sim)),
         () => side === 'box' && view === 'side',
         () => show('side', 'box'),
       );
@@ -224,6 +224,7 @@ export const makeBag: MakeScreen = (ui): Screen => {
   };
 
   let wornSign = '';
+  let names = (): void => {};
   const update = (): void => {
     const open = boxSlots(s);
     if ((open !== null) !== hadBox) {
@@ -271,6 +272,8 @@ export const makeBag: MakeScreen = (ui): Screen => {
 
     busy.update();
 
+    names();
+
     const stack = stackAt(chosen);
     el.classList.toggle('has-card', stack !== null);
     card.hidden = stack === null;
@@ -312,7 +315,7 @@ export const makeBag: MakeScreen = (ui): Screen => {
     h('p', { class: 'bag-help', at: { 'aria-hidden': 'true' } }, t('ui.bag.help')),
     busy.el,
   );
-  dragSlots(el, host);
+  names = dragSlots(el, host);
   drawTabs();
   update();
   // Out of a cupboard one wants everything, from a chest something: that is where the focus starts.

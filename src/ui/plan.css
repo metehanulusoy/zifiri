@@ -6,7 +6,7 @@
 }
 .plan {
   display: grid;
-  grid-template: 'head head' auto 'wheel side' minmax(0, 1fr) / auto minmax(0, calc(172 * var(--px)));
+  grid-template: 'head head' auto 'wheel side' minmax(0, 1fr) / auto minmax(0, calc(172 * var(--px) * var(--g)));
   gap: var(--4) var(--12);
   max-width: 100%;
   max-height: 100%;
@@ -140,6 +140,18 @@
     transform: translateX(calc(-3 * var(--px)));
   }
 }
+/* Where there is little room the price and the button come before the explanation, so that both stay in sight. */
+.zui[data-size='2'] .plan-text > p:not(.plan-group) {
+  order: 1;
+}
+@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .plan-text > p:not(.plan-group) {
+    order: 1;
+  }
+  .plan-group {
+    display: none;
+  }
+}
 /* Large letters do not fit into the wheel; beside it the name stands as well. */
 @media (min-aspect-ratio: 1/1) {
   .zui[data-size='2'] .wheel-name {
@@ -168,9 +180,6 @@
   .plan-text {
     gap: var(--2);
   }
-  .plan-group {
-    display: none;
-  }
 }
 @media (max-height: 480px) {
   .plan {
@@ -180,5 +189,21 @@
   }
   .plan-text {
     gap: var(--2);
+  }
+}
+@media (max-height: 480px) and (max-width: 760px) {
+  .plan-text {
+    overflow-wrap: anywhere;
+  }
+  .plan-text .t1 {
+    font-size: var(--mid);
+  }
+  .zui:not([data-size='2']) .plan-text .t1,
+  .zui[data-size='2'] .plan > .head-row h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

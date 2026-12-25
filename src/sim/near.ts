@@ -1,5 +1,17 @@
 import { SIZE, type World } from '../world/grid.ts';
 import type { Sim } from './sim.ts';
+import { ZState, type GameState } from './state.ts';
+
+/** Whoever stands this near to a wall is at it. */
+const AT_WALL = 52;
+
+/** Is one of the dead who are awake at this place? */
+export function isBeset({ zombies: z }: GameState, x: number, y: number, r = AT_WALL): boolean {
+  for (let i = 0; i < z.n; i++)
+    if (z.alive[i] === 1 && z.state[i] !== ZState.Sleep && (z.x[i] - x) ** 2 + (z.y[i] - y) ** 2 < r * r)
+      return true;
+  return false;
+}
 
 const CELL = 64;
 const COLS = SIZE / CELL;

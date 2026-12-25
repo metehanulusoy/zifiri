@@ -298,4 +298,6 @@ export const CARDS = {
   toughHealth: 5,
   /** No zombie on the player's heels within this range before the game stops for a choice. */
   calm: 170,
+  /** And so many seconds without a blow or a shot: the hand that was fighting must not choose. */
+  quiet: 3,
 } as const;

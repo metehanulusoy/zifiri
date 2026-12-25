@@ -153,8 +153,8 @@ export const priceBoard: Painter = (p, w, h) => {
     screw(p, x, y, x);
 };
 
-/** Lined school paper with a red margin and the ring of a tea glass. */
-export const schoolPaper: Painter = (p, w, h) => {
+/** Lined school paper with a red margin and the ring of a tea glass, `ring` pixels from the left. */
+const schoolPaper = (p: Paint, w: number, h: number, ring: number): void => {
   paper(p, 0, 0, w, h, 'cream', 91);
   for (let y = 14; y < h - 6; y += 22) {
     p.disc(6, y, 2.4, ink('soot', 0.9));
@@ -162,7 +162,7 @@ export const schoolPaper: Painter = (p, w, h) => {
   }
   p.rect(16, 0, 1, h, ink('rose', 0.95));
   p.rect(18, 0, 1, h, ink('rose', 1.08));
-  if (w > 150) teaRing(p, w - 34, h - 32, 17, 92);
+  if (w > 150) teaRing(p, ring, 4, 17, 92);
   // One corner folded over.
   for (let i = 0; i < 13; i++) {
     p.rect(w - 13 + i, i, 13 - i, 1, 0);
@@ -171,6 +171,13 @@ export const schoolPaper: Painter = (p, w, h) => {
   }
   border(p);
 };
+
+/**
+ * The ring lies between title and button, where nothing is ever written; half of it was on the table. For the left
+ * hand the button stands on the other side.
+ */
+export const pageRight: Painter = (p, w, h) => schoolPaper(p, w, h, w - 56);
+export const pageLeft: Painter = (p, w, h) => schoolPaper(p, w, h, 70);
 
 /** The town plan itself, unfolded: a sheet with the marks of three folds across and two down. */
 export const townSheet: Painter = (p, w, h) => {

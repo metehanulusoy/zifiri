@@ -1,4 +1,5 @@
 import { CARDS } from '../data/who.ts';
+import { TICKS } from '../data/game.ts';
 import { XP } from '../data/player.ts';
 import { QUEST_IDS, QUESTS } from '../data/quests.ts';
 import { SKILL_IDS, SKILLS, SPARE_GIFTS, xpForLevel, type SkillId } from '../data/skills.ts';
@@ -6,10 +7,12 @@ import { ZOMBIES, ZOMBIE_KINDS } from '../data/zombies.ts';
 import { fitBag, hasSkill } from './bag.ts';
 import { Ev } from './bus.ts';
 import { maxHealth } from './fitness.ts';
+import { Btn } from './input.ts';
 import { isCalm } from './people/calm.ts';
 import { say, tally } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import type { GameState } from './state.ts';
+import { isNight } from './time.ts';
 
 const isSkill = (id: string): id is SkillId => id in SKILLS;
 const giftIndex = (id: string): number => (SPARE_GIFTS as readonly string[]).indexOf(id);
@@ -66,6 +69,14 @@ function learn(sim: Sim, id: string): void {
 /** Steps of the story that have been rewarded, one bit each: they may come in any order, but count once. */
 const STEPS = 'xpSteps';
 const HOME = 'xpHome';
+/** The last tick on which there was no time for cards. */
+const BUSY = 'xpBusy';
+
+/** Is somebody after the player, or a wave on its feet? */
+const isPressed = (sim: Sim): boolean => {
+  const { left, queue } = sim.s.night;
+  return !isCalm(sim) || (isNight(sim.s) && left + queue.length > 0);
+};
 
 /** Points, levels and the choice of skills. */
 export const skills: System = {
@@ -81,7 +92,10 @@ export const skills: System = {
       flags[HOME] = s.base.level;
     }
     const { player: p } = s;
-    if (p.picks <= 0 || p.offer.length > 0 || s.tick % 15 !== 0 || !isCalm(sim)) return;
+    if ((sim.input.buttons & (Btn.Fire | Btn.Alt)) !== 0 || (s.tick % 15 === 0 && isPressed(sim)))
+      flags[BUSY] = s.tick;
+    if (p.picks <= 0 || p.offer.length > 0 || s.tick % 15 !== 0) return;
+    if (s.tick - (flags[BUSY] ?? -Infinity) < CARDS.quiet * TICKS) return;
     p.offer = deal(sim);
     if (p.offer.length === 0) p.picks = 0;
   },

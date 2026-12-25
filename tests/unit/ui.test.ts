@@ -312,11 +312,11 @@ describe('saves and numbers', () => {
   });
 
   it('continues with the newest game and starts in a free slot, else in the oldest', () => {
-    expect(chooseSlot([])).toEqual({ save: null, free: 0 });
+    expect(chooseSlot([])).toEqual({ save: null, free: 0, full: false });
     const two = chooseSlot([save(0, 50), null, save(2, 90)]);
     expect(two.save?.slot).toBe(2);
-    expect(two.free).toBe(1);
-    expect(chooseSlot([save(0, 50), save(1, 20), save(2, 90)]).free).toBe(1);
+    expect(two).toMatchObject({ free: 1, full: false });
+    expect(chooseSlot([save(0, 50), save(1, 20), save(2, 90)])).toMatchObject({ free: 1, full: true });
   });
 
   it('reads back the number of a town', () => {

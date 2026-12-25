@@ -1,7 +1,7 @@
 /* Town plan: one sheet with the drawing on the left and the printed key on the right. */
 .plan-sheet {
   display: grid;
-  grid-template: minmax(0, 1fr) / auto minmax(0, calc(170 * var(--px)));
+  grid-template: minmax(0, 1fr) / auto minmax(0, calc(170 * var(--px) * var(--g)));
   gap: var(--10);
   max-width: 100%;
   height: min(100%, calc(294 * var(--px)));
@@ -14,6 +14,8 @@
   min-height: 0;
 }
 .map-view {
+  display: flex;
+  align-items: flex-start;
   width: calc(278 * var(--px));
   max-width: 100%;
   max-height: calc(278 * var(--px));
@@ -31,7 +33,7 @@
   display: none;
 }
 .town {
-  display: block;
+  flex: none;
   width: calc(var(--w) * var(--px));
   max-width: none;
   image-rendering: pixelated;
@@ -143,6 +145,15 @@
     left: auto;
     right: var(--4);
     bottom: var(--4);
+  }
+}
+/* On phones the buttons lie over the right end of the town: some more way to scroll brings it out from under them. */
+@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 760px) {
+  .zui:not(.left) .map-view::after {
+    content: '';
+    flex: none;
+    width: calc(var(--tap) + var(--8));
+    height: 1px;
   }
 }
 @media (max-height: 480px) {
@@ -323,13 +334,17 @@
   .ask-safe .ask-body {
     display: contents;
   }
+  /* The wheels stay in sight when the words beside them have to scroll. */
   .ask-safe .safe {
+    position: sticky;
+    top: 0;
     grid-area: 1 / 1 / 4 / 2;
-    align-self: center;
+    align-self: start;
+    padding-top: var(--2);
   }
   .ask-safe .ask-acts {
     grid-column: 2;
     align-self: end;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(56 * var(--fp))), 1fr));
   }
 }

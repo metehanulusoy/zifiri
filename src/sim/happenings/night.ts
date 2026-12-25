@@ -3,7 +3,7 @@ import { hash2f } from '../../core/rng.ts';
 import { FIRE } from '../../data/happenings.ts';
 import { TILE } from '../../world/grid.ts';
 import { Ev } from '../bus.ts';
-import { isHome } from '../economy/places.ts';
+import { hasPower } from '../economy/places.ts';
 import { addHeat } from '../noise.ts';
 import { say } from '../say.ts';
 import type { Sim } from '../sim.ts';
@@ -13,12 +13,8 @@ import type { Kind } from './kinds.ts';
 import { dice, Stage, ticks, type Entry } from './plan.ts';
 import { isOpen, isOpenNear, near, openPlace, pickSpot, regionName, tileOf } from './place.ts';
 
-/** A generator that feeds the base right now. */
-const isRunning = (s: GameState): boolean =>
-  s.structures.some(st => st?.kind === 'generator' && st.on && st.fuel > 0 && isHome(s, st));
-
 /** Only a fuse under load can blow, and nobody is woken for it once the night is over. */
-const canBlow = (s: GameState): boolean => !s.base.fuse && !s.night.calm && isRunning(s);
+const canBlow = (s: GameState): boolean => !s.base.fuse && !s.night.calm && hasPower(s);
 
 export const fuse: Kind = {
   warn(sim) {

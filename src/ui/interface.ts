@@ -2,6 +2,8 @@ import type { App, Input } from '../app/contracts.ts';
 import type { ActionId } from '../app/settings.ts';
 import { getLang, setLang, type TextArgs } from '../i18n/index.ts';
 import { RING } from '../input/names.ts';
+import type { Box } from '../render/hud/edges.ts';
+import type { Rooms } from '../render/hud/places.ts';
 import type { Sim } from '../sim/sim.ts';
 import { patterns } from './art/patterns.ts';
 import { Calls } from './auto.ts';
@@ -10,6 +12,7 @@ import { explored } from './explored.ts';
 import { records } from './records.ts';
 import { FocusKeeper, focusOn, focusStart, onPage, pressFocus, pushFocus, trapTab } from './focus.ts';
 import { Messages } from './messages.ts';
+import { markMore } from './more.ts';
 import { Pad } from './pad.ts';
 import { actionsOf } from './keys.ts';
 import { takeBack } from './parts/sure.ts';
@@ -40,8 +43,11 @@ const PANELS: Partial<Record<ActionId, ScreenId>> = {
 };
 
 const LIVE_EVERY = 0.12;
-/** Clicks meant for the game must not land on a card that has just appeared. */
-const WAIT_MS = 380;
+/**
+ * Clicks meant for the game must not land on a page that opened by itself. It sleeps for the `least` time and until
+ * the hand has rested for `after`, but never longer than `most`. Milliseconds.
+ */
+const REST = { least: 600, after: 450, most: 1800 } as const;
 const SAME_KEY_MS = 250;
 
 /** Everything made of HTML: menus, panels of the running game, messages and captions. */
@@ -60,6 +66,7 @@ export class Interface implements Ui {
   private look = '';
   private handled = new Map<ActionId, number>();
   private readyAt = 0;
+  private restBy = 0;
   private frames = 0;
   private readonly pad = new Pad();
   private readonly keeper = new FocusKeeper();
@@ -78,7 +85,14 @@ export class Interface implements Ui {
     patterns(root);
     addEventListener('resize', () => this.measure());
     addEventListener('keydown', e => this.onKey(e), true);
-    addEventListener('pointerdown', () => root.classList.remove('by-keys'), true);
+    addEventListener(
+      'pointerdown',
+      () => {
+        this.tooEarly();
+        root.classList.remove('by-keys');
+      },
+      true,
+    );
     this.still.addEventListener('change', () => this.settingsChanged());
     // Screens are measured when they open; by then the typeface should be there.
     document.fonts.load("10px 'Zifiri'").catch(() => {});
@@ -131,6 +145,12 @@ export class Interface implements Ui {
 
   redraw(): void {
     this.rebuild();
+  }
+
+  /** The display tells what it leaves free for words, and gets to know where they stand. */
+  keepClear(rooms: Rooms | null): readonly Box[] {
+    this.messages.keepClear(rooms);
+    return this.messages.boxes;
   }
 
   say(key: string, args?: TextArgs): void {
@@ -192,15 +212,16 @@ export class Interface implements Ui {
     }
     explored.frame(sim);
     records.frame(sim);
-    this.messages.frame(sim, dt, this.app.paused, this.input.device === 'touch');
     this.root.classList.toggle('leafs', this.ring.show(this, this.current));
     const top = this.stack.at(-1);
+    this.messages.frame(this, dt, top?.screen.el ?? null);
     if (!top) return;
     if (!this.calm) top.screen.frame?.(dt);
     this.live += dt;
     if (this.live >= LIVE_EVERY) {
       this.live = 0;
       top.screen.live?.();
+      markMore(top.screen.el);
     }
     this.watchFocus();
   }
@@ -237,6 +258,7 @@ export class Interface implements Ui {
       pushFocus(el, step.dx, step.dy);
     }
     if (step.ok && now >= this.readyAt) pressFocus(el);
+    else if (step.ok) this.tooEarly();
     if (step.back) this.back();
   }
 
@@ -316,11 +338,24 @@ export class Interface implements Ui {
   }
 
   private hold(): void {
-    this.readyAt = performance.now() + WAIT_MS;
-    const top = this.stack.at(-1);
-    if (!top) return;
-    top.screen.el.classList.add('wait');
-    setTimeout(() => top.screen.el.classList.remove('wait'), WAIT_MS);
+    const el = this.stack.at(-1)?.screen.el;
+    if (!el) return;
+    const now = performance.now();
+    this.readyAt = now + REST.least;
+    this.restBy = now + REST.most;
+    el.classList.add('wait');
+    const look = (): void => {
+      const left = this.readyAt - performance.now();
+      if (left > 0) setTimeout(look, left);
+      else el.classList.remove('wait');
+    };
+    look();
+  }
+
+  /** A press on a page that still sleeps was meant for the game and puts it off a little longer. */
+  private tooEarly(): void {
+    const now = performance.now();
+    if (now < this.readyAt) this.readyAt = Math.min(this.restBy, Math.max(this.readyAt, now + REST.after));
   }
 
   private back(): void {
@@ -353,6 +388,7 @@ export class Interface implements Ui {
   private onKey(e: KeyboardEvent): void {
     const top = this.stack.at(-1);
     if (!top) return;
+    if (!e.repeat) this.tooEarly();
     this.root.classList.add('by-keys');
     if (top.screen.key?.(e)) {
       this.used(e);
@@ -369,7 +405,9 @@ export class Interface implements Ui {
       this.used(e);
       return;
     }
-    if (e.code === 'Tab') {
+    const { keys } = this.app.settings;
+    // The bag closes with the key that opened it, and that may be the one that walks through all other pages.
+    if (e.code === 'Tab' && !(top.id === 'bag' && actionsOf(keys, 'Tab').includes('bag'))) {
       trapTab(top.screen.el, e.shiftKey);
       this.used(e);
       return;
@@ -388,8 +426,7 @@ export class Interface implements Ui {
     }
     if (e.repeat) return;
     // The key that opened a panel closes it again; another panel's key changes over to that one.
-    const { settings } = this.app;
-    for (const a of actionsOf(settings.keys, e.code)) {
+    for (const a of actionsOf(keys, e.code)) {
       const id = PANELS[a];
       if (!id && a !== 'pause' && a !== 'turnLeft' && a !== 'turnRight') continue;
       this.onAction(a);

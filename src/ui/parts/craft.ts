@@ -34,6 +34,8 @@ export function craftBoard(ui: Ui, sim: Sim): CraftBoard {
     times = 1;
     last = '';
     draw();
+    // On a low screen the price and its button would open below the edge.
+    list.querySelector('.ticket-more')?.scrollIntoView({ block: 'nearest' });
   };
 
   const ticket = (

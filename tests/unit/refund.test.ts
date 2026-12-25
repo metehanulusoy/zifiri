@@ -68,6 +68,9 @@ describe('what a machine gives back', () => {
     const st = sim.s.structures[raise(sim, 'turret')]!;
     sim.s.people.push({ ...mechanic });
     expect(costOf(sim.s, 'turret').metal).toBeLessThan(cost.metal!);
+    // While the hammer is warm everything comes back, but never more than was paid.
+    expect(refundOf(sim.s, st)).toEqual({ metal: cost.metal, parts: cost.parts });
+    sim.s.tick += BUILD.fresh * 60;
     expect(refundOf(sim.s, st)).toEqual({ metal: share(cost.metal), parts: share(cost.parts) });
   });
 });

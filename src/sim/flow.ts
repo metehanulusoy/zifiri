@@ -45,6 +45,49 @@ export function crossing(src: FlowSource, key: number): number {
   return st ? Math.min(NEVER - 1, base + 5 + Math.round((st.hp / 50) * STEP)) : base;
 }
 
+/** Extra price of a gap no body fits through. Only where there is no other way at all they try it all the same. */
+const PINCH = 300;
+
+/**
+ * Extra price of a step over this edge. Half of the way may be taken by a thing on either side of it. The other half
+ * is wide enough for a body, but not when a wall or a hedge ends there, or a thing stands corner to corner.
+ */
+function pinch(src: FlowSource, key: number): number {
+  const { solid } = src.world;
+  const flat = key < TILES;
+  const tile = flat ? key : key - TILES;
+  const along = flat ? 1 : SUBS;
+  // First quarter of the tile; every row of tiles is two rows of quarters.
+  const q = tile * 4 - (tile % MAP) * 2;
+  const o = q - (flat ? SUBS : 1);
+  const [a, b, c, d] = [solid[q], solid[q + along], solid[o], solid[o + along]];
+  if ((a | b | c | d) === 0) return 0;
+  // A tile without any room says so itself.
+  if ((a && b) || (c && d)) return 0;
+  if ((a && d) || (b && c)) return PINCH;
+  // The edges at the end of the free half, on both sides of this one.
+  const end = (flat ? TILES : 0) + tile + (a || c ? (flat ? 1 : MAP) : 0);
+  return crossing(src, end) !== 0 || crossing(src, end - (flat ? MAP : 1)) !== 0 ? PINCH : 0;
+}
+
+/** Price of stepping over an edge, NEVER through a wall. */
+function passage(src: FlowSource, key: number): number {
+  const cost = crossing(src, key);
+  return cost === NEVER ? NEVER : cost + pinch(src, key);
+}
+
+/** The neighbours of a tile, those straight ahead before the corners. */
+const AROUND = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
+
 /** Price of standing on a tile, NEVER when there is no room. */
 export function standing(src: FlowSource, tile: number): number {
   const x = tile % MAP;
@@ -184,26 +227,17 @@ export class FlowField {
         this.flat(i, d);
         continue;
       }
-      const north = y > 0 ? crossing(src, t) : NEVER;
-      const south = y < h - 1 ? crossing(src, t + MAP) : NEVER;
-      const west = x > 0 ? crossing(src, TILES + t) : NEVER;
-      const east = x < w - 1 ? crossing(src, TILES + t + 1) : NEVER;
-      const okN = north !== NEVER && this.relax(i - w, d + north);
-      const okS = south !== NEVER && this.relax(i + w, d + south);
-      const okW = west !== NEVER && this.relax(i - 1, d + west);
-      const okE = east !== NEVER && this.relax(i + 1, d + east);
-      // Diagonals only where nothing at all stands on the four edges around the corner.
-      if (okN && north === 0) {
-        if (okW && west === 0 && crossing(src, TILES + t - MAP) === 0 && crossing(src, t - 1) === 0)
-          this.relax(i - w - 1, d, DIAGONAL - STEP);
-        if (okE && east === 0 && crossing(src, TILES + t - MAP + 1) === 0 && crossing(src, t + 1) === 0)
-          this.relax(i - w + 1, d, DIAGONAL - STEP);
+      const north = y > 0 ? this.step(t, i, i - w, d) : NEVER;
+      const south = y < h - 1 ? this.step(t + MAP, i, i + w, d) : NEVER;
+      const west = x > 0 ? this.step(TILES + t, i, i - 1, d) : NEVER;
+      const east = x < w - 1 ? this.step(TILES + t + 1, i, i + 1, d) : NEVER;
+      if (north === 0) {
+        if (west === 0) this.corner(TILES + t - MAP, t - 1, i - w, i - 1, i - w - 1, d);
+        if (east === 0) this.corner(TILES + t - MAP + 1, t + 1, i - w, i + 1, i - w + 1, d);
       }
-      if (okS && south === 0) {
-        if (okW && west === 0 && crossing(src, TILES + t + MAP) === 0 && crossing(src, t + MAP - 1) === 0)
-          this.relax(i + w - 1, d, DIAGONAL - STEP);
-        if (okE && east === 0 && crossing(src, TILES + t + MAP + 1) === 0 && crossing(src, t + MAP + 1) === 0)
-          this.relax(i + w + 1, d, DIAGONAL - STEP);
+      if (south === 0) {
+        if (west === 0) this.corner(TILES + t + MAP, t + MAP - 1, i + w, i - 1, i + w - 1, d);
+        if (east === 0) this.corner(TILES + t + MAP + 1, t + MAP + 1, i + w, i + 1, i + w + 1, d);
       }
     }
     if (this.open > 0) return false;
@@ -234,13 +268,31 @@ export class FlowField {
     if (b < back[i + w + 1]) this.push(i + w + 1, b);
   }
 
-  /** Tries to improve a tile. Returns whether anybody can stand there at all. */
-  private relax(i: number, d: number, extra = 0): boolean {
-    const c = this.costOf(i);
-    if (c === NEVER) return false;
-    const n = d + c + extra;
-    if (n < this.back[i]) this.push(i, n);
-    return true;
+  /** Tries to improve the neighbour `j` over an edge. Returns the price of the edge, NEVER when nobody can go there. */
+  private step(key: number, i: number, j: number, d: number): number {
+    const src = this.src!;
+    const edge = crossing(src, key);
+    if (edge === NEVER) return NEVER;
+    const c = this.costOf(j);
+    if (c === NEVER) return NEVER;
+    // Where nothing stands on either tile no gap is too narrow.
+    const price = c === STEP && this.tileCost[i] === STEP ? edge : edge + pinch(src, key);
+    const n = d + c + price;
+    if (n < this.back[j]) this.push(j, n);
+    return price;
+  }
+
+  /** The same for the tile `j` behind a corner: only where nothing at all is in the way on the two edges beyond it. */
+  private corner(a: number, b: number, i1: number, i2: number, j: number, d: number): void {
+    const src = this.src!;
+    if (crossing(src, a) !== 0 || crossing(src, b) !== 0) return;
+    const { tileCost } = this;
+    const c = this.costOf(j);
+    if (c === NEVER) return;
+    const n = d + c + DIAGONAL - STEP;
+    if (n >= this.back[j]) return;
+    const bare = c === STEP && tileCost[i1] === STEP && tileCost[i2] === STEP;
+    if (bare || (pinch(src, a) === 0 && pinch(src, b) === 0)) this.push(j, n);
   }
 
   /** Distance of a map tile to the goal, FAR outside the window or without a way. */
@@ -248,6 +300,25 @@ export class FlowField {
     const x = tx - this.x0;
     const y = ty - this.y0;
     return x < 0 || y < 0 || x >= this.w || y >= this.h ? FAR : this.dist[y * this.w + x];
+  }
+
+  /**
+   * The nearest place within `r` tiles from which it knows a way: the point itself if it is one, or if there is none.
+   * Twelve tiles are more than anybody throws, and more than from the middle of a cell of heat to its corners.
+   */
+  nearest(x: number, y: number, r = 12): { x: number; y: number } {
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    let place = { x, y };
+    let best = this.at(tx, ty) === FAR ? r * r + 1 : 0;
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= best || this.at(tx + dx, ty + dy) === FAR) continue;
+        best = d2;
+        place = { x: (tx + dx + 0.5) * TILE, y: (ty + dy + 0.5) * TILE };
+      }
+    return place;
   }
 
   /**
@@ -260,26 +331,30 @@ export class FlowField {
     const t = ty * MAP + tx;
     let best = -1;
     let cost = here;
-    const n = ty > 0 ? crossing(src, t) : NEVER;
-    const s = ty < MAP - 1 ? crossing(src, t + MAP) : NEVER;
-    const w = tx > 0 ? crossing(src, TILES + t) : NEVER;
-    const e = tx < MAP - 1 ? crossing(src, TILES + t + 1) : NEVER;
     const look = (dx: number, dy: number, c: number): void => {
       const d = this.at(tx + dx, ty + dy);
       if (d === FAR || d + c >= cost) return;
       cost = d + c;
       best = t + dy * MAP + dx;
     };
+    if (src.grid.near[t] === 0) {
+      for (const [dx, dy] of AROUND) look(dx, dy, 0);
+      return best;
+    }
+    // A neighbour the field never came to has no room; nobody cuts the corner beside it.
+    const n = this.at(tx, ty - 1) !== FAR ? passage(src, t) : NEVER;
+    const s = this.at(tx, ty + 1) !== FAR ? passage(src, t + MAP) : NEVER;
+    const w = this.at(tx - 1, ty) !== FAR ? passage(src, TILES + t) : NEVER;
+    const e = this.at(tx + 1, ty) !== FAR ? passage(src, TILES + t + 1) : NEVER;
     if (n !== NEVER) look(0, -1, n);
     if (s !== NEVER) look(0, 1, s);
     if (w !== NEVER) look(-1, 0, w);
     if (e !== NEVER) look(1, 0, e);
-    if (n === 0 && w === 0 && crossing(src, TILES + t - MAP) === 0 && crossing(src, t - 1) === 0) look(-1, -1, 0);
-    if (n === 0 && e === 0 && crossing(src, TILES + t - MAP + 1) === 0 && crossing(src, t + 1) === 0)
-      look(1, -1, 0);
-    if (s === 0 && w === 0 && crossing(src, TILES + t + MAP) === 0 && crossing(src, t + MAP - 1) === 0)
+    if (n === 0 && w === 0 && passage(src, TILES + t - MAP) === 0 && passage(src, t - 1) === 0) look(-1, -1, 0);
+    if (n === 0 && e === 0 && passage(src, TILES + t - MAP + 1) === 0 && passage(src, t + 1) === 0) look(1, -1, 0);
+    if (s === 0 && w === 0 && passage(src, TILES + t + MAP) === 0 && passage(src, t + MAP - 1) === 0)
       look(-1, 1, 0);
-    if (s === 0 && e === 0 && crossing(src, TILES + t + MAP + 1) === 0 && crossing(src, t + MAP + 1) === 0)
+    if (s === 0 && e === 0 && passage(src, TILES + t + MAP + 1) === 0 && passage(src, t + MAP + 1) === 0)
       look(1, 1, 0);
     return best;
   }

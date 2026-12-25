@@ -59,6 +59,10 @@ describe('getting the truck going', () => {
     go(sim, 5);
     expect(v.fuel).toBe(4);
     expect(sim.s.news.map(n => n.key)).toContain('say.truckReady');
+    // There is room for more in the tank, but the big moment belongs to the key.
+    pack(sim, 'fuel', 4);
+    go(sim, 2);
+    expect(sim.s.player.focus).toMatchObject({ label: 'act.drive' });
     press(sim);
     expect(sim.s.player).toMatchObject({ mode: 'drive', vehicle: v.id });
     expect(v.engine).toBe(true);

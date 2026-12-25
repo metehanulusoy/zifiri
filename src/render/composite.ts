@@ -3,6 +3,7 @@ import type { LightMap } from './lightmap.ts';
 import { TILT } from './bake.ts';
 import { FLAG } from './color.ts';
 import { ROUGH, SOFT } from './noise.ts';
+import { crest, OPEN, WAVES } from './water.ts';
 
 /** 4x4 ordered dithering matrix, values 0..15. */
 export const BAYER = new Uint8Array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]);
@@ -13,12 +14,18 @@ const FACE_DY = [0, 1, 3, 4, 3, 1, 0, 0];
 /** Room for looking left of and above the picture. */
 const EDGE = 16;
 
+/**
+ * How far right and down the pixels of a 4x4 block look for their light: sixteen different places, in an order in
+ * which neighbours never look alike. So the edge of a beam is evenly grained, whichever way it runs.
+ */
+const LOOK_X = [3, 1, 2, 0, 0, 2, 1, 3, 3, 1, 2, 0, 0, 2, 1, 3];
+const LOOK_Y = [2, 0, 2, 0, 3, 1, 3, 1, 0, 2, 0, 2, 1, 3, 1, 3];
 const OX = new Int32Array(8 * 16);
 const OY = new Int32Array(8 * 16);
 for (let f = 0; f < 8; f++)
   for (let b = 0; b < 16; b++) {
-    OX[f * 16 + b] = FACE_DX[f] + (BAYER[b] & 3) + EDGE;
-    OY[f * 16 + b] = FACE_DY[f] + (BAYER[(b * 5 + 3) & 15] & 3) + EDGE;
+    OX[f * 16 + b] = FACE_DX[f] + LOOK_X[b] + EDGE;
+    OY[f * 16 + b] = FACE_DY[f] + LOOK_Y[b] + EDGE;
   }
 
 /** Three light levels travel in one number, ten bits each, so one addition dithers all of them. */
@@ -54,21 +61,26 @@ const MIRROR = [0x9c, 0xb2, 0xc8] as const;
 const TABLE = { SKY: 0, ROOM: 1, ROOF: 2, WATER: 3 } as const;
 const TABLES = 4;
 
-/** What a flag byte asks for beyond plain lighting. */
+/** What a flag byte asks for beyond plain lighting: snow, or water from the rim of a puddle to a lake. */
 const PLAIN = 0;
 const SNOWY = 1;
 const RIM = 2;
 const DEEP = 3;
+const LAKE = 4;
 
 /** How much of the light of the sky a full lamp takes away, of 256. */
 const GIVE_WAY = 210;
 /** From here on lit snow gets brighter much more slowly. */
 const KNEE = 196;
-/** What a puddle gives back of the lit air above it: little on the whole, much on the crests of its ripples. */
+/** What water gives back of the lit air above it: a shine on the whole, and much more on the crests of its ripples. */
 const GLEAM = Uint8Array.from({ length: 512 }, (_, v) =>
-  v < 256 ? Math.min(14, v >> 2) : Math.min(96, (v - 256) * 2),
+  v < 256 ? Math.min(26, v >> 1) : Math.min(104, (v - 256) * 2),
 );
 const CREST = 256;
+/** How fast the waves come and go, in 256ths of a round per second, and what a crest shows of the sky, of 256. */
+const PACE = 36;
+const GLINT = [34, 38, 40] as const;
+const GLINT_DAY = GLINT[0] | (GLINT[1] << 8) | (GLINT[2] << 16);
 const IN = FLAG.INDOOR << 24;
 /** One step brighter in all three channels at once. */
 const GREY = 0x010101;
@@ -78,7 +90,7 @@ const TALL = 85;
 /** How thick the far fog is: up to the height of a head it hides as much as it may. */
 const WALL = 285;
 /** Thick fog gets so much brighter and darker in its billows. */
-const BILLOW = 8;
+const BILLOW = 16;
 /** Squared distances are looked up in steps of this many bits. */
 const NEARER = 9;
 
@@ -164,9 +176,12 @@ export class Compositor {
       const roof = !flat && (fl & HIGH) !== 0;
       let table: number = (fl & INDOOR) !== 0 ? TABLE.ROOM : roof ? TABLE.ROOF : TABLE.SKY;
       if (fl < GLOW) {
-        if (mood.snow > 0 && (fl & INDOOR) === 0) {
-          if (flat ? level !== 7 : (fl & (7 | SHADE)) === 0) extra = SNOWY;
-        } else if (flat && level !== 0 && (level <= mood.wet || level === 7)) {
+        if ((fl & OPEN) === OPEN) {
+          extra = LAKE;
+          table = TABLE.WATER;
+        } else if (mood.snow > 0 && (fl & INDOOR) === 0) {
+          if (flat || (fl & (7 | SHADE)) === 0) extra = SNOWY;
+        } else if (flat && level !== 0 && level <= mood.wet) {
           extra = level === mood.wet ? RIM : DEEP;
           if (table === TABLE.SKY) table = TABLE.WATER;
         }
@@ -188,8 +203,11 @@ export class Compositor {
     this.fill(TABLE.SKY, cells, sky, lit ? [R, G, B] : null, 256, mood.haze);
     this.fill(TABLE.ROOM, cells, mood.indoor, lit ? [R, G, B] : null, 256, mood.haze);
     this.fill(TABLE.ROOF, cells, sky, lit && lm.roofs ? [roofR, roofG, roofB] : null, 256, mood.haze);
-    // Water throws a lamp's light away from the eye: lit ground around it, a dark hole in it.
-    this.fill(TABLE.WATER, cells, sky, lit ? [R, G, B] : null, 104, mood.haze);
+    // Water throws a lamp's light away from the eye: lit ground around it, a dark hole in it. And it keeps something of
+    // its blue when the sky turns warm, or it would look like asphalt.
+    const grey = (sky[0] + sky[1] + sky[2]) / 3;
+    const blue = [Math.min(sky[0], grey + (sky[0] - grey) * 0.4), sky[1], Math.max(sky[2], grey)];
+    this.fill(TABLE.WATER, cells, blue, lit ? [R, G, B] : null, 104, mood.haze);
   }
 
   private fill(
@@ -233,6 +251,30 @@ export class Compositor {
     }
   }
 
+  /** The waves on a lake in full daylight, laid over what `plain` has copied. */
+  private waves(
+    f: Frame,
+    u0: number,
+    v0: number,
+    now: number,
+    out: Uint32Array,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): void {
+    const { C, w, stride, origin } = f;
+    for (let v = v0 & ~255; v < v0 + y1; v += 256)
+      for (let u = u0 & ~255; u < u0 + x1; u += 256)
+        for (const at of WAVES) {
+          const x = u + (at & 255) - u0;
+          const y = v + (at >> 8) - v0;
+          if (x < x0 || y < y0 || x >= x1 || y >= y1 || !crest(x + u0, y + v0, now)) continue;
+          // None of the colours of the water comes near white, so the channels cannot run over.
+          if (((C[origin + y * stride + x] >>> 24) & OPEN) === OPEN) out[y * w + x] += GLINT_DAY;
+        }
+  }
+
   /** Lights the whole frame, or only the given box when a single thing has to be redrawn. */
   run(
     f: Frame,
@@ -251,6 +293,7 @@ export class Compositor {
     const bright = mood.sky[0] >= 255 && mood.sky[1] >= 255 && mood.sky[2] >= 255;
     if (bright && !needLight && mood.fog === 0 && mood.wet === 0 && mood.snow === 0) {
       this.plain(f, out, x0, y0, x1, y1);
+      this.waves(f, u0, v0, Math.floor(time * PACE), out, x0, y0, x1, y1);
       return;
     }
     const cells = lm.cols * lm.rows;
@@ -289,7 +332,8 @@ export class Compositor {
     const by = ((v0 % 4) + 4) % 4;
     const { snow } = mood;
     const ripple = Math.floor(time * 5) * 41;
-    const sway = Math.floor(time * 5) * 3;
+    const now = Math.floor(time * PACE);
+    const [glintR, glintG, glintB] = mood.sky.map((v, k) => (v * GLINT[k]) >> 8);
     for (let y = y0; y < y1; y++) {
       let i = f.origin + y * stride + x0;
       let o = y * w + x0;
@@ -302,7 +346,7 @@ export class Compositor {
         const cell = (rowOf[(y + Z[i] + OY[k]) | 0] + colOf[(x + OX[k]) | 0] + table[fl]) | 0;
         const more = extra[fl];
         if (more === SNOWY) c = snowed(c, fl, x + u0, y + Z[i] + v0, b, snow);
-        else if (more !== PLAIN) c = water(c, x + u0, y + v0, more === RIM ? 96 : 72, ripple);
+        else if (more === RIM || more === DEEP) c = water(c, x + u0, y + v0, more === RIM ? 96 : 72, ripple);
         let r = c & 255;
         let g = (c >> 8) & 255;
         let bl = (c >> 16) & 255;
@@ -319,13 +363,16 @@ export class Compositor {
           bl += h >> 16;
         }
         if (more >= RIM) {
+          const high = crest(x + u0, y + v0, now);
+          if (high && more === LAKE) {
+            r += glintR;
+            g += glintG;
+            bl += glintB;
+          }
           // Lamps stand on their heads in the water.
           const far = air[rowOf[Math.max(0, y - 4 + EDGE)] + colOf[x + EDGE]];
           if (far !== 0) {
-            // Short flat strokes that drift: every second row, each row on its own.
-            const row = y + v0;
-            const n = (row & 1) === 0 ? SOFT[(((row * 37) & 255) << 8) | (((x + u0) * 3 + sway) & 255)] : 0;
-            const at = n > 158 ? CREST : 0;
+            const at = high || crest(x + u0 + 101, y + v0 + 53, now) ? CREST : 0;
             r += GLEAM[at | (far & 255)];
             g += GLEAM[at | ((far >> 8) & 255)];
             bl += GLEAM[at | (far >> 16)];
@@ -369,7 +416,7 @@ export class Compositor {
       const br = ((y + by) & 3) << 2;
       for (let x = x0; x < x1; x++, i++, o++) {
         const z = Z[i];
-        const n = SOFT[((((y + z + v0) >> 1) & 255) << 8) | (((x + u0 + drift) >> 1) & 255)];
+        const n = SOFT[(((y + z + v0) & 255) << 8) | (((x + u0 + drift) >> 1) & 255)];
         const d = away[(awayX[x] + awayY[y + z]) >> NEARER];
         let a = (mist[z] * (256 - d) * (96 + n) + wall[z] * d * (176 + (n >> 1))) >> 16;
         const c = I[i];
@@ -380,7 +427,7 @@ export class Compositor {
         if (a === 0) continue;
         if (a > 14) a = 14;
         // Far away it hides nearly everything, so it shows billows of its own there.
-        const q = tint[rowOf[y + z + EDGE] + colOf[x + EDGE]] + (((n - 128) * d) >> 12) * GREY;
+        const q = tint[rowOf[y + z + EDGE] + colOf[x + EDGE]] + (((n - 128) * d) >> 11) * GREY;
         const p = signed[o];
         const rb = ((p & 0xff00ff) * (16 - a) + (q & 0xff00ff) * a) >> 4;
         const g = ((p & 0xff00) * (16 - a) + (q & 0xff00) * a) >> 4;

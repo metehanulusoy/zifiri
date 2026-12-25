@@ -8,6 +8,7 @@ import { benchLevel } from '../../sim/economy/places.ts';
 import { fits } from '../../sim/economy/smith.ts';
 import type { Command } from '../../sim/input.ts';
 import type { GameState, Stack } from '../../sim/state.ts';
+import { TILE } from '../../world/grid.ts';
 import { button, h } from '../dom.ts';
 import { num, percent } from '../format.ts';
 import type { Ui } from '../types.ts';
@@ -60,7 +61,7 @@ function facts(stack: Stack): HTMLElement {
       fact(t('ui.fact.damage'), w.type === 'gun' && w.pellets > 1 ? `${w.pellets} × ${w.damage}` : num(w.damage)),
     );
     const quiet = stack.mods?.includes('silencer') ? AIM.silencer : 1;
-    dl.append(fact(t('ui.fact.noise'), num(w.noise * quiet)));
+    dl.append(fact(t('ui.fact.noise'), `${num(Math.round((w.noise * quiet) / TILE))} m`));
   }
   const gun = gunDef(id);
   if (gun) {

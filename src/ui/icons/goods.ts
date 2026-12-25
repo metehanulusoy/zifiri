@@ -91,20 +91,18 @@ uussuuuuussuuuuu
 .DeeeemeeeD
 ..DDDDDDDD`,
   ammo9: `
-.....r
-....rCr
-....rTr...r
-....MMM..rCr
-....MqM..rTr
-.r..MqM..MMM
-rCr.MqM..MqM
-rTr.MqM..MqM
-MMM.MMM..MqM
-MqM.uuu..MqM
-MqM......MMM
-MqM......uuu
-MMM
-uuu`,
+.54.......54.
+5443......5443
+5443..54..5443
+MqMw.5443.MqMw
+MqMw.5443.MqMw
+MqMw.MqMw.MqMw
+MqMw.MqMw.MqMw
+uuuu.MqMw.uuuu
+MqMw.MqMw.MqMw
+uuuu.uuuu.uuuu
+.....MqMw
+.....uuuu`,
   shells: `
 ..RRRR
 .RRCRBb
@@ -119,19 +117,21 @@ uuu`,
 ........MMqMMu
 ........uuuuuu`,
   rifle: `
-...r
-...C
-..rCr......r
-..rTr......C
-..MqM.....rCr
-..MqM..r..rTr
-.MMqMu.C..MqM
-.MMqMurCr.MqM
-.MMqMurTrMMqMu
-.MMqMuMqMMMqMu
-.MMqMuMqMMMqMu
-.MMqMuMMqMMqMu
-.uuuuuMMqMuuuu
+..T
+..T.....T
+.CTt....T
+.CTt...CTt
+.CTt...CTt
+.MMw...CTt
+.MqM...MMw
+MMqMw..MqM
+MqqMw.MMqMw
+MqqMw.MqqMw
+MqqMw.MqqMw
+MqqMw.MqqMw
+uuuuu.MqqMw
+MqMMw.uuuuu
+uuuuu.MqMMw
 ......uuuuu`,
   nails: `
 .4554

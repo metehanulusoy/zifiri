@@ -5,11 +5,13 @@ import { button, h } from '../dom.ts';
 import { num, percent } from '../format.ts';
 import type { IconId } from '../icons/index.ts';
 import { icon, sign } from '../parts/bits.ts';
+import { records } from '../records.ts';
 import type { Ui } from '../types.ts';
 import type { Page } from './page.ts';
 
 /** What is counted, in the order in which it is worth telling. Rows that are still zero stay away. */
 const ROWS = [
+  'held',
   'kills',
   'searched',
   'built',
@@ -35,7 +37,8 @@ export function statsPage(ui: Ui, sim: Sim): Page {
   const { s } = sim;
   const { player: p } = s;
   return {
-    sign: () => `${p.level} ${Math.round(levelShare(s) * 50)} ${p.skills.length} ${JSON.stringify(p.stats)}`,
+    sign: () =>
+      `${p.level} ${Math.round(levelShare(s) * 50)} ${p.skills.length} ${records.nights} ${JSON.stringify(p.stats)}`,
     draw: () =>
       h(
         'div',
@@ -47,6 +50,9 @@ export function statsPage(ui: Ui, sim: Sim): Page {
           h('span', { class: 'mood', css: { '--v': String(levelShare(s)) }, at: { 'aria-hidden': 'true' } }),
           percent(levelShare(s)),
         ),
+        s.mode === 'endless' &&
+          records.nights > 0 &&
+          h('p', 'stat-record', sign('star'), ' ', t('ui.record', { n: records.nights })),
         h(
           'dl',
           'stat-rows',

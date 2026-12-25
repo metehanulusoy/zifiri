@@ -14,7 +14,7 @@ import type { Deed, Sim } from '../sim.ts';
 import type { Focus, GameState, Vehicle } from '../state.ts';
 import { DT } from '../time.ts';
 import { distanceTo, local, SHAPES, spot, world } from './body.ts';
-import { isReady, RUNS } from './engine.ts';
+import { isReady } from './engine.ts';
 import { mindOf, type Work } from './mind.ts';
 import { enter } from './seat.ts';
 
@@ -75,8 +75,8 @@ function workAt(s: GameState, v: Vehicle, lx: number, ly: number): { work: Work;
   if (front && v.battery < TRUCK.battery / 4 && v.hasBattery && have(s, v, 'carBattery') > 0)
     return { work: 'battery', units: 1 };
   if (plates > 0 && (front || v.hp <= 0)) return { work: 'weld', units: plates };
-  // A truck that has never run asks for its fuel from every side.
-  if (cans > 0 && (filler || (!s.story.flags[RUNS] && lx > -long))) return { work: 'fuel', units: cans };
+  // As long as it cannot start for want of fuel it asks for some from every side. Then its doors are doors again.
+  if (cans > 0 && (filler || (!isReady(s, v) && lx > -long))) return { work: 'fuel', units: cans };
   return null;
 }
 
@@ -128,7 +128,8 @@ const refit: Deed = {
     const { long, wide } = SHAPES.truck;
     const px = clamp(lx, -long, long);
     const py = clamp(ly, -wide, wide);
-    return focus(v, 'refit', px, py, LABELS[job.work], 1, m.unit * job.units);
+    // How many plates or cans it takes stands in the words.
+    return { ...focus(v, 'refit', px, py, LABELS[job.work], 1, m.unit * job.units), arg: `${job.units}` };
   },
   during(sim, id) {
     const v = sim.s.vehicles[id];
@@ -146,7 +147,8 @@ const refit: Deed = {
   done(sim, id) {
     const v = sim.s.vehicles[id];
     const { work } = mindOf(sim);
-    if (v && work) finish(sim, v, work);
+    if (v && work && finish(sim, v, work) && work === 'weld')
+      say(sim, 'say.welded', { n: Math.round((v.hp / TRUCK.hp) * 100) });
   },
 };
 

@@ -78,6 +78,8 @@ export const STEP = {
   alone: 260,
   /** Further than this from the station the lesson in its garage is over. */
   left: 300,
+  /** So close to the broken window the player can use a hint about it. */
+  window: 160,
   /** Seconds a hint stays; afterwards it never comes back. */
   shows: 14,
   /** Ticks between two looks at the current step. */

@@ -1,9 +1,9 @@
 /* Notebook: lined paper, coloured dividers sticking out on the left. */
 .book {
   display: grid;
-  grid-template: minmax(0, 1fr) / auto minmax(0, calc(330 * var(--px)));
+  grid-template: minmax(0, 1fr) / auto minmax(0, calc(330 * var(--px) * var(--g)));
   max-width: 100%;
-  height: min(100%, calc(300 * var(--px)));
+  height: min(100%, calc(300 * var(--px) * var(--g)));
 }
 .book-tabs {
   display: flex;
@@ -79,8 +79,8 @@
 .leafs dd {
   line-height: calc(14 * var(--fp));
 }
-/* Every paragraph stands on the lines of the paper. */
-.leafs p:not(.who-role, .who-mood, .stat-level, .why, .dim, .stat-skill) {
+/* Every paragraph stands on the lines of the paper, except where the letters are higher than a line. */
+.leafs p:not(.book-now, .who-role, .who-mood, .stat-level, .why, .dim, .stat-skill) {
   background: var(--ruled) 0 0 / calc(4 * var(--fp)) calc(14 * var(--fp));
   image-rendering: pixelated;
 }
@@ -103,7 +103,6 @@
   gap: 0;
 }
 .leafs .book-now {
-  background: none;
   line-height: 1.3;
   font-size: var(--mid);
 }
@@ -113,9 +112,16 @@
 }
 .book-behind {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(130 * var(--px)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(130 * var(--fp))), 1fr));
   gap: 0 var(--8);
   color: var(--umber);
+}
+.book-behind li {
+  display: flex;
+  gap: var(--4);
+}
+.book-behind .sg {
+  margin-top: calc((14 - var(--h)) / 2 * var(--fp));
 }
 .book-behind s {
   text-decoration-thickness: var(--1);
@@ -140,10 +146,11 @@
 .book-link {
   justify-self: start;
   padding-left: 0;
+  text-align: left;
 }
 .book-empty {
   padding: calc(14 * var(--fp)) 0;
-  max-width: calc(220 * var(--px));
+  max-width: calc(220 * var(--fp));
 }
 .note-row {
   border-bottom: var(--1) solid var(--sand);
@@ -269,10 +276,14 @@
 }
 .who-where {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(92 * var(--px)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(92 * var(--fp))), 1fr));
 }
-.who-where > p {
+.who-where > .who-h {
   grid-column: 1 / -1;
+}
+.who-where .ic {
+  width: calc(16 * var(--fp));
+  height: calc(16 * var(--fp));
 }
 .who-where .btn {
   justify-content: flex-start;
@@ -292,7 +303,7 @@
 }
 .stat-rows {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(120 * var(--px)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(126 * var(--fp))), 1fr));
   gap: 0 var(--14);
 }
 .stat-row {

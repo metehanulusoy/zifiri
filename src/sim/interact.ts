@@ -5,9 +5,14 @@ import { EDGE_BLOCKS } from '../world/grid.ts';
 import { Btn } from './input.ts';
 import { Ev } from './bus.ts';
 import { isInner } from './hurt.ts';
+import { isBeset } from './near.ts';
+import { ahead } from './reach.ts';
 import type { Deed, Sim, System } from './sim.ts';
 import type { Focus } from './state.ts';
 import { DT } from './time.ts';
+
+/** Labels that only say why nothing can be done here. No key belongs in front of them. */
+export const REASONS: ReadonlySet<string> = new Set(['act.locked', 'act.needBar', 'act.blocked', 'do.short']);
 
 let deeds = new Map<string, Deed>();
 
@@ -29,8 +34,20 @@ export function withinReach(sim: Sim, x: number, y: number, reach: number = PLAY
   return sees(sim.world, p.x, p.y, p.x + dx * k, p.y + dy * k, EDGE_BLOCKS);
 }
 
+/** Cosine of the angle within which something counts as the thing the player is looking at. */
+const MEANT = 0.77;
+
+/** With one of the dead this near nobody means to read, to rummage or to turn a lamp while there is a door to close. */
+const DANGER = 80;
+const LEISURE: ReadonlySet<string> = new Set([
+  ...['note', 'search', 'body', 'refit', 'trunk', 'lamp', 'listen', 'trade', 'job', 'safe', 'talk', 'bed'],
+  ...['pet', 'feed', 'water', 'fish', 'tea', 'forage', 'chop', 'cook', 'harvest'],
+]);
+
+/** What the player looks at comes first. Only without that the nearest thing of the most urgent kind is offered. */
 function look(sim: Sim): Focus | null {
   const { player: p } = sim.s;
+  const danger = isBeset(sim.s, p.x, p.y, DANGER);
   let best: (Focus & { rank: number }) | null = null;
   let score = Infinity;
   for (const d of deeds.values()) {
@@ -38,7 +55,8 @@ function look(sim: Sim): Focus | null {
     if (!f) continue;
     const dx = f.x - p.x;
     const dy = f.y - p.y;
-    const v = f.rank * 1000 + Math.sqrt(dx * dx + dy * dy);
+    const later = (ahead(sim, f.x, f.y) >= MEANT ? 0 : 1e5) + (danger && LEISURE.has(d.kind) ? 2e5 : 0);
+    const v = later + f.rank * 1000 + Math.sqrt(dx * dx + dy * dy);
     if (v < score) {
       score = v;
       best = f;

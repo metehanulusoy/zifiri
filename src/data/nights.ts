@@ -9,15 +9,15 @@ export interface NightDef {
 /** Index 0 is night 1. Later nights follow ENDLESS. */
 export const NIGHTS: readonly NightDef[] = [
   { budget: 20, red: false },
-  { budget: 35, red: false },
-  { budget: 60, red: true },
-  { budget: 40, red: false },
-  { budget: 78, red: false },
-  { budget: 94, red: true },
-  { budget: 132, red: false },
-  { budget: 142, red: false },
-  { budget: 255, red: true },
-  { budget: 268, red: false },
+  { budget: 32, red: false },
+  { budget: 48, red: true },
+  { budget: 38, red: false },
+  { budget: 67, red: false },
+  { budget: 75, red: true },
+  { budget: 105, red: false },
+  { budget: 112, red: false },
+  { budget: 204, red: true },
+  { budget: 212, red: false },
 ];
 
 export const WAVES = {
@@ -67,7 +67,7 @@ export const GIANT_WAVES: readonly number[] = [0, 0, 0, 0, 0, 1, 1, 2, 3, 3, 4];
  * Red nights grow by 9 percent a night from where the story stopped, calm ones are smaller by a fifth.
  * `most` keeps the arithmetic of night 200 in bounds; the stage is full long before.
  */
-export const ENDLESS = { grow: 1.09, redEvery: 3, redBase: 300, calmShare: 0.8, most: 30_000 } as const;
+export const ENDLESS = { grow: 1.09, redEvery: 3, redBase: 220, calmShare: 0.8, most: 30_000 } as const;
 
 /** What the average player owns when a night begins. The balance bot starts from these rows. */
 export interface Loadout {

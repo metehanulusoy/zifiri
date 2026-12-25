@@ -8,6 +8,8 @@
   padding: var(--14) var(--16) var(--14);
   --dim: var(--ink);
   --focus: var(--ink);
+  /* Red letters are hard to read on the green. The cross says it. */
+  --cost-short: var(--ink);
 }
 .gauge-row {
   display: flex;
@@ -220,14 +222,18 @@
   max-width: 100%;
   max-height: 100%;
 }
+/* The display shines through behind this page, so its own words stand on a plate. */
+.cards-top,
+.cards-own {
+  max-width: min(100%, calc(400 * var(--px) * var(--g)));
+  padding: var(--2) var(--10) var(--3);
+  background: var(--ink);
+  color: var(--bone);
+  box-shadow: 0 0 0 var(--1) var(--slate);
+  text-align: center;
+}
 .cards-head {
   color: var(--cream);
-}
-.cards-sub,
-.cards-own {
-  color: var(--bone);
-  text-align: center;
-  max-width: calc(400 * var(--px) * var(--g));
 }
 .cards {
   display: flex;
@@ -255,6 +261,11 @@
 .card:focus-visible {
   transform: translateY(calc(-4 * var(--px)));
 }
+/* Still asleep: the hand that was fighting a moment ago has to come to rest first. */
+.wait .card {
+  filter: brightness(0.45);
+  transform: none;
+}
 .card-tree {
   font-size: calc(10 * var(--px));
   white-space: nowrap;
@@ -272,13 +283,14 @@
   .cards {
     display: grid;
     gap: var(--4);
+    width: 100%;
   }
   .card {
     grid-template: 'tree tree' calc(20 * var(--px)) 'pic title' auto 'pic line' auto / auto minmax(0, 1fr);
     justify-items: start;
     align-content: start;
     column-gap: var(--6);
-    width: min(100%, calc(168 * var(--px) * var(--g)));
+    width: 100%;
     min-height: calc(74 * var(--px));
     padding-bottom: var(--8);
     text-align: left;
@@ -317,6 +329,18 @@
   }
 }
 @media (max-height: 480px) {
+  .cards-box {
+    gap: 0;
+  }
+  .cards-top {
+    display: flex;
+    align-items: center;
+    gap: var(--10);
+    padding: 0 var(--8) var(--1);
+  }
+  .cards {
+    padding-bottom: var(--1);
+  }
   .card {
     min-height: calc(140 * var(--px));
     grid-template-rows: calc(20 * var(--px)) auto auto 1fr;

@@ -24,7 +24,7 @@ import type { AimContext, App, Input, SaveStore } from './contracts.ts';
 import { DebugView } from './debug.ts';
 import { AutoSwitch } from './autoswitch.ts';
 import { BackButton, goBack, stepsBack } from './back.ts';
-import { isHunted, shakeHands } from './feel.ts';
+import { isHunted, lean, shakeHands } from './feel.ts';
 import { Governor } from './governor.ts';
 import { keepSettings, loadSettings } from './keep.ts';
 import { Keeper } from './keeper.ts';
@@ -39,8 +39,6 @@ import { Wake } from './wake.ts';
 /** Zombies awake at the same time. */
 const CROWD = { large: 300, small: 120 } as const;
 const PICTURE = { w: 192, h: 108 } as const;
-/** The picture leans this far towards the aim, world pixels. */
-const LEAN = { mouse: 48, touch: 26, share: 0.22 } as const;
 /** Three, two, one: seconds until the game moves again when somebody is waiting on the other side of the pause. */
 const BREATH = 1.8;
 
@@ -161,6 +159,8 @@ export class Game implements App {
     const sim = this.found({ seed, mode: 'story', difficulty: 'normal', day: a.day });
     if (a.hour !== null) sim.s.t = ticksAt(a.hour, nightLength(sim.s));
     equip(sim, a.day);
+    // Whoever lives here already is no news. Else the first picture decides whether it is heard of.
+    sim.bus.clear();
     clearSuspend(SPARE);
     this.enter(sim, SPARE);
   }
@@ -298,7 +298,7 @@ export class Game implements App {
         this.sound.resume();
         this.loop.start();
         // Somebody may have played in another tab meanwhile.
-        if (this.ui.current === 'menu' || this.ui.current === 'slots') this.ui.redraw();
+        if (this.ui.current === 'menu') this.ui.redraw();
       }
     });
     addEventListener('pagehide', () => this.away());
@@ -396,25 +396,24 @@ export class Game implements App {
     const { player: p } = sim.s;
     const f = sim.input;
     const touch = input.device === 'touch';
-    const far = Math.sqrt(f.ax * f.ax + f.ay * f.ay) || 1;
-    const lean = Math.min(touch ? LEAN.touch : LEAN.mouse, far * LEAN.share) / far;
-    if (this.ui.current === null) {
-      view.leadX = f.ax * lean;
-      view.leadY = f.ay * lean;
-    }
+    const mouse = input.device === 'keyboard';
+    // Under a pointer that rests, the ground rests as well as long as something is being put down there.
+    if (this.ui.current === null && !(mouse && this.placer.kind)) lean(view, f, touch);
     view.menu = null;
     view.fire = fireGlow(sim.s);
     view.key = touch ? '' : input.labelOf('interact');
+    view.covered = screen.covered = this.ui.current !== null;
     const gun = p.slots[p.hot];
     const armed = gun !== null && gun.id in WEAPONS && p.mode === 'free';
     const steady = isSteady(sim);
-    view.aim = input.device === 'keyboard' || !armed ? null : { angle: p.angle, steady };
-    view.plan = this.placer.look(sim, f.ax, f.ay, input.device === 'keyboard', dt);
+    view.aim = mouse || !armed ? null : { angle: p.angle, steady };
+    view.plan = this.placer.look(sim, f.ax, f.ay, mouse ? this.aim.angle : null, dt);
     screen.draw(view, alpha, dt);
     this.arrange();
     const count = Math.ceil((this.breath / BREATH) * 3);
     // Everything that hops or blinks on the display goes by this clock.
     screen.display(sim, dt, view.calm ? 0 : this.time, view.plan !== null, count, a => input.labelOf(a));
+    screen.words = this.ui.keepClear(screen.rooms);
     const { stage } = screen;
     if (stage) {
       // Standing still is something the sound notices by itself, when nobody calls.
@@ -424,9 +423,9 @@ export class Game implements App {
       this.loop.hold(stage.fx.hold);
       this.debug?.draw(this, sim, stage, dt);
     }
-    const mouse = input.device === 'keyboard' && this.ui.current === null && p.mode !== 'dead';
+    const points = mouse && this.ui.current === null && p.mode !== 'dead';
     const empty = p.reload > 0 || (gun?.mag !== undefined && gun.mag <= 0);
-    screen.pointer(!mouse ? null : view.plan || empty ? 'empty' : steady ? 'steady' : 'aim');
+    screen.pointer(!points ? null : view.plan || empty ? 'empty' : steady ? 'steady' : 'aim');
   }
 
   /** Buttons that belong to the picture or to the menus. */

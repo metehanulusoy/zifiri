@@ -1,6 +1,7 @@
 import { clamp } from '../core/dmath.ts';
 import { WEAPON_IDS } from '../data/weapons.ts';
 import { Ev } from './bus.ts';
+import { rearm } from './economy/hand.ts';
 import type { Sim } from './sim.ts';
 import type { Shot } from './state.ts';
 
@@ -32,7 +33,10 @@ export function throwItem(sim: Sim, slot: number): void {
     from: 0,
   });
   item.n--;
-  if (item.n <= 0) p.slots[slot] = null;
+  if (item.n <= 0) {
+    p.slots[slot] = null;
+    rearm(s, slot);
+  }
   p.cool = 0.5;
   p.swing = 1;
   sim.bus.emit(Ev.Swing, p.x, p.y, WEAPON_IDS.length);

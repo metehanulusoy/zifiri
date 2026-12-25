@@ -3,6 +3,8 @@ import { h, setText } from './dom.ts';
 
 const STAY = 2;
 const REPEAT = 3;
+/** More than this at once nobody can follow. */
+const MOST = 2;
 
 interface Line {
   el: HTMLElement;
@@ -41,9 +43,12 @@ export function directionOf(angle: number): number {
  */
 export class Captions {
   readonly el = h('div', { class: 'captions', at: { role: 'log', 'aria-live': 'polite' } });
+  /** Lines came, grew or went since somebody last looked. */
+  changed = false;
   private readonly lines: Line[] = [];
 
-  say(key: string, args: TextArgs = {}, room = 2): void {
+  say(key: string, args: TextArgs = {}): void {
+    this.changed = true;
     const angle = typeof args.angle === 'number' ? args.angle : null;
     const dir = angle === null ? -1 : directionOf(angle);
     const id = `${key} ${dir}`;
@@ -63,7 +68,14 @@ export class Captions {
     const el = h('p', 'caption', dir >= 0 && arrow, text, where, ...how, count);
     this.el.append(el);
     this.lines.push({ el, text, arrow, count, key: id, n: 1, left: STAY, age: 0 });
-    while (this.lines.length > room) this.lines.shift()!.el.remove();
+    if (this.lines.length > MOST) this.fewer();
+  }
+
+  /** Forgets the older one of two lines. False when there is only one. */
+  fewer(): boolean {
+    if (this.lines.length < 2) return false;
+    this.lines.shift()!.el.remove();
+    return true;
   }
 
   frame(dt: number): void {
@@ -74,11 +86,13 @@ export class Captions {
       if (l.left > 0) continue;
       l.el.remove();
       this.lines.splice(i, 1);
+      this.changed = true;
     }
   }
 
   clear(): void {
     for (const l of this.lines) l.el.remove();
     this.lines.length = 0;
+    this.changed = true;
   }
 }

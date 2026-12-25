@@ -1,5 +1,5 @@
 import { angleDiff, dcos, dsin, PI } from '../core/dmath.ts';
-import { DIFFICULTY } from '../data/game.ts';
+import { DIFFICULTY, TICKS } from '../data/game.ts';
 import { NEEDS, NOISE } from '../data/player.ts';
 import { STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { AIM } from '../data/weapons.ts';
@@ -11,6 +11,7 @@ import { edgeCentre, edgeKind, linkStructure, setEdgeKind, TILES } from './gridm
 import { From, makeNoise } from './noise.ts';
 import type { Sim } from './sim.ts';
 import { ZFlag, ZState, type Person, type Structure } from './state.ts';
+import { search } from './zombie/senses.ts';
 
 export const KIND_LIST = Object.keys(STRUCTURES) as StructureKind[];
 export const kindIndex = (k: ZombieKind): number => ZOMBIE_KINDS.indexOf(k);
@@ -84,14 +85,15 @@ export function hurtZombie(
   }
   if (z.state[i] === ZState.Sleep || z.state[i] === ZState.Wander || z.state[i] === ZState.Investigate) {
     // Whoever is hit knows where it came from, unless a trap or the fire did it.
-    if (by === By.Player || by === By.Guard || by === By.Car) {
+    if (by === By.Player || by === By.Car) {
       z.state[i] = ZState.Chase;
       z.lost[i] = 0;
       z.prey[i] = 0;
-      // A guard's shot gives away the guard, not the player.
-      const guard = by === By.Guard;
-      z.tx[i] = guard ? z.x[i] - dcos(angle) * 120 : sim.s.player.x;
-      z.ty[i] = guard ? z.y[i] - dsin(angle) * 120 : sim.s.player.y;
+      z.tx[i] = sim.s.player.x;
+      z.ty[i] = sim.s.player.y;
+    } else if (by === By.Guard && (z.flags[i] & ZFlag.Wave) === 0) {
+      // A guard's shot gives away the guard, not the player. The horde is on its way to him anyway.
+      search(sim, i, z.x[i] - dcos(angle) * 120, z.y[i] - dsin(angle) * 120);
     } else if (z.state[i] === ZState.Sleep) z.state[i] = ZState.Wander;
     z.flags[i] &= ~(ZFlag.Lying | ZFlag.Gathering);
   }
@@ -118,6 +120,10 @@ export function hurtPlayer(sim: Sim, damage: number, cause: number, angle = 0, z
   if (cause === Cause.Zombie || cause === Cause.Blast || cause === Cause.Acid) d *= DIFFICULTY[s.difficulty].harm;
   if (cause === Cause.Zombie || cause === Cause.Blast)
     d *= 1 - (p.gear === 'vest' ? AIM.vest : p.gear === 'coat' ? AIM.coat : 0);
+  // The day is asked as well because the tools begin on any night, with the clock of the game at zero.
+  const isNew = s.day === 1 && s.tick < SPECIAL.mercyTime * TICKS;
+  if (isNew && (cause === Cause.Zombie || cause === Cause.Bleeding))
+    d = Math.max(0, Math.min(d, p.hp - SPECIAL.mercyHealth));
   p.hp -= d;
   s.night.hurt += d;
   const why = zombieKind >= 0 ? cause + CAUSE_KIND * (zombieKind + 1) : cause;
@@ -144,8 +150,10 @@ export function zombieStrikes(sim: Sim, i: number, damage: number): void {
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   p.vx += (dx / l) * 60;
   p.vy += (dy / l) * 60;
-  hurtPlayer(sim, damage, Cause.Zombie, sim.s.zombies.angle[i], z.kind[i]);
-  if (!BITES[z.kind[i]] || !rng.ai.chance(SPECIAL.biteChance)) return;
+  const before = p.hp;
+  hurtPlayer(sim, damage, Cause.Zombie, z.angle[i], z.kind[i]);
+  // A blow that took nothing was no bite.
+  if (p.hp === before || !BITES[z.kind[i]] || !rng.ai.chance(SPECIAL.biteChance)) return;
   const blood = hasSkill(s, 'strongBlood') ? 0.6 : 1;
   p.infection = Math.min(100, p.infection + NEEDS.biteInfection * blood);
   sim.bus.emit(Ev.Bitten, p.x, p.y, i);

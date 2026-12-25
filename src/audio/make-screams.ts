@@ -259,6 +259,6 @@ export const spitterHit: Recipe = (sr, rng) => {
 };
 export const spitterDie: Recipe = (sr, rng) => {
   const o = lastBreath(sr, rng, 110, 0.92, 1, 0.5);
-  bubbles(o, sr, 0.1, 0.9, 22, 220, 640, 0.5, rng);
+  bubbles(o, sr, 0.1, 0.8, 22, 220, 640, 0.5, rng);
   return drive(removeDc(o), 1.3);
 };

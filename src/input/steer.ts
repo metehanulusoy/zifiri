@@ -1,4 +1,5 @@
 import type { InputFrame } from '../sim/input.ts';
+import type { Sim } from '../sim/sim.ts';
 import { angleBetween, clamp, length, screenToWorld, type Vec } from './math.ts';
 import { AIM } from './tuning.ts';
 
@@ -30,6 +31,12 @@ export class Steer {
     if (length(v.x, v.y) < 1) return;
     this.ax = v.x;
     this.ay = v.y;
+  }
+
+  /** Exactly at the feet of a zombie, whatever part of him the pointer is on. */
+  aimAt({ s: { player: p, zombies: z } }: Sim, i: number): void {
+    this.ax = z.x[i] - p.x;
+    this.ay = z.y[i] - p.y;
   }
 
   /** A stick knows a direction, and its push tells how far a throw goes. */

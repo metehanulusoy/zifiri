@@ -306,6 +306,21 @@ export class Page {
   querySelector(selector: string): El | null {
     return this.html.querySelector(selector);
   }
+  hidden = false;
+  private readonly own = new El('document');
+  addEventListener(name: string, fn: Listener): void {
+    this.own.addEventListener(name, fn);
+  }
+  removeEventListener(name: string, fn: Listener): void {
+    this.own.removeEventListener(name, fn);
+  }
+  /** The player looks at another tab and comes back. */
+  leave(): void {
+    for (const hidden of [true, false]) {
+      this.hidden = hidden;
+      this.own.dispatchEvent({ type: 'visibilitychange' });
+    }
+  }
 
   // --- hands -------------------------------------------------------------------------------------
   /** The button with this key, when somebody could press it. */

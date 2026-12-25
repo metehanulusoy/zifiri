@@ -3,6 +3,9 @@ import { arrow, triangle } from './mapmarks.ts';
 import { ink } from './paint.ts';
 import { tile } from './panel.ts';
 
+/** Height of the strip in which a list fades out; base.css knows it too. */
+const FADE = 12;
+
 /** Small repeating pictures the style sheets refer to as variables. */
 export function patterns(root: HTMLElement): void {
   const set = (name: string, url: string): void => root.style.setProperty('--' + name, url);
@@ -13,6 +16,13 @@ export function patterns(root: HTMLElement): void {
   set(
     'veil-thin',
     tile('veil-thin', 4, 4, p => p.veil(0, 0, 4, 4, ink('ink'), 0.3, true)),
+  );
+  // Kept where the pattern is, gone below: the lower edge of a list that goes on.
+  set(
+    'fade',
+    tile('fade', 4, FADE, p => {
+      for (let y = 0; y < FADE; y++) p.veil(0, y, 4, 1, ink('ink'), 1 - (y + 0.5) / FADE, true);
+    }),
   );
   set(
     'stripes',

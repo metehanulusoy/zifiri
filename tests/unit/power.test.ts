@@ -290,6 +290,41 @@ describe('a blown fuse', () => {
       expect(has(sim, 'fuse')).toBe(spare ? 1 : 0);
     }
   });
+
+  it('is what the switch for the whole yard answers with, and the lamps stay as they were', () => {
+    const { sim } = game();
+    const lamp = place(sim, 'projector', 100, 111);
+    sim.s.base.fuse = true;
+    go(sim, 0.2);
+    for (const n of [1, 2]) {
+      give(sim, { type: 'master' });
+      expect(said(sim)).toEqual(Array(n).fill('event.fuse.now'));
+      expect(lamp.on).toBe(true);
+    }
+    sim.s.base.fuse = false;
+    give(sim, { type: 'master' });
+    expect(lamp.on).toBe(false);
+  });
+});
+
+describe('the switch for the whole yard while the generator stands still', () => {
+  it('never takes the light away for later, however often it is pressed', () => {
+    const { sim, gen } = game();
+    const lamp = place(sim, 'projector', 100, 111);
+    gen.on = false;
+    for (let n = 1; n <= 3; n++) {
+      give(sim, { type: 'master' });
+      expect(said(sim)).toEqual(Array(n).fill('say.lampsWait'));
+      expect(lamp.on).toBe(true);
+    }
+    // What was put out while there was light waits with the others.
+    lamp.on = false;
+    give(sim, { type: 'master' });
+    expect(lamp.on).toBe(true);
+    gen.on = true;
+    go(sim, 0.2);
+    expect(lamp.powered).toBe(true);
+  });
 });
 
 describe('the street line', () => {

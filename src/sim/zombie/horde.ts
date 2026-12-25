@@ -23,10 +23,13 @@ function lightAhead(sim: Sim, i: number): boolean {
   const d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1) return false;
   const middle = (v: number): number => (Math.floor(v / TILE) + 0.5) * TILE;
-  return AHEAD.some(r => {
-    const x = middle(z.x[i] + (dx / d) * r);
-    const y = middle(z.y[i] + (dy / d) * r);
-    return lampLight(sim, x, y) >= LIGHT_RULE.dark || canBeLit(sim, x, y);
+  const lit = (x: number, y: number): boolean =>
+    lampLight(sim, middle(x), middle(y)) >= LIGHT_RULE.dark || canBeLit(sim, middle(x), middle(y));
+  return AHEAD.some((r, k) => {
+    const x = z.x[i] + (dx / d) * r;
+    const y = z.y[i] + (dy / d) * r;
+    // On a slant the first steps may cut the corner of the field beside.
+    return lit(x, y) || (k === 0 && (lit(x, z.y[i]) || lit(z.x[i], y)));
   });
 }
 

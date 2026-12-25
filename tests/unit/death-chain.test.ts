@@ -141,6 +141,8 @@ describe('the last seconds on the leaf', () => {
   it('forgets what is longer ago than eight seconds', () => {
     const sim = meadow();
     const { player: p } = sim.s;
+    // For so long somebody might stroll by and look at him.
+    sim.s.custom.count = 0;
     sim.bus.emit(Ev.NoStamina, p.x, p.y);
     run(sim, (CHAIN.seconds + 1) * TICKS);
     sim.s.zombies.n = 0;

@@ -119,7 +119,7 @@ export function peoplePage(ui: Ui, sim: Sim, redraw: () => void): Page {
     h(
       'div',
       { class: 'who-where', at: { role: 'group', 'aria-label': t('ui.book.where') } },
-      h('p', {}, t('ui.book.where')),
+      h('h4', 'cap who-h', t('ui.book.where')),
       ...targets(s).map(id => {
         const key = REGION_KEYS[id - 1];
         const { danger } = REGIONS[key];

@@ -9,7 +9,7 @@ import { say } from '../say.ts';
 import type { Deed, Sim, System } from '../sim.ts';
 import type { Focus, GameState, Structure } from '../state.ts';
 import { DT } from '../time.ts';
-import { distance2, isHome, midX, midY, reaches, structure } from './places.ts';
+import { distance2, hasPower, isHome, midX, midY, reaches, structure } from './places.ts';
 import { mindTorch } from './slots.ts';
 
 /** A turning floodlight keeps its goal in `t`: this number plus the angle. */
@@ -291,7 +291,10 @@ function layLine(sim: Sim): void {
 const homeLamps = (s: GameState): Structure[] =>
   s.structures.filter((st): st is Structure => st?.kind === 'projector' && isHome(s, st));
 
-/** One key for the whole yard. In the dark it lights what it has put out before, or everything there is. */
+/**
+ * One key for the whole yard. In the dark it lights what it has put out before, or everything there is. Without
+ * current nothing burns that could be put out: then it only makes sure that the lamps wait for the generator.
+ */
 function master(sim: Sim): void {
   const { s } = sim;
   const { base } = s;
@@ -303,14 +306,20 @@ function master(sim: Sim): void {
   const line = streetSwitch(s);
   const lit = lamps.filter(st => st.on).map(st => st.id);
   if (line === LINE_ON) lit.push(-1);
-  const out = lit.length > 0;
+  const live = hasPower(s);
+  const out = live && lit.length > 0;
   let ids = lit;
-  if (!out) {
+  if (lit.length === 0) {
     ids = base.resting.filter(id => (id < 0 ? line === LINE_OFF : lamps.some(st => st.id === id)));
     if (ids.length === 0) ids = [...lamps.map(st => st.id), ...(line === LINE_OFF ? [-1] : [])];
   }
   if (ids.length === 0) {
     say(sim, 'why.noLamp');
+    return;
+  }
+  // The lamps keep their switches: what was on burns again as soon as the fuse is changed.
+  if (base.fuse) {
+    say(sim, 'event.fuse.now');
     return;
   }
   for (const id of ids) {
@@ -320,6 +329,8 @@ function master(sim: Sim): void {
   }
   base.resting = out ? ids : [];
   sim.bus.emit(Ev.LightSwitch, base.x, base.y, out ? 0 : 1);
+  // Nothing is to be seen of it, so it has to be said.
+  if (!live) say(sim, 'say.lampsWait');
 }
 
 export const deviceCommands: NonNullable<System['commands']> = {

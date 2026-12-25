@@ -78,10 +78,12 @@ export function pushRow<T extends string | number>(
     ),
   );
   mark(now);
+  // Four that find no room in one line stand two and two, never three and one.
+  const pairs = buttons.length === 4 ? [0, 2].map(i => h('span', 'pair', ...buttons.slice(i, i + 2))) : buttons;
   return h(
     'div',
     'ctl',
     h('span', 'ctl-text', h('span', 'ctl-name', name), more !== '' && h('span', 'ctl-more', more)),
-    h('div', { class: 'pushes', at: { role: 'radiogroup', 'aria-label': t(key) } }, ...buttons),
+    h('div', { class: 'pushes', at: { role: 'radiogroup', 'aria-label': t(key) } }, ...pairs),
   );
 }

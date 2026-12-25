@@ -8,7 +8,7 @@ export const notes = {
     '4 Ekim, saat 22.40. Bütün kasaba bir anda söndü. Su santralini aradık, telefon çaldı, açan olmadı. Kamyonetin aküsü bitik, lastiği patlak, yürüyerek çıkıyoruz. İçeride ateşi çıkmış bir arkadaş uyuyor, taşıyamadık. Yatağının başına fener, sandığa su ve mum bıraktık. Yardım bulup döneceğiz. Uyanırsan ışığı açmadan önce iki kere düşün.',
   'note.2': 'Bakkalın veresiye defteri',
   'note.2.d':
-    'Son sayfa. Otuz yıldır bu deftere borç yazarım, ilk defa borç siliyorum. Kimsenin bana borcu yok. Dükkân açık, lazım olanı alın, sıraya girmenize de gerek yok. Tezgâhın altındaki tabancayı rahmetli babam koymuştu, ben hiç ateş etmedim. Sesi bütün sokağı ayağa kaldırır, aklınızda olsun. Hesabı sonra görürüz.',
+    'Son sayfa. Otuz yıldır bu deftere borç yazarım, ilk defa borç siliyorum. Kimsenin bana borcu yok. Dükkân açık, lazım olanı alın, sıraya girmenize de gerek yok. Kasanın altındaki tabancayı rahmetli babam koymuştu, ben hiç ateş etmedim. Sesi bütün sokağı ayağa kaldırır, aklınızda olsun. Hesabı sonra görürüz.',
   'note.3': 'Fırının duvarındaki yazı',
   'note.3.d':
     'Hamuru mumla yoğurdum, kimse gelmedi. Fırının kapağını açınca alev sokağa vurdu, on dakikada kapının önü doldu. Ateşi söndürdüm, öylece durdular, sonra dağıldılar. Bağırmak değil, yürümek değil, ışık çağırıyor bunları. Küçük ışık bir ikisini, büyük ışık hepsini. Ekmekler yandı ama ben sağım. Yarın yine mumla devam.',

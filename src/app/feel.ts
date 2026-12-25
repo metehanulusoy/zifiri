@@ -1,8 +1,21 @@
 import { rumble } from '../input/index.ts';
 import { WEAPONS, WEAPON_IDS } from '../data/weapons.ts';
+import type { StageView } from '../render/stage.ts';
 import { Ev } from '../sim/bus.ts';
+import type { InputFrame } from '../sim/input.ts';
 import type { Sim } from '../sim/sim.ts';
 import { ZState } from '../sim/state.ts';
+
+/** The picture leans this far towards the aim, world pixels. */
+const LEAN = { mouse: 48, touch: 26, share: 0.22 } as const;
+
+/** Shows more of the side the player aims at. */
+export function lean(view: StageView, f: InputFrame, touch: boolean): void {
+  const far = Math.sqrt(f.ax * f.ax + f.ay * f.ay) || 1;
+  const by = Math.min(touch ? LEAN.touch : LEAN.mouse, far * LEAN.share) / far;
+  view.leadX = f.ax * by;
+  view.leadY = f.ay * by;
+}
 
 /** Whoever is closer than this and coming will be there before the hands have found their places. */
 const CLOSE = 260;

@@ -1,6 +1,6 @@
 import { t } from '../../i18n/index.ts';
 import { panel } from '../art/panel.ts';
-import { schoolPaper } from '../art/papers.ts';
+import { pageLeft, pageRight } from '../art/papers.ts';
 import { fill, h, setAttr } from '../dom.ts';
 import { goalPage } from '../pages/goal.ts';
 import { notesPage } from '../pages/notes.ts';
@@ -18,7 +18,7 @@ let last: Tab = 'goal';
 
 /** A lined school notebook with four coloured dividers. */
 export const makeNotebook: MakeScreen = (ui, data) => {
-  const { sim } = ui.app;
+  const { sim, settings } = ui.app;
   const el = screen('notebook', t('ui.book'), 'running');
   if (!sim) return { el };
   if (TABS.includes(data as Tab)) last = data as Tab;
@@ -76,8 +76,8 @@ export const makeNotebook: MakeScreen = (ui, data) => {
       h('div', { class: 'book-tabs', at: { role: 'tablist', 'aria-label': t('ui.book') } }, ...tabs),
       panel(
         h('div', 'book-page', h('header', 'head-row', title, h('span', 'grow'), closeButton(ui)), body),
-        'schoolpaper',
-        schoolPaper,
+        settings.leftHanded ? 'page-left' : 'page-right',
+        settings.leftHanded ? pageLeft : pageRight,
         () => ui.scale.px,
       ),
     ),

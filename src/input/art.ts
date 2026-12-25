@@ -98,8 +98,8 @@ export function pictureOf(id: ButtonId, s: Scene): Paint | null {
   if (id === 'weapon') {
     if (s.mode === 'place') return picture('spin');
     if (wheel) return picture('horn');
-    if (s.held && s.gun) return picture({ icon: s.held });
-    return s.throws && s.held ? picture({ icon: s.held }) : picture({ icon: 'shove' });
+    if (s.held && s.gun && !s.push) return picture({ icon: s.held });
+    return (s.throws || (s.uses && !s.push)) && s.held ? picture({ icon: s.held }) : picture({ icon: 'shove' });
   }
   if (s.mode === 'place') return picture('tick');
   if (s.mode === 'sleep') return picture({ icon: 'sun' });
@@ -126,7 +126,7 @@ export function button(id: ButtonId, w: number, h: number, scene: Scene, look: L
   if (!art || look.bare) return p;
   const beside = id === 'context' && !round && scene.words !== '';
   p.stamp(art, beside ? 4 : (w - art.w) >> 1, ((h - art.h) >> 1) + (look.down ? 1 : 0));
-  if (id === 'weapon' && scene.mode === 'foot' && scene.gun && scene.held) reloadSign(p, look);
+  if (id === 'weapon' && scene.mode === 'foot' && scene.gun && scene.held && !scene.push) reloadSign(p, look);
   return p;
 }
 

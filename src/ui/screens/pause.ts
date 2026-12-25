@@ -6,6 +6,7 @@ import { panel } from '../art/panel.ts';
 import { doorSign } from '../art/papers.ts';
 import { button, fill, h } from '../dom.ts';
 import { caps, screen, sign } from '../parts/bits.ts';
+import { freshButton } from '../parts/device.ts';
 import type { MakeScreen } from '../types.ts';
 
 /** Why nothing can be saved by hand just now, or nothing. */
@@ -17,6 +18,9 @@ export function refusal({ saves, sim }: Pick<App, 'saves' | 'sim'>): string {
   if (isFinal(s) && isNight(s)) return 'ui.pause.saveLast';
   return s.player.mode !== 'dead' && inBase(s, s.player.x, s.player.y) ? '' : 'ui.pause.saveHome';
 }
+
+/** For whatever ends this page. Where nothing can be saved by hand, the game is put aside when the page goes. */
+export const saveFirst = (app: App): Promise<unknown> => (refusal(app) ? Promise.resolve() : app.saveNow());
 
 /** The sign a shopkeeper hangs on the door. */
 export const makePause: MakeScreen = ui => {
@@ -68,6 +72,7 @@ export const makePause: MakeScreen = ui => {
             class: 'door-line',
             key: 'menu',
           }),
+          freshButton('door-line', () => saveFirst(app)),
         ),
         note,
         h('p', 'door-foot', t('ui.pause.keep')),

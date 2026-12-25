@@ -8,7 +8,7 @@ import { album, emptyMount, mount } from '../art/papers.ts';
 import { button, fill, h } from '../dom.ts';
 import { playTime, savedAt } from '../format.ts';
 import { caps, closeButton, screen, sign } from '../parts/bits.ts';
-import { sureButton } from '../parts/sure.ts';
+import { sureButton, takeBack } from '../parts/sure.ts';
 import type { MakeScreen } from '../types.ts';
 import { newestSave, resume, SLOTS } from './start.ts';
 
@@ -199,5 +199,12 @@ export const makeSlots: MakeScreen = ui => {
     const first = pages.querySelector<HTMLElement>(last ? `[data-key="go-${last.slot}"]` : '[data-key="new-0"]');
     if (first && el.isConnected && !pages.contains(document.activeElement)) first.focus({ preventScroll: true });
   });
-  return { el };
+  // Somebody may have played in another tab. The page itself has to stay: a phone hides it while a file is chosen.
+  const again = (): void => {
+    if (document.hidden) return;
+    takeBack();
+    void load();
+  };
+  document.addEventListener('visibilitychange', again);
+  return { el, closed: () => document.removeEventListener('visibilitychange', again) };
 };

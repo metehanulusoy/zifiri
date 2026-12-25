@@ -53,17 +53,11 @@ function infoOf(slot: number, s: GameState, picture: string, place: string): Sav
   };
 }
 
-/** An older one is only worth keeping when it is an earlier moment of the same game. */
+/** An older one is only worth keeping when it is an earlier moment of the same game, however hard it was then. */
 function isBefore(old: Copy, now: Copy): boolean {
   const a = old.info;
   const b = now.info;
-  return (
-    a.seed === b.seed &&
-    a.mode === b.mode &&
-    a.difficulty === b.difficulty &&
-    a.oneLife === b.oneLife &&
-    old.tick <= now.tick
-  );
+  return a.seed === b.seed && a.mode === b.mode && a.oneLife === b.oneLife && old.tick <= now.tick;
 }
 
 /** Is `a` a later moment of the same game than `b`? */

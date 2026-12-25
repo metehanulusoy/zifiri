@@ -1,23 +1,21 @@
 import { DAY } from '../data/game.ts';
-import { GLARE } from '../data/player.ts';
 import { QUEST_IDS, QUESTS, STEP } from '../data/quests.ts';
 import { Ev } from './bus.ts';
 import { traces } from './quest/chain.ts';
 import { chooseEnding, lastDawn } from './quest/endings.ts';
+import { teach } from './quest/lessons.ts';
 import { noteDeed } from './quest/notes.ts';
 import { plantDeed } from './quest/plant.ts';
 import { listen, radioDeed } from './quest/radio.ts';
 import { LOW, sleeperNear, STEPS, WON } from './quest/steps.ts';
 import { labDeed, mindSamples, openLab, sampleDeed, towerDeed } from './quest/tower.ts';
-import { currentQuest, DID, LAMPS_TIP, teachesLamps, tipKey, WAITED } from './quest/view.ts';
+import { currentQuest, DID, lessonNow, tipKey, WAITED } from './quest/view.ts';
 import type { Sim, System } from './sim.ts';
 import type { GameState } from './state.ts';
 import { DT, isFinal, isNight, Part } from './time.ts';
 
 const LAST = QUEST_IDS.indexOf('last');
 const NIGHT = QUEST_IDS.indexOf('night');
-/** Flag: the player has been told to put the lamps out. */
-const TOLD = 'q.lamps';
 
 /** On to the next step. What was learnt without a hint needs none later. */
 function next(s: GameState): void {
@@ -63,7 +61,7 @@ function wait(sim: Sim): void {
   const { story } = s;
   const id = currentQuest(s);
   const key = tipKey(id);
-  if (story.seen.includes(key)) return;
+  if (story.seen.includes(key) || lessonNow(s)) return;
   const { wait: patience, part } = QUESTS[id];
   const t = story.flags[WAITED] ?? 0;
   // The story can wait for the morning, a wave cannot.
@@ -72,16 +70,6 @@ function wait(sim: Sim): void {
   if (t < patience && busy) return;
   story.flags[WAITED] = t + STEP.every * DT;
   if (t + STEP.every * DT >= patience + STEP.shows) story.seen.push(key);
-}
-
-/** Whoever has put the lamps out once knows it from then on. */
-function mindLamps(s: GameState): void {
-  const { story, base } = s;
-  if (teachesLamps(s)) story.flags[TOLD] = 1;
-  else if (story.flags[TOLD] && base.glow <= GLARE.free) {
-    delete story.flags[TOLD];
-    story.seen.push(LAMPS_TIP);
-  }
 }
 
 function dawn(sim: Sim): void {
@@ -102,7 +90,7 @@ export const quest: System = {
       s.story.flags[LOW] = (s.story.flags[LOW] ?? 0) + STEP.every * DT;
     advance(sim);
     wait(sim);
-    mindLamps(s);
+    teach(sim);
   },
   on: {
     ...traces,

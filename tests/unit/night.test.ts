@@ -4,17 +4,19 @@ import { GLARE, LIGHTS } from '../../src/data/player.ts';
 import { ZOMBIES, ZOMBIE_KINDS } from '../../src/data/zombies.ts';
 import { makeStack } from '../../src/sim/bag.ts';
 import { Ev } from '../../src/sim/bus.ts';
+import { death } from '../../src/sim/death.ts';
 import { glare, glareFactor } from '../../src/sim/glare.ts';
+import { hurtPlayer } from '../../src/sim/hurt.ts';
 import { items } from '../../src/sim/items.ts';
 import { addHeat, heatCell } from '../../src/sim/noise.ts';
 import { shots } from '../../src/sim/shots.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZFlag, ZState } from '../../src/sim/state.ts';
 import { dayLength, NIGHT_START } from '../../src/sim/time.ts';
-import { nightBudget, planNight } from '../../src/sim/waves.ts';
+import { nightBudget, nightsHeld, planNight } from '../../src/sim/waves.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { TILE } from '../../src/world/grid.ts';
-import { place, run, testSim } from '../helpers.ts';
+import { order, place, run, testSim } from '../helpers.ts';
 import { dusk, NIGHT, watch } from './night-kit.ts';
 
 const cost = (kind: number): number => ZOMBIES[ZOMBIE_KINDS[kind]].cost;
@@ -68,6 +70,32 @@ describe('dawn', () => {
     const left = DAY.night + 60;
     expect(watch(morning(false), left, Ev.NightWon)).toHaveLength(1);
     expect(watch(morning(true), left, Ev.NightWon)).toHaveLength(0);
+  });
+
+  it('tells the player what he has come through, and counts only nights that were held', () => {
+    const [held, away] = [false, true].map(gone => {
+      const sim = morning(gone);
+      run(sim, DAY.night + 60, {}, NIGHT);
+      return sim.s;
+    });
+    expect(held.story.flags).toMatchObject({ won: 2, fell: 0 });
+    expect(nightsHeld(held)).toBe(2);
+    expect(away.story.flags.won).toBeUndefined();
+    expect(nightsHeld(away)).toBe(1);
+  });
+
+  it('counts no night that ended in his own bed after a death', () => {
+    const systems = [...NIGHT, death];
+    const sim = testSim({ day: 3 }, systems);
+    sim.s.t = NIGHT_START - 30;
+    run(sim, 60, {}, systems);
+    hurtPlayer(sim, 999, 1, 0, 0);
+    run(sim, 200, {}, systems);
+    order(sim, { type: 'wake' }, systems);
+    run(sim, 120, {}, systems);
+    expect([sim.s.day, sim.s.player.mode]).toEqual([4, 'free']);
+    expect(sim.s.story.flags.won).toBeUndefined();
+    expect(nightsHeld(sim.s)).toBe(2);
   });
 
   it('sends the leftovers away from the walls', () => {

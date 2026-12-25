@@ -8,6 +8,13 @@ import type { MakeScreen } from '../types.ts';
 
 const LINES = ['design', 'code', 'art', 'sound', 'font'] as const;
 
+/** The address without its beginning. Where it needs two lines it breaks behind a slash. */
+const address = (url: string): (string | HTMLElement)[] =>
+  url
+    .replace('https://', '')
+    .split('/')
+    .flatMap((part, i) => (i > 0 ? ['/', h('wbr'), part] : [part]));
+
 /** The board above the counter of a tea house, with names where the prices were. */
 export const makeCredits: MakeScreen = ui => {
   const line = (name: string, value: string): HTMLElement =>
@@ -51,7 +58,7 @@ export const makeCredits: MakeScreen = ui => {
                 at: { href: GAME.repo, target: '_blank', rel: 'noopener noreferrer' },
                 data: { key: 'repo' },
               },
-              GAME.repo.replace('https://', ''),
+              ...address(GAME.repo),
             ),
           ),
           h('p', 'price-tea', t('ui.credits.tea')),

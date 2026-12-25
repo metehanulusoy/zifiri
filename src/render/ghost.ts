@@ -8,7 +8,10 @@ import type { Library } from './actors/library.ts';
 import { placeOf, planned, shapeOf, shownAt } from './actors/things.ts';
 import type { Camera } from './camera.ts';
 import { drawText, textWidth, type Surface } from './font.ts';
+import type { Box } from './hud/edges.ts';
+import { wrap } from './hud/goal.ts';
 import { blend, INK, veil } from './hud/ink.ts';
+import { placeFor } from './hud/places.ts';
 
 /** A structure that follows the aim until it is put down. */
 export interface Plan {
@@ -22,10 +25,23 @@ export interface Plan {
   has: (id: ItemId) => number;
   /** Around a turret, in equal steps: true where it will see nobody. Empty for everything else. */
   blind: readonly boolean[];
+  /** Text key of the hole that a wall in this place shuts, empty when there is none. */
+  shuts: string;
 }
 
-/** Shows what is about to be built. Good and bad places differ in colour, in line and in a cross. */
-export function drawPlan(out: Surface, cam: Camera, lib: Library, w: World, q: Plan, scale: number): void {
+/**
+ * Shows what is about to be built. Good and bad places differ in colour, in line and in a cross. The words about it keep
+ * clear of what is `taken`. Tells where they stand.
+ */
+export function drawPlan(
+  out: Surface,
+  cam: Camera,
+  lib: Library,
+  w: World,
+  q: Plan,
+  scale: number,
+  taken: readonly Box[],
+): Box {
   const good = q.reason === '';
   const tone = good ? INK.yes : INK.no;
   const st = planned(q.kind, q.x, q.y, q.rot);
@@ -55,7 +71,7 @@ export function drawPlan(out: Surface, cam: Camera, lib: Library, w: World, q: P
       out.px[o] = c === 1 ? tone : blend((pal[c] | 0xff000000) >>> 0, tone, 84);
     }
   if (!good) cross(out, sx, sy - 10, tone);
-  words(out, q, sx, sy + 12 * scale, tone, scale);
+  return words(out, q, sx, sy + 12 * scale, tone, scale, taken);
 }
 
 function dash(out: Surface, x0: number, y0: number, x1: number, y1: number, color: number, solid: boolean): void {
@@ -135,30 +151,54 @@ function cross(out: Surface, x: number, y: number, tone: number): void {
 }
 
 /** What it costs and what is left, or why it cannot stand here. */
-function words(out: Surface, q: Plan, x: number, y: number, tone: number, k: number): void {
-  const h = 13 * k;
-  const line = (key: string, color: number): void => {
-    const text = t(key);
-    const w = textWidth(text, k) + 8 * k;
-    const left = Math.max(2, Math.min(out.w - w - 2, x - (w >> 1)));
-    veil(out, left, y, w, h, INK.dark, 214);
-    drawText(out, text, left + 4 * k, y + 3 * k, color, k);
-    y += h + 1;
-  };
-  if (q.reason !== '') line(q.reason, tone);
-  if (q.blind.filter(Boolean).length > q.blind.length / 2) line('build.turret.blind', INK.text);
+function words(
+  out: Surface,
+  q: Plan,
+  x: number,
+  y: number,
+  tone: number,
+  scale: number,
+  taken: readonly Box[],
+): Box {
+  const said: { key: string; color: number }[] = [];
+  if (q.reason !== '') said.push({ key: q.reason, color: tone });
+  else if (q.shuts !== '') said.push({ key: q.shuts, color: tone });
+  if (q.blind.filter(Boolean).length > q.blind.length / 2)
+    said.push({ key: 'build.turret.blind', color: INK.text });
   const parts = MATERIALS.filter(m => (q.cost[m] ?? 0) > 0).map(m => ({
     m,
     text: `${q.has(m)}/${q.cost[m]}`,
     ok: q.has(m) >= q.cost[m]!,
   }));
-  if (parts.length === 0) return;
-  const gap = 4 * k;
-  const width = (part: { m: ItemId; text: string }): number => iconBox(part.m).w + 2 * k + textWidth(part.text, k);
-  const w = parts.reduce((a, part) => a + width(part) + gap, gap);
-  let left = Math.max(2, Math.min(out.w - w - 2, x - (w >> 1)));
-  veil(out, left, y, w, 14 * k, INK.dark, 214);
-  left += gap;
+  type Part = (typeof parts)[number];
+  const width = (part: Part, k: number): number => iconBox(part.m).w + 6 * k + textWidth(part.text, k);
+  const layout = (
+    k: number,
+  ): { lines: { text: string; color: number; w: number }[]; price: number; wide: number } => {
+    const lines = said.flatMap(({ key, color }) =>
+      wrap(t(key), (out.w - 4) / k - 8).map(text => ({ text, color, w: textWidth(text, k) + 8 * k })),
+    );
+    const price = parts.reduce((a, part) => a + width(part, k), parts.length > 0 ? 4 * k : 0);
+    return { lines, price, wide: Math.max(price, ...lines.map(l => l.w)) };
+  };
+  const boxOf = (k: number): Box => {
+    const { lines, price, wide } = layout(k);
+    const left = Math.max(2, Math.min(out.w - wide - 2, x - (wide >> 1)));
+    return [left, y, left + wide, y + lines.length * (13 * k + 1) + (price > 0 ? 14 * k : 0)];
+  };
+  const { at, k } = placeFor(boxOf, scale, taken, out.w, out.h);
+  const { lines, price, wide } = layout(k);
+  const middle = at[0] + (wide >> 1);
+  y = at[1];
+  for (const { text, color, w } of lines) {
+    const left = middle - (w >> 1);
+    veil(out, left, y, w, 13 * k, INK.dark, 214);
+    drawText(out, text, left + 4 * k, y + 3 * k, color, k);
+    y += 13 * k + 1;
+  }
+  let left = middle - (price >> 1);
+  veil(out, left, y, price, 14 * k, INK.dark, 214);
+  left += 4 * k;
   for (const part of parts) {
     const b = iconBox(part.m);
     const px = iconPixels(part.m);
@@ -170,6 +210,7 @@ function words(out: Surface, q: Plan, x: number, y: number, tone: number, k: num
         if (c !== 0 && ax >= 0 && ay >= 0 && ax < out.w && ay < out.h) out.px[ay * out.w + ax] = c;
       }
     drawText(out, part.text, left + b.w + 2 * k, y + 4 * k, part.ok ? INK.text : INK.no, k);
-    left += width(part) + gap;
+    left += width(part, k);
   }
+  return at;
 }

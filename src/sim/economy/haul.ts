@@ -70,7 +70,8 @@ function promised(sim: Sim, kind: ContainerKind, out: Stack[]): void {
 
 /**
  * What lies in a place that is opened for the first time. Fixed gifts of the world come first and are always
- * there; after two empty places in a row the third one holds something; dark rooms are never empty.
+ * there; after two empty places in a row the third one holds something; dark rooms and the first place of a game
+ * are never empty.
  */
 export function contents(
   sim: Sim,
@@ -85,7 +86,7 @@ export function contents(
   if (!sim.debug.noLoot) {
     promised(sim, kind, out);
     const [lo, hi] = LOOT[kind].rolls;
-    const sure = dark || (stats[DRY] ?? 0) >= SEARCH.dry;
+    const sure = dark || (stats[DRY] ?? SEARCH.dry) >= SEARCH.dry;
     const count = Math.max(rng.loot.between(lo, hi), sure ? 1 : 0) + (dark ? SEARCH.darkBonus : 0);
     draw(sim, kind, count, out);
     // A poor game may round everything away; the promise not to come up empty is stronger.

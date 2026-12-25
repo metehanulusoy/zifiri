@@ -2,7 +2,12 @@
 
 [English](README.en.md)
 
-[![Yağmurlu bir gece, itfaiyenin çevresinde projektörler](docs/oyun.png)](https://metehanulusoy.github.io/zifiri/)
+<a href="https://metehanulusoy.github.io/zifiri/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/oyun.png" />
+    <img src="docs/oyun.gif" width="800" alt="Yağmurlu bir gece: projektörler yanar, sürü çite dayanır, molotof patlar, avlu yeniden kararır" />
+  </picture>
+</a>
 
 Elektriği kesilmiş bir dağ kasabasında gündüz yağmalar, gece ışığını koruyarak sabaha çıkarsın.
 
@@ -74,7 +79,7 @@ npm run dev
 | `npm run build` | Yayınlanacak oyunu `dist/` klasörüne yazar |
 | `npm run preview` | `dist/` klasörünü yerelde açar |
 | `npm test` | Kuralları tarayıcısız sınar |
-| `npm run e2e` | Oyunu derler, masaüstü ve telefon ekranında, Chromium ve WebKit ile oynar |
+| `npm run e2e` | Oyunu derler, masaüstü ve telefon ekranında, Chromium ve WebKit ile oynar (GitHub’da Firefox ile de) |
 | `npm run sim -- --days 10 --runs 200` | On geceyi botlara defalarca oynatır, denge için |
 | `npm run lint` | Kod ve biçim denetimi |
 

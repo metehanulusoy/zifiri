@@ -7,7 +7,7 @@ import { lightSeen } from '../sim/light.ts';
 import type { Sim } from '../sim/sim.ts';
 import { ZState } from '../sim/state.ts';
 import { sees } from '../world/cast.ts';
-import { angleBetween, length } from './math.ts';
+import { angleBetween, CHEST, length, TILT } from './math.ts';
 import { ASSIST } from './tuning.ts';
 
 /** Farther away than this nobody can point a finger at anything, world pixels. */
@@ -34,12 +34,17 @@ export function armLength(sim: Sim): number {
   return def.type === 'gun' ? Math.min(def.range, FARTHEST) : def.reach + LEAP;
 }
 
-/** Help must not know more than the eyes: no sleepers, nobody behind a wall, nobody far off in the dark. */
-function isTarget(sim: Sim, i: number, d: number): boolean {
+/** Help must not know more than the eyes: nobody behind a wall, nobody far off in the dark. */
+function isSeen(sim: Sim, i: number, d: number): boolean {
   const { player: p, zombies: z } = sim.s;
-  if (z.state[i] === ZState.Sleep && d > SHOVE.reach + LEAP) return false;
   if (d > DARK && lightSeen(sim, z.x[i], z.y[i]) < DIM) return false;
   return sees(sim.world, p.x, p.y, z.x[i], z.y[i]);
+}
+
+/** Nobody is turned towards a sleeper by accident. */
+function isTarget(sim: Sim, i: number, d: number): boolean {
+  if (sim.s.zombies.state[i] === ZState.Sleep && d > SHOVE.reach + LEAP) return false;
+  return isSeen(sim, i, d);
 }
 
 /**
@@ -92,6 +97,37 @@ export function assistFrame(sim: Sim, f: InputFrame, strength: 0 | 1 | 2): void 
   const l = length(f.ax, f.ay);
   f.ax = Math.cos(to) * l;
   f.ay = Math.sin(to) * l;
+}
+
+/** Room around a figure that still belongs to it, and what is added for the one that is being pointed at. */
+const ROOM = 2.5;
+const HOLD = 4;
+
+/**
+ * Whose figure lies under this point of the picture, -1 for nobody? The picture is slanted: behind the head of
+ * somebody close by lies quite another spot of the ground, and a shot at that one would go past.
+ * `x` and `y` are world pixels on the screen from the chest of the player, `held` is whom the last look found.
+ */
+export function pointedAt(sim: Sim, x: number, y: number, angle: number, held: number): number {
+  const { player: p, zombies: z } = sim.s;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  let best = -1;
+  let front = -Infinity;
+  for (let i = 0; i < z.n; i++) {
+    if (z.alive[i] !== 1) continue;
+    const dx = z.x[i] - p.x;
+    const dy = z.y[i] - p.y;
+    const { radius, height } = ZOMBIES[ZOMBIE_KINDS[z.kind[i]]];
+    const room = i === held ? ROOM + HOLD : ROOM;
+    const feet = (dx * sin + dy * cos) * TILT + CHEST;
+    if (Math.abs(dx * cos - dy * sin - x) > radius + room || y > feet + room || y < feet - height - room) continue;
+    // Whoever stands in front hides the others.
+    if (feet <= front || !isSeen(sim, i, length(dx, dy))) continue;
+    front = feet;
+    best = i;
+  }
+  return best;
 }
 
 /**

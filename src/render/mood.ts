@@ -115,7 +115,10 @@ export class Sky {
     const sight = weatherSight(s);
     mood.reach = SIGHT * sight;
     mood.veil = Math.min(1, (1 - sight) / (1 - WEATHER.fog.sight));
-    mood.fogColor = open.map((v, i) => v * 0.78 + [6, 8, 16][i]);
+    // At night it is darker than the sky and hardly bluer than grey, or the street would drown in blue paint.
+    const dark = 1 - light;
+    const tone = [open[0], open[1], Math.min(open[2], (open[0] + open[1]) * 0.76)];
+    mood.fogColor = tone.map((v, i) => v * (0.78 - 0.1 * dark) + [6, 8, 16][i] * (1 - 0.4 * dark));
     mood.haze = 14 + (1 - light) * 26 + mood.fog * 0.22 + this.rain * 14;
     return mood;
   }

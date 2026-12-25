@@ -192,6 +192,9 @@
   .notices-body {
     grid-template-columns: minmax(0, 1fr);
   }
+  .notices-foot .btn {
+    flex: 1 1 auto;
+  }
   .pinned {
     padding: var(--14) var(--10) var(--12) var(--8);
   }

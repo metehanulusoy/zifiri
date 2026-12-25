@@ -116,13 +116,39 @@ const HOLD_MS = 190;
 
 /**
  * Dragging with mouse, pen and finger over all grids inside `root`. A finger has to rest for a moment
- * first, so that the page can still be scrolled.
+ * first, so that the page can still be scrolled. The thing under the mouse, or reached with keys, says its name.
+ * Call what comes back whenever the slots may hold something else.
  */
-export function dragSlots(root: HTMLElement, host: SlotHost): void {
+export function dragSlots(root: HTMLElement, host: SlotHost): () => void {
   let from: SlotRef | null = null;
   let ghost: HTMLElement | null = null;
   let start = { x: 0, y: 0, at: 0, touch: false };
   let over: HTMLElement | null = null;
+
+  const plate = h('div', { class: 'slot-name', at: { 'aria-hidden': 'true' } });
+  plate.hidden = true;
+  root.append(plate);
+  let named: HTMLElement | null = null;
+  const name = (slot: HTMLElement | null): void => {
+    named = slot;
+    // The label beside the bag has the name in large letters already.
+    const text =
+      slot?.classList.contains('full') && slot.getAttribute('aria-pressed') !== 'true' && !ghost
+        ? slot.getAttribute('aria-label')
+        : null;
+    if (plate.hidden !== !text) plate.hidden = !text;
+    if (!slot || !text) return;
+    if (plate.textContent !== text) plate.textContent = text;
+    const at = slot.getBoundingClientRect();
+    const wide = plate.offsetWidth;
+    const x = Math.max(4, Math.min(innerWidth - wide - 4, at.left + (at.width - wide) / 2));
+    const move = `translate(${Math.round(x)}px, ${Math.round(at.top - plate.offsetHeight)}px)`;
+    if (plate.style.transform !== move) plate.style.transform = move;
+  };
+  const slotOf = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest<HTMLElement>('.slot');
+  root.addEventListener('pointerover', e => e.pointerType === 'mouse' && name(slotOf(e)));
+  root.addEventListener('pointerleave', () => name(null));
+  root.addEventListener('focusin', e => root.closest('.by-keys') && name(slotOf(e)));
 
   const slotAt = (x: number, y: number): HTMLElement | null =>
     document.elementFromPoint(x, y)?.closest<HTMLElement>('.slot') ?? null;
@@ -162,6 +188,7 @@ export function dragSlots(root: HTMLElement, host: SlotHost): void {
       ghost = h('div', 'ghost', img.cloneNode() as HTMLElement);
       root.append(ghost);
       root.classList.add('dragging');
+      name(null);
       root.setPointerCapture(e.pointerId);
     }
     ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
@@ -184,6 +211,7 @@ export function dragSlots(root: HTMLElement, host: SlotHost): void {
     end();
   });
   root.addEventListener('pointercancel', end);
+  return () => named && name(named);
 }
 
 function stop(e: Event): void {

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { crc32, fromText, toText } from '../../src/core/codec.ts';
 import { tr } from '../../src/i18n/tr.ts';
 import { look, press, running, watch, type Watch } from './play.ts';
@@ -64,6 +64,17 @@ test('goes on from the save before a damaged one and says so', async ({ page, ha
   await expect(page.getByText(tr['say.repaired'])).toBeVisible();
 });
 
+/** On a phone the list of files is a program of its own: the page is hidden while the player looks for his. */
+const leave = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    for (const state of ['hidden', 'visible']) {
+      const now = { hidden: state === 'hidden', visibilityState: state };
+      for (const [k, value] of Object.entries(now))
+        Object.defineProperty(document, k, { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+
 test('takes a game out as a file and back in, and refuses any other file', async ({ page, hasTouch }) => {
   await page.goto('./?seed=77&debug=1');
   await press(page, tr['menu.play'], hasTouch);
@@ -80,6 +91,7 @@ test('takes a game out as a file and back in, and refuses any other file', async
       page.waitForEvent('filechooser'),
       page.locator(`[data-key=import-${slot}]`).click(),
     ]);
+    if (hasTouch) await leave(page);
     await chooser.setFiles({ name: 'zifiri.json', mimeType: 'application/json', buffer: Buffer.from(buffer) });
   };
   /** The same game from a version that is far ahead. */

@@ -23,7 +23,9 @@ for (const [what, file] of Object.entries(NEEDED)) {
     await page.route(file, r => (asked++ === 0 ? r.fulfill(GONE) : r.continue()));
     await page.goto('./');
     await expect(start(page)).toBeVisible();
-    expect(seen()).toBe(2);
+    expect(asked).toBeGreaterThan(1);
+    // Firefox asks for a lost style once more by itself, and then the page may stay.
+    expect(seen()).toBeLessThanOrEqual(2);
   });
 
   test(`says what to do without its ${what}`, async ({ page }) => {
@@ -72,7 +74,9 @@ test('waits for its styles', async ({ page }) => {
   });
   await page.goto('./', { waitUntil: 'commit' });
   await page.waitForTimeout(2000);
-  await expect(page.locator('#boot'), 'a menu without any styles is no menu').toBeVisible();
+  // Not "visible": Firefox lays nothing out as long as the styles of the page are on their way.
+  await expect(page.locator('#boot'), 'a menu without any styles is no menu').toBeAttached();
+  await expect(start(page)).toHaveCount(0);
   late();
   await expect(start(page)).toBeVisible();
 });

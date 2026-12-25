@@ -9,6 +9,8 @@ const PORT = process.env.PORT ?? '4173';
 const BUILD = process.env.BUILT ? '' : `npx vite build --outDir ${DIST} && `;
 const CI = Boolean(process.env.CI);
 const HOME = `http://localhost:${PORT}/`;
+/** Firefox is a third large download, so on a computer of one's own it only takes part when asked for. */
+const FIREFOX = CI || Boolean(process.env.FIREFOX);
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -32,6 +34,9 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     { name: 'safari', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 720 } } },
+    ...(FIREFOX
+      ? [{ name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 720 } } }]
+      : []),
   ],
   webServer: {
     command: `${BUILD}npx vite preview --port ${PORT} --strictPort --outDir ${DIST}`,

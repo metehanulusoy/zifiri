@@ -1,6 +1,7 @@
 import { WALL_PROPS } from '../data/props-room.ts';
 import { Edge, MAP, TILE, type Prop, type World } from '../world/grid.ts';
-import { bake, TILT, type Sprite } from './bake.ts';
+import { ROCK_HEIGHTS } from '../world/town/edge.ts';
+import { bake, TILT, type BakeOptions, type Sprite } from './bake.ts';
 import { drawSigns } from './boards.ts';
 import { TURNS, VIEW_ANGLES } from './camera.ts';
 import type { Chalk } from './chalk.ts';
@@ -11,7 +12,7 @@ import { STAIN_COLORS, type Decals } from './fx/decals.ts';
 import { CHUNK, paintDetail, paintGround, shadeGround } from './ground.ts';
 import { PROP_MODELS } from './models/props.ts';
 import * as S from './models/street.ts';
-import { Plot } from './raster.ts';
+import { NO_LINE, Plot, ROCK } from './raster.ts';
 import { drawRoof } from './roofs.ts';
 import type { Vox } from './vox.ts';
 import { drawAwnings, drawEdge } from './walls.ts';
@@ -117,7 +118,8 @@ export class Builder {
       drawSigns(b, upper);
       yield;
     }
-    for (const s of placed) (s.flags & FLAG.HIGH ? upper : base).stamp(s.sprite, s.pal, s.x, s.y, s.z, s.flags);
+    for (const s of placed)
+      (s.flags & FLAG.HIGH ? upper : base).stamp(s.sprite, s.pal, s.x, s.y, s.z, s.flags, s.owner);
     merge(base, C, Z);
     yield;
     if (upper.used) roofLayer(upper, chunk, world.buildings);
@@ -129,15 +131,20 @@ export class Builder {
    * A thing seen from one of the eight sides, baked the first time it is needed. `way` counts eighths of a turn: a
    * crate that lies a quarter turned looks from here like the straight one two sides further.
    */
-  private stand(name: string, make: () => Vox, way: number, shadow = true): { sprite: Sprite; pal: Uint32Array } {
+  private stand(
+    name: string,
+    make: () => Vox,
+    way: number,
+    opts: BakeOptions = {},
+  ): { sprite: Sprite; pal: Uint32Array } {
     let m = this.models.get(name);
     if (!m) {
       const vox = make();
       this.models.set(name, (m = { vox, pal: buildPalette(vox.slots) }));
     }
-    const k = `${name}@${way % TURNS}${shadow ? '' : '^'}`;
+    const k = `${name}@${way % TURNS}${opts.shadow === false ? '^' : ''}`;
     let sprite = this.sprites.get(k);
-    if (!sprite) this.sprites.set(k, (sprite = bake(m.vox, VIEW_ANGLES[way % TURNS], { shadow })));
+    if (!sprite) this.sprites.set(k, (sprite = bake(m.vox, VIEW_ANGLES[way % TURNS], opts)));
     return { sprite, pal: m.pal };
   }
 
@@ -147,12 +154,17 @@ export class Builder {
     const { building, buildings } = this.world;
     const roof = p.z > 0 && p.building !== 0 && p.z >= buildings[p.building - 1].height - 2;
     const indoor = building[(p.y >> 4) * MAP + (p.x >> 4)] !== 0;
+    const rock = p.kind in ROCK_HEIGHTS;
     return {
-      ...this.stand(`${p.kind}:${p.variant}`, () => make(p.variant), turn + p.rot * QUARTER, p.z === 0),
+      ...this.stand(`${p.kind}:${p.variant}`, () => make(p.variant), turn + p.rot * QUARTER, {
+        shadow: p.z === 0,
+        outline: !rock,
+      }),
       x: p.x,
       y: p.y,
       z: p.z,
       flags: roof ? FLAG.HIGH : indoor ? FLAG.INDOOR : 0,
+      owner: rock ? ROCK : NO_LINE,
     };
   }
 

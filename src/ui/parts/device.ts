@@ -24,7 +24,7 @@ export function versionLine(): HTMLElement {
       [sign('star'), t('menu.update')],
       () => {
         b.setAttribute('aria-busy', 'true');
-        void update();
+        update();
       },
       { kind: 'dark', key: 'update', at: { 'aria-label': `${t('menu.updateReady')} ${t('menu.update')}` } },
     );
@@ -32,6 +32,20 @@ export function versionLine(): HTMLElement {
   };
   if (waits) show();
   return el;
+}
+
+/** The same button for somebody who does not come by the menu for days. Null as long as nothing waits. */
+export function freshButton(kind: string, save: () => Promise<unknown>): HTMLButtonElement | null {
+  if (!waits) return null;
+  const b = button(
+    [sign('star'), `${t('menu.updateReady')} ${t('menu.update')}`],
+    () => {
+      b.setAttribute('aria-busy', 'true');
+      void save().then(() => update());
+    },
+    { kind: 'plain', class: kind, key: 'update' },
+  );
+  return b;
 }
 
 const TOLD = 'zifiri.told';

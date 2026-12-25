@@ -24,11 +24,17 @@ const QUALITY = ['auto', 'high', 'medium', 'low'] as const;
 
 let last: Tab = 'look';
 
+/** Phones shake by themselves where the browser lets them, everything else through a pad with motors. */
+const canShake = (glass: boolean): boolean =>
+  (glass && 'vibrate' in navigator) || (navigator.getGamepads?.() ?? []).some(p => p?.vibrationActuator);
+
 /** Everything that can be changed, on the desk of the machine room. Each change counts at once. */
 export const makeSettings: MakeScreen = ui => {
   const { settings: st } = ui.app;
   let tab = last;
   let keys: KeysPage | null = null;
+  const glass = ui.input.device === 'touch' || matchMedia('(any-pointer: coarse)').matches;
+  const shakes = canShake(glass);
   const apply = (): void => ui.app.settingsChanged();
   const flag = (id: Flag): HTMLElement =>
     flip('set.' + id, st[id], on => {
@@ -218,8 +224,8 @@ export const makeSettings: MakeScreen = ui => {
     group(
       'set.group.hands',
       flag('leftHanded'),
-      flag('vibration'),
-      ui.input.device === 'touch' || matchMedia('(any-pointer: coarse)').matches
+      shakes ? flag('vibration') : null,
+      glass
         ? slider({
             key: 'touch',
             label: t('set.touchSize'),
@@ -288,7 +294,11 @@ export const makeSettings: MakeScreen = ui => {
   draw();
   return {
     el,
-    live: () => keys?.live(),
+    live() {
+      keys?.live();
+      // A pad shows up with its first button.
+      if (tab === 'play' && canShake(glass) !== shakes) ui.redraw();
+    },
     key: e => keys?.key(e) ?? false,
     back: () => keys?.back() ?? false,
     busy: () => keys?.busy() ?? false,

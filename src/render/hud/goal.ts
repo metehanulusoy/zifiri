@@ -2,18 +2,22 @@ import type { ActionId } from '../../app/settings.ts';
 import { hasText, t } from '../../i18n/index.ts';
 import { inBase } from '../../sim/bag.ts';
 import { questView } from '../../sim/quest/view.ts';
-import { DT, NIGHT_START } from '../../sim/time.ts';
+import { DT, NIGHT_START, Part, partOf } from '../../sim/time.ts';
 import { iconPixels, ICON_SIZE } from '../../ui/icons/index.ts';
 import { MAP, TILE, type Building } from '../../world/grid.ts';
 import { TILT } from '../bake.ts';
 import { drawText, fill, textWidth, type Surface } from '../font.ts';
+import type { Box } from './edges.ts';
 import type { HudView } from './hud.ts';
 import { INK, stick, veil } from './ink.ts';
+import { touch } from './places.ts';
 
 /** Room the day and the clock need in the upper left corner, and the widest line that is still read at a glance. */
 const CORNER = 84;
 const WIDEST = 236;
 const LINE = 11;
+/** The goal and its hint fill about so many lines. */
+const ROWS = 3;
 /** How dark the plate behind the words is, 0..256: grass and snow are bright. */
 const PLATE = 150;
 /** What a key cap needs besides its letters. */
@@ -52,13 +56,17 @@ const AWAY = 420;
 
 const room = (caps: readonly string[]): number => caps.reduce((w, c) => w + textWidth(c) + CAP, 0);
 
-/** Breaks a sentence so that no line is wider than `most`. */
-function wrap(text: string, most: number): string[] {
+/**
+ * Breaks a sentence so that no line is wider than `most`. The first one may have less, because the caps stand there
+ * as well; where not even one word fits beside them they stand alone.
+ */
+export function wrap(text: string, most: number, first = most): string[] {
   const out: string[] = [];
   let line = '';
   for (const word of text.split(' ')) {
     const longer = line ? `${line} ${word}` : word;
-    if (line && textWidth(longer) > most) {
+    const free = out.length > 0 ? most : first;
+    if (textWidth(longer) > free && (line || free < most)) {
       out.push(line);
       line = word;
     } else line = longer;
@@ -112,7 +120,14 @@ function mark(s: Surface, v: HudView, x: number, y: number, top: number): void {
   const over = Math.round(cam.sy(x, y, heightOf(v, house, x, y)) * k) - MARK.length;
   const under = Math.max(least, Math.round(cam.sy(x, y) * k) + 6);
   const rows = over < least ? [...MARK].reverse() : MARK;
-  const py = (over < least ? under : over) - (Math.floor(v.time * 2) % 2);
+  let at = over < least ? under : over;
+  const { prompt } = v;
+  if (prompt && touch([px - 6, at - 3, px + 7, at + MARK.length + 2], prompt)) {
+    // Words say more than a star. It sits on top of them, or leaves the place to them.
+    at = Math.floor(prompt[1]) - MARK.length - 3;
+    if (at < least) return;
+  }
+  const py = at - (Math.floor(v.time * 2) % 2);
   for (const [dx, dy, color] of [
     [0, 1, INK.dark],
     [1, 0, INK.dark],
@@ -156,23 +171,48 @@ function pointTo(s: Surface, v: HudView, x: number, y: number, top: number): voi
   drawText(s, text, Math.max(2, Math.min(s.w - w - 2, ax - (w >> 1))), ay + 9, INK.text, 1, INK.dark);
 }
 
-/** The goal of the moment in the middle of the upper rim and, for a few seconds, how to reach it. */
-export function drawGoal(s: Surface, v: HudView): void {
+/** On a small phone lying down buttons of the thumb hang beside the words. For these the corners begin there. */
+function forWords(s: Surface, v: HudView): HudView {
+  const { corner, inset, bow = [] } = v;
+  let { w } = corner;
+  let { left } = inset;
+  for (const [x0, y0, x1] of bow) {
+    if (y0 > 12 + inset.top + ROWS * LINE) continue;
+    if (x0 > s.w / 2) w = Math.max(w, Math.ceil(s.w - x0));
+    else left = Math.max(left, Math.ceil(x1) + 6 - CORNER);
+  }
+  return { ...v, corner: { ...corner, w }, inset: { ...inset, left } };
+}
+
+/**
+ * The goal of the moment in the middle of the upper rim and, for a few seconds, how to reach it. Tells where that is
+ * written, also while words from the page cover the place.
+ */
+export function drawGoal(s: Surface, view: HudView): Box | null {
+  const v = forWords(s, view);
   const { mode } = v.sim.s.player;
-  if (mode === 'dead' || mode === 'sleep') return;
+  if (mode === 'dead' || mode === 'sleep') return null;
   const q = questView(v.sim);
-  // After the first day the goal waits in the notebook, and only its hint is worth the room.
-  if (q.part !== 'first' && !q.tip) return;
   // A phone standing up has bars and buttons beside the day, so there the goal gets a line of its own below both.
   const below = s.h > s.w;
+  const top = below ? Math.max(BARS + v.inset.top, v.corner.h) + 9 : 12 + v.inset.top;
+  // After the first day the goal waits in the notebook, and only its hint is worth the room. The star stays as long as
+  // it is light. From dusk on the way home counts.
+  const first = q.part === 'first';
+  const points = first || (q.tip !== '' && !q.aside) || partOf(v.sim.s.t) === Part.Day;
+  if (!first && !q.tip) {
+    if (points) pointTo(s, view, q.x, q.y, top + 8);
+    return null;
+  }
   const right = s.w - (below ? 8 + v.inset.right : Math.max(8 + v.inset.right, v.corner.w + 6));
   const left = v.inset.left + (below ? 8 : 0);
   const wide = below || right - left > WIDEST + 2 * CORNER;
   const free = right - left - (below ? 0 : wide ? 2 * CORNER : CORNER);
   const lines: { text: string; color: number; caps: string[] }[] = [];
   const count = q.need > 0 ? ` ${q.have}/${q.need}` : '';
-  for (const text of wrap(t(q.key) + count, Math.min(WIDEST, free)))
-    lines.push({ text, color: INK.text, caps: [] });
+  const most = Math.min(WIDEST, free);
+  if (first || !q.aside)
+    for (const text of wrap(t(q.key) + count, most)) lines.push({ text, color: INK.text, caps: [] });
   if (q.tip) {
     // What to press stands on small caps in front of the hint, one for each press.
     const caps = q.action
@@ -182,11 +222,11 @@ export function drawGoal(s: Surface, v: HudView): void {
           .filter(Boolean)
       : [];
     const own = q.tip + '.touch';
-    wrap(t(v.touch && hasText(own) ? own : q.tip), Math.min(WIDEST, free - room(caps))).forEach((text, i) =>
+    const words = t(v.touch && hasText(own) ? own : q.tip);
+    wrap(words, most, Math.min(most, free - room(caps))).forEach((text, i) =>
       lines.push({ text, color: INK.gold, caps: i === 0 ? caps : [] }),
     );
   }
-  const top = below ? Math.max(BARS + v.inset.top, v.corner.h) + 9 : 12 + v.inset.top;
   // Where both would hang down to the player, the hint alone stays: the goal is in the notebook as well.
   const hint = lines.findIndex(l => l.color === INK.gold);
   if (hint > 0 && top + lines.length * LINE > s.h / 2 - (HEAD * s.h) / v.cam.h) lines.splice(0, hint);
@@ -195,7 +235,10 @@ export function drawGoal(s: Surface, v: HudView): void {
   const x0 = wide ? (left + right - widest) >> 1 : right - widest;
   let y = top;
   const tall = lines.length * LINE + 5;
-  pointTo(s, v, q.x, q.y, y + tall + 8);
+  if (points) pointTo(s, view, q.x, q.y, y + tall + 8);
+  const plate: Box = [x0 - 5, y - 4, x0 + widest + 5, y - 4 + tall];
+  // News have come over it. Half a sentence helps nobody, and it is back in a moment.
+  if (v.words?.some(b => touch(b, plate))) return plate;
   veil(s, x0 - 5, y - 4, widest + 10, tall, INK.dark, PLATE);
   for (const l of lines) {
     let x = wide ? x0 + ((widest - width(l)) >> 1) : right - width(l);
@@ -208,4 +251,5 @@ export function drawGoal(s: Surface, v: HudView): void {
     drawText(s, l.text, x, y, l.color, 1, INK.dark);
     y += LINE;
   }
+  return plate;
 }

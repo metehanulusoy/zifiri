@@ -66,7 +66,7 @@ export function shapeOf(st: Structure): Shape {
     case 'barbed':
       return still(`barbed${seed}${harm}`, () => S.barbed(seed, harm), angle);
     case 'spikes': {
-      const left = Math.ceil(st.uses);
+      const left = Math.ceil(st.hp);
       return still(`spikes${left}`, () => S.spikes(left), angle);
     }
     case 'projector': {
@@ -123,7 +123,7 @@ export function planned(kind: StructureKind, x: number, y: number, rot: number):
     angle: rot * QUARTER,
     fuel: 0,
     level: 1,
-    uses: kind === 'spikes' ? STRUCTURES.spikes.hp : 0,
+    uses: 0,
     t: 0,
     store: null,
   };

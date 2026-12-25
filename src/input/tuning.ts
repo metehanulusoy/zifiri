@@ -57,6 +57,9 @@ export const TWIST = { together: 250, first: 0.42, next: 0.7 } as const;
 /** Holding the camera button turns the other way round. */
 export const HOLD_MS = 340;
 
+/** Milliseconds in which a thumb still means the button that stood there a moment ago. */
+export const SETTLE_MS = 450;
+
 export const AIM = {
   /** Length of the aim for sticks, world pixels: how far things are thrown. */
   near: 60,

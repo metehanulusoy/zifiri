@@ -126,6 +126,18 @@ export class Camera {
     this.fracY = v - this.v0;
   }
 
+  /**
+   * Follows a point, but shows it beside the words of the title. They cover the top of a tall picture and the first 180
+   * pixels of a wide one; on a phone that lies on its side they stand on both sides of the middle.
+   */
+  beside(x: number, y: number, dt: number): void {
+    const { w, h } = this;
+    const tall = h >= w;
+    const u = tall || w > h * 2 ? 0 : Math.min(Math.max(w * 0.73, 300), w * 0.88) - w / 2;
+    const v = tall ? (h * 0.35) / TILT : 0;
+    this.follow(x - u * this.cos - v * this.sin, y + u * this.sin - v * this.cos, 0, 0, dt, true);
+  }
+
   private noise(): number {
     this.seed = (Math.imul(this.seed, 1103515245) + 12345) >>> 0;
     return (this.seed >>> 8) / 16777216;

@@ -4,6 +4,7 @@ import { SHADOW_X, SHADOW_Y, TILT } from './bake.ts';
 import { FLAG, hex, shade } from './color.ts';
 import { BAYER } from './composite.ts';
 import { CRACKS, ROUGH, SOFT, WHITE } from './noise.ts';
+import { waterAt } from './water.ts';
 
 /** Side of a scenery chunk on the view plane, in pixels. */
 export const CHUNK = 128;
@@ -27,7 +28,6 @@ const YARD = ramp('feltd', 1.08, 1.18, 1.28, 1.38);
 const YARD_LINE = ramp('feltd', 0.72, 0.78, 0.84, 0.9);
 const GRAVEL = ramp('steel', 0.8, 0.92, 1.04, 1.2);
 const SAND = ramp('sand', 0.82, 0.89, 0.95, 1.02);
-const WATER = ramp('water', 0.74, 0.84, 0.95, 1.1);
 const TEA = ramp('bark', 0.72, 0.82, 0.92, 1);
 const CONCRETE = ramp('steel', 0.92, 1.0, 1.08, 1.16);
 const WOOD = ramp('wood', 0.78, 0.88, 0.97, 1.06);
@@ -59,10 +59,25 @@ for (const k of [
   Ground.Field,
   Ground.Gravel,
   Ground.Rock,
+  Ground.Tea,
 ])
   NATURAL[k] = 1;
 
 const INDOOR = (FLAG.INDOOR << 24) >>> 0;
+/** Side of the map in pixels. */
+const SIDE = MAP * TILE;
+
+/** What lies at a pixel that is on the map: at their borders soft materials wander into one another. */
+function kindAt(ground: Uint8Array, ix: number, iy: number): number {
+  const kind = ground[(iy >> 4) * MAP + (ix >> 4)];
+  if (NATURAL[kind] === 0) return kind;
+  const n = ((iy & 255) << 8) | (ix & 255);
+  const jx = (ix + ((ROUGH[n] - 127) >> 4)) >> 4;
+  const jy = (iy + ((ROUGH[(n + 20011) & 65535] - 127) >> 4)) >> 4;
+  if (jx < 0 || jy < 0 || jx >= MAP || jy >= MAP) return kind;
+  const other = ground[jy * MAP + jx];
+  return NATURAL[other] === 1 ? other : kind;
+}
 
 /** How wet it must be, 1 to 6, before a spot turns into a puddle; 0 means never. Open water is 7. */
 function puddle(x: number, y: number, limit: number): number {
@@ -86,6 +101,8 @@ export function paintGround(
   to: number,
 ): void {
   const { ground, mark, building } = w;
+  const land = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < SIDE && y < SIDE && kindAt(ground, Math.floor(x), Math.floor(y)) !== Ground.Water;
   let o = from * CHUNK;
   for (let py = from; py < to; py++) {
     const wv = (v0 + py + 0.5) / TILT;
@@ -102,16 +119,8 @@ export function paintGround(
         continue;
       }
       let t = ty * MAP + tx;
-      let kind = ground[t];
+      const kind = kindAt(ground, ix, iy);
       const n = ((iy & 255) << 8) | (ix & 255);
-      if (NATURAL[kind] === 1) {
-        const jx = (ix + ((ROUGH[n] - 127) >> 4)) >> 4;
-        const jy = (iy + ((ROUGH[(n + 20011) & 65535] - 127) >> 4)) >> 4;
-        if (jx >= 0 && jy >= 0 && jx < MAP && jy < MAP) {
-          const k2 = ground[jy * MAP + jx];
-          if (NATURAL[k2] === 1) kind = k2;
-        }
-      }
       const b = BAYER[br | ((px + u0) & 3)] / 16;
       const soft = SOFT[(((iy >> 1) & 255) << 8) | ((ix >> 1) & 255)] / 255;
       const fx = ix & 15;
@@ -165,7 +174,7 @@ export function paintGround(
           c = SAND[tone(soft * 2 + ROUGH[n] / 500, b)];
           break;
         case Ground.Water:
-          c = (WATER[tone(soft * 2.2, b)] | (7 << 24)) >>> 0;
+          c = waterAt(w, x, y, cos, sin, land, soft, b);
           break;
         case Ground.Tea:
           c = TEA[tone(soft * 2 + 0.3, b)];

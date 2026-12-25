@@ -34,8 +34,13 @@ export async function install(): Promise<void> {
     // Private windows and strict settings forbid it. The game plays all the same.
     return;
   }
-  link.addEventListener('updatefound', () => link?.installing?.addEventListener('statechange', look));
-  look();
+  // The news of a new version can come late: from before anybody listened, or in Safari when it is already waiting.
+  const follow = (): void => {
+    link?.installing?.addEventListener('statechange', look);
+    look();
+  };
+  link.addEventListener('updatefound', follow);
+  follow();
   // An app on the home screen stays open for days and would never ask by itself.
   let last = Date.now();
   document.addEventListener('visibilitychange', () => {
@@ -47,14 +52,14 @@ export async function install(): Promise<void> {
 
 /** Calls back once a newer version waits, at once if it already does. Returns the way to stop listening. */
 export function onUpdate(tell: () => void): () => void {
+  look();
   listeners.add(tell);
   if (ready) tell();
   return () => listeners.delete(tell);
 }
 
-/** For the "Yenile" button. `save` runs first, and the game comes back in the new version. */
-export async function update(save?: () => Promise<unknown>): Promise<void> {
-  await save?.().catch(() => undefined);
+/** For the "Yenile" button in the menu: the page comes back in the new version. Other tabs go on with the old one. */
+export function update(): void {
   wanted = true;
   if (!link?.waiting) {
     location.reload();

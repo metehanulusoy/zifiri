@@ -50,8 +50,12 @@ export const makeSkills: MakeScreen = ui => {
     h(
       'div',
       'cards-box',
-      h('h2', 't1 cards-head', caps('ui.skill')),
-      h('p', 'cards-sub', t('ui.skill.d', { n: s.player.level })),
+      h(
+        'header',
+        'cards-top',
+        h('h2', 't1 cards-head', caps('ui.skill')),
+        h('p', 'cards-sub', t('ui.skill.d', { n: s.player.level })),
+      ),
       h('div', { class: 'cards', at: { role: 'group', 'aria-label': t('ui.skill') } }, ...cards),
       s.player.skills.length > 0 &&
         h(
