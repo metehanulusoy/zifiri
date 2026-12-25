@@ -4,7 +4,7 @@ Everything players or contributors may notice is listed here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-25
+## [1.0.0] - 2026-12-26
 
 The first complete version. The versions 0.1.0 to 0.9.0 before it mark the phases of `SPEC.md`: each was tagged when its criteria had been checked one by one, as written down in `docs/KABUL.md`.
 
