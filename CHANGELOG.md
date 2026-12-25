@@ -9,6 +9,7 @@ Everything players or contributors may notice is listed here. The format follows
 ### Fixed
 
 - On the first visit the board under the "Difficulty" sign of the title page was missing.
+- The credits no longer say that there is no such place as Karasis. A mountain and a castle in the south of Turkey have that name; the town is made up.
 
 ## [1.0.0] - 2026-12-26
 

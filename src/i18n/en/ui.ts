@@ -218,7 +218,7 @@ export const ui: Record<keyof typeof reference, string> = {
   'ui.credits.font': 'Letters',
   'ui.credits.font.d': 'Zifiri, drawn for this game',
   'ui.credits.version': 'Version',
-  'ui.credits.town': 'There is no such place as {town}. Many come close.',
+  'ui.credits.town': 'There is no town called {town}. Many come close.',
   'ui.credits.data': 'Your saves and settings stay on this device. Nothing is sent anywhere.',
   'ui.credits.age': 'For ages 13 and up.',
   'ui.credits.license': 'The source is open under the MIT licence:',

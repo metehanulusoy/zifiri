@@ -216,7 +216,7 @@ export const ui = {
   'ui.credits.font': 'Yazı',
   'ui.credits.font.d': 'Zifiri, bu oyun için çizildi',
   'ui.credits.version': 'Sürüm',
-  'ui.credits.town': '{town} diye bir yer yok. Benzeyen çok.',
+  'ui.credits.town': '{town} diye bir kasaba yok. Benzeyen çok.',
   'ui.credits.data': 'Kayıtların ve ayarların yalnız bu cihazda durur, hiçbir yere gönderilmez.',
   'ui.credits.age': '13 yaş ve üstü için.',
   'ui.credits.license': 'Kaynak kodu açık, MIT lisanslı:',
