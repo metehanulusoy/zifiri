@@ -10,14 +10,14 @@ export interface NightDef {
 export const NIGHTS: readonly NightDef[] = [
   { budget: 20, red: false },
   { budget: 32, red: false },
-  { budget: 48, red: true },
-  { budget: 38, red: false },
-  { budget: 67, red: false },
-  { budget: 75, red: true },
+  { budget: 54, red: true },
+  { budget: 40, red: false },
+  { budget: 70, red: false },
+  { budget: 78, red: true },
   { budget: 105, red: false },
   { budget: 120, red: false },
-  { budget: 224, red: true },
-  { budget: 236, red: false },
+  { budget: 204, red: true },
+  { budget: 218, red: false },
 ];
 
 export const WAVES = {

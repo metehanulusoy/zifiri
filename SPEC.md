@@ -696,14 +696,14 @@ Yönetmen, oyuncu dışarıdayken oyunun temposunu ayarlar.
 | --- | --- | --- |
 | 1 | 20 | Aylak |
 | 2 | ◆ 32 (ilk metin: 35) | Koşucu, Sürüngen |
-| 3, Kızıl | ◆ 48 (ilk metin: 150) | Çığırtkan |
-| 4 | ◆ 38 (ilk metin: 90) | Tükürükçü |
-| 5 | ◆ 67 (ilk metin: 150) | Patlak |
-| 6, Kızıl | ◆ 75 (ilk metin: 350) | Zırhlı, Dev |
+| 3, Kızıl | ◆ 54 (ilk metin: 150) | Çığırtkan |
+| 4 | ◆ 40 (ilk metin: 90) | Tükürükçü |
+| 5 | ◆ 70 (ilk metin: 150) | Patlak |
+| 6, Kızıl | ◆ 78 (ilk metin: 350) | Zırhlı, Dev |
 | 7 | ◆ 105 (ilk metin: 280) | Gölge |
 | 8 | ◆ 120 (ilk metin: 380) | Hepsi bir arada |
-| 9, Kızıl | ◆ 224 (ilk metin: 680) | Çoban uzaktan görünür ◆ ve çanını üç kez çalar; vurulamaz, zarar vermez |
-| 10, son | ◆ 236 (ilk metin: 780) | Çoban üsse gelir |
+| 9, Kızıl | ◆ 204 (ilk metin: 680) | Çoban uzaktan görünür ◆ ve çanını üç kez çalar; vurulamaz, zarar vermez |
+| 10, son | ◆ 218 (ilk metin: 780) | Çoban üsse gelir |
 
 ◆ Sonsuz modda 10. geceden sonra her üçüncü gece kızıldır. Kızıl gecenin bütçesi `220 * 1,09^(gun - 10)`, yani her gece yüzde 9 artar; sıradan gecenin bütçesi bunun yüzde 80’idir. Bütçe 30.000’de durur.
 

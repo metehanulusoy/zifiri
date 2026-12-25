@@ -5,7 +5,7 @@ import { clock } from '../../src/sim/clock.ts';
 import { death } from '../../src/sim/death.ts';
 import { fields } from '../../src/sim/fields.ts';
 import { hurtPlayer } from '../../src/sim/hurt.ts';
-import { equip } from '../../src/sim/kit.ts';
+import { equip, loadoutFor } from '../../src/sim/kit.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
 import { restOfNight, waves } from '../../src/sim/waves.ts';
@@ -54,6 +54,9 @@ describe('a night the player does not live to see the end of', () => {
       place(sim, 'garden', 98, 98);
       place(sim, 'rainCatcher', 98, 100);
       place(sim, 'workbench', 101, 102);
+      // The house on the meadow has three openings, the station nine: one wall more, or a red night runs out of them.
+      const { wall, wallKind } = loadoutFor(day);
+      place(sim, wallKind, 98, 104, 0, { hp: wall });
       const { structures } = sim.s;
       const before = structures.map(st => st && { ...st });
       const harm = sleepThrough(sim);
