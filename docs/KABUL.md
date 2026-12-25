@@ -47,3 +47,12 @@ Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza k
 | Hazır kurulmuş barikat ve projektörle ilk gece baştan sona oynanır | `node tools/sim.ts --days 1 --runs 32 --skill average` ilk geceyi hazır üsle oynar | Geçti. 32 oyunun 32’si sabahı gördü |
 | 100 zombi tek kapıda iç içe geçmez, takılmaz | `zombies.test.ts`: "a hundred at one door neither overlap nor get stuck"; dar sokak için `alley.test.ts` | Geçti |
 | Işıktaki ve karanlıktaki hız | `zombies.test.ts`: "makes zombies slower in bright light and faster in the dark" | Geçti |
+
+## Faz 3. Yağma, üretim, inşa
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| İlk 10 dakika baştan sona oynanır | `node tools/play.ts all` oyunu gerçek tuş, kol ve dokunuşla ilk adımdan ikinci sabaha götürür | Geçti. Üç cihazın üçü de ikinci sabaha vardı |
+| Boş çantayla başlayan bot bir günde barikat, meşale, bandaj yapar | `craft.test.ts`: "is long enough to turn an empty bag into a barricade, a torch and a bandage" | Geçti |
+| Sürü iki duvardan zayıf olanı seçer | `zombies.test.ts` ve `flow.test.ts`: "chooses the weaker of two walls" | Geçti |
+| Kaydet, yenile, devam et: hiçbir şey kaybolmaz | `save.test.ts`: "brings everything back exactly, bit by bit"; tarayıcıda `smoke.spec.ts` | Geçti |

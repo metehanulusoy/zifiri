@@ -1260,10 +1260,10 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] İkinci bölümdeki “ilk 10 dakika” baştan sona oynanır.
-- [ ] Boş çantayla başlayan bot bir günde barikat, meşale ve bandaj yapar.
-- [ ] Sürü iki duvardan zayıf olanı seçer.
-- [ ] Kaydet, sayfayı yenile, devam et: hiçbir şey kaybolmaz.
+- [x] İkinci bölümdeki “ilk 10 dakika” baştan sona oynanır.
+- [x] Boş çantayla başlayan bot bir günde barikat, meşale ve bandaj yapar.
+- [x] Sürü iki duvardan zayıf olanı seçer.
+- [x] Kaydet, sayfayı yenile, devam et: hiçbir şey kaybolmaz.
 
 ### Faz 4. Kasaba
 
