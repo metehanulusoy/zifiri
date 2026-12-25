@@ -1250,9 +1250,9 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] Hazır kurulmuş barikat ve projektörle ilk gece baştan sona oynanır.
-- [ ] 100 zombi tek kapıya yığılınca iç içe geçmez ve takılmaz.
-- [ ] Zombinin ışıktaki ve karanlıktaki hızını test doğrular.
+- [x] Hazır kurulmuş barikat ve projektörle ilk gece baştan sona oynanır.
+- [x] 100 zombi tek kapıya yığılınca iç içe geçmez ve takılmaz.
+- [x] Zombinin ışıktaki ve karanlıktaki hızını test doğrular.
 
 ### Faz 3. Yağma, üretim, inşa
 

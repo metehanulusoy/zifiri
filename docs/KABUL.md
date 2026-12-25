@@ -39,3 +39,11 @@ renkleri. Ortalama parlaklık da yakın: hedefte 35,5, oyunda 32,6 (255 üzerind
 
 Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza kaçması, ateşin zemini turuncu bir lekeye çevirmesi, birden çok ateşin
 ışığının üst üste binmesi, yerde yatan ölülerin gözlerinin yanmaya devam etmesi.
+
+## Faz 2. Dövüş ve ilk gece
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| Hazır kurulmuş barikat ve projektörle ilk gece baştan sona oynanır | `node tools/sim.ts --days 1 --runs 32 --skill average` ilk geceyi hazır üsle oynar | Geçti. 32 oyunun 32’si sabahı gördü |
+| 100 zombi tek kapıda iç içe geçmez, takılmaz | `zombies.test.ts`: "a hundred at one door neither overlap nor get stuck"; dar sokak için `alley.test.ts` | Geçti |
+| Işıktaki ve karanlıktaki hız | `zombies.test.ts`: "makes zombies slower in bright light and faster in the dark" | Geçti |
