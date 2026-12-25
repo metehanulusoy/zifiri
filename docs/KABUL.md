@@ -86,3 +86,27 @@ Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza k
 | Yalnız klavye ve fareyle, yalnız kolla, yalnız dokunmatikle ikinci güne kadar | `node tools/play.ts all` üç cihazı sırayla oynatır | Geçti. Üçü de ikinci sabaha vardı |
 | Bütün ayarlar çalışır, yenilemede korunur | `settings.spec.ts` her ayarı değiştirir, etkisini ve yenilemeden sonraki hâlini ölçer | Geçti. Masaüstü ve telefon ölçüsünde |
 | İki dilde eksik metin yok | `texts.test.ts`, `ui-texts.test.ts`, `story-texts.test.ts` | Geçti |
+
+## Faz 8. Denge ve yayın
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| On geceyi üst üste geçme oranları | `node tools/goals.ts --runs 200` | Yedi hedefin yedisi tuttu. Sayılar [DENGE.md](DENGE.md) içinde |
+| 10. gece 9. geceden kolay değil | Aynı koşu | Geçti. Ortalama bot 9. geceyi yüzde 97,5, 10. geceyi yüzde 78,6 oranında geçti |
+| Performans tablosunun her satırı | `node tools/budget.ts desktop` ve `node tools/budget.ts phone` | Geçti. Ölçümler aşağıda |
+| Yayındaki oyun masaüstünde ve telefonda denendi, konsolda hata yok | Yayın adresi Chromium ve WebKit ile, masaüstü ve telefon ölçüsünde oynandı | Geçti. Chromium ve WebKit ile, bilgisayar ve telefon ölçüsünde: menü 1,6–1,8 saniyede geldi, konsolda hata yok, kendi adresi dışında istek yok. Chromium’da internet kesilince de yeniden açıldı |
+
+### Performans
+
+| | Bilgisayar, sınır | Bilgisayar, ölçülen | Telefon, sınır | Telefon, ölçülen |
+| --- | --- | --- | --- | --- |
+| Etkin zombi | 300 | 304 | 120 | 123 |
+| Kare hızı | 60 | 120 | 30 | 42 |
+| Ortanca kare süresi | 8 ms | 6,2 ms (çizim 5,9; yüzde 95’i 7,0 altında) | 25 ms | 22,9 ms (çizim 20,4; yüzde 95’i 25,9 altında) |
+| Açılıştan oynamaya | 3 saniye | 1,0 saniye | 6 saniye | 5,1 saniye |
+| Bellek | 400 MB | 181 MB | 250 MB | 160 MB |
+| JavaScript (gzip) | 500 KB | 489 KB | 500 KB | 489 KB |
+
+Bellek, sistemin o sayfaya yazdığı bellektir; Chrome’un görev yöneticisi de bu sayıyı gösterir. `ps` komutu tarayıcının bütün sekmelerin
+paylaştığı kodunu da sayar ve aynı sahnede telefon ölçüsünde 304, masaüstünde 327 MB verir; boş bir sayfada bile 71 MB gösterir. Bütün kasaba
+gezilip çizim önbelleği dolunca bellek telefon ölçüsünde en çok 217, masaüstünde 240 MB oldu ve orada kaldı.

@@ -1319,9 +1319,9 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 | ◆ Ortalama, ışığı hiç söndürmeden | Normal | Zamanında yakandan en az 10 puan düşük |
 | Acemi | Kolay | Yüzde 75 üstü |
 
-- [ ] ◆ 10. gecenin geçilme oranı 9. geceninkinden yüksek değildir.
-- [ ] Performans tablosunun (bölüm 11) her satırı tutar.
-- [ ] Yayındaki oyun masaüstünde ve telefonda son kez denenir, konsolda hata yoktur.
+- [x] ◆ 10. gecenin geçilme oranı 9. geceninkinden yüksek değildir.
+- [x] Performans tablosunun (bölüm 11) her satırı tutar.
+- [x] Yayındaki oyun masaüstünde ve telefonda son kez denenir, konsolda hata yoktur.
 
 ◆ Tutmayan bir hedef sessizce değiştirilmez, bana söylenir.
 
