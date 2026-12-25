@@ -141,15 +141,27 @@ async function crowd(page: Page, d: Device): Promise<Played> {
   })()`);
 }
 
-/** Megabytes the page takes on this computer, with everything the browser itself needs for it. */
+const run = (name: string, ...args: string[]): string =>
+  execFileSync(name, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const UNITS: Record<string, number> = { KB: 1 / 1024, MB: 1, GB: 1024 };
+
+/**
+ * Megabytes the system charges to one process: what the task manager of Chrome shows and what an iPhone counts. Only a
+ * Mac tells it. Elsewhere this is the resident size, which also counts the code that all pages of the browser share.
+ */
+function charged(id: string): number {
+  if (process.platform !== 'darwin') return Number(run('ps', '-o', 'rss=', '-p', id)) / 1024;
+  const [, size, unit] = /Footprint: ([\d.]+) (KB|MB|GB)/.exec(run('footprint', '-p', id))!;
+  return Number(size) * UNITS[unit];
+}
+
+/** Megabytes of the page, with everything the browser itself needs for it. */
 async function memory(browser: Browser): Promise<number> {
   const cdp = await browser.newBrowserCDPSession();
   const { processInfo } = (await cdp.send('SystemInfo.getProcessInfo')) as {
     processInfo: { type: string; id: number }[];
   };
-  const pages = processInfo.filter(p => p.type === 'renderer').map(p => String(p.id));
-  const sizes = execFileSync('ps', ['-o', 'rss=', '-p', pages.join(',')], { encoding: 'utf8' });
-  return Math.max(...sizes.trim().split('\n').map(Number)) / 1024;
+  return Math.max(...processInfo.filter(p => p.type === 'renderer').map(p => charged(String(p.id))));
 }
 
 function scripts(): number {

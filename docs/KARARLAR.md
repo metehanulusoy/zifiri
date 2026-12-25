@@ -208,6 +208,7 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (11) Android'de oyun tam ekran başlar. iPad'de önerilmez: parmağı aşağı çekmek Safari'nin tam ekranını bitirir, sol çubuk da tam bunu yapar. Gerçek cihazda denenmedi.
 - (10) Telefon çevrilince oyun durur, çünkü başparmakların yeri değişir. Oyun sürerken ekranın kararması engellenir.
 - (11) Tarayıcının hızlandırıcısı kapalıysa bu ayrıca yoklanmaz: çizim süresini ölçen denetçi iki saniyede bir kaliteyi bir kademe düşürür, sonuç aynıdır.
+- (11) Bellek bütçesi, sistemin sayfaya yazdığı sayıyla ölçülür: Chrome'un görev yöneticisi de iPhone'un sınırı da buna bakar. `ps` çıktısı tarayıcının bütün sekmelerin paylaştığı kodunu da sayar, boş sayfada bile 71 MB gösterir.
 - (7) Tarayıcının düzenini tanımadığı oyun kolunda eksenlere güvenilmez; eskiden karakter kendi kendine bir yana nişan alıyordu. Ayrı bir düğme öğretme sayfası yok, Ayarlar > Tuşlar her eylemi kolun herhangi bir düğmesine bağlar ve kolun tanınmadığını söyler.
 - (10) Telefonda tek başparmakla oynama, ayrı ateş düğmesi ve düğme saydamlığı seçenekleri yapılmadı. Üçü de gerçek telefonda birinin eli ister; denenmeden eklenen denetim seçeneği yarım kalır. Düğme boyu, solak düzen ve üç kademe nişan yardımı vardır.
 - (10) Duraklatmadan dönerken 3, 2, 1 yalnız 260 piksel içinde kovalayan biri varsa sayılır. Her dönüşte saymak, haritaya bakıp çıkanı bekletirdi.
