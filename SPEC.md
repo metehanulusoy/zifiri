@@ -1231,8 +1231,8 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] `npm ci && npm test && npm run build` hatasız biter.
-- [ ] Pages ayarı yapıldıktan sonra yayın bağlantısı açılır.
+- [x] `npm ci && npm test && npm run build` hatasız biter.
+- [x] Pages ayarı yapıldıktan sonra yayın bağlantısı açılır.
 
 ### Faz 1. Görüntü ve hareket
 
