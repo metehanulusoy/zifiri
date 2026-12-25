@@ -1240,9 +1240,9 @@ Her fazın sonunda testleri çalıştır, ekran görüntüsü al, ölçütleri t
 
 **Kabul:**
 
-- [ ] Gece ekran görüntüsünü `docs/hedef-gorunum.png` ile yan yana koy, farkları yaz ve gider.
-- [ ] 300 zombi modeli ve 3 projektör çizilirken ortanca kare süresi 8 ms altında kalır.
-- [ ] Kamera dönerken dikiş, titreme ve koyu çizgi görünmez.
+- [x] Gece ekran görüntüsünü `docs/hedef-gorunum.png` ile yan yana koy, farkları yaz ve gider.
+- [x] 300 zombi modeli ve 3 projektör çizilirken ortanca kare süresi 8 ms altında kalır.
+- [x] Kamera dönerken dikiş, titreme ve koyu çizgi görünmez.
 
 ### Faz 2. Dövüş ve ilk gece
 

@@ -10,3 +10,32 @@ telefonda ve gerçek oyuncularla denenmedi, o satırlar tarayıcıların telefon
 | --- | --- | --- |
 | `npm ci && npm test && npm run build` hatasız biter | Temiz bir kopyada üç komut art arda; `ci.yml` her değişiklikte aynısını yapar | Geçti. 183 dosyada 1471 test yeşil, derleme hatasız |
 | Yayın bağlantısı açılır | `deploy.yml` yayınladıktan sonra adres tarayıcıda açıldı | Geçti. [metehanulusoy.github.io/zifiri](https://metehanulusoy.github.io/zifiri/) açılıyor |
+
+## Faz 1. Görüntü ve hareket
+
+| Ölçüt | Neyle sınandı | Sonuç |
+| --- | --- | --- |
+| Gece görüntüsü hedefle yan yana, farklar yazıldı ve giderildi | `node tools/cover.ts` aynı sahneyi oyunun kendi motoruyla çizer | Geçti. Resim ve kalan farklar aşağıda |
+| 300 zombi ve 3 projektörle ortanca kare 8 ms altında | `node tools/budget.ts desktop` | Geçti. 304 zombiyle ortanca kare 6,2 ms (çizim 5,9; yüzde 95’i 7,0 altında) |
+| Kamera dönerken dikiş, titreme, koyu çizgi yok | Dönüşün ara kareleri `node tools/film.ts` ile tek tek çizildi ve büyütülerek bakıldı | Geçti. 320 ara karenin hepsinde her nokta eski ya da yeni görüntüden gelir (sapan noktalar yüzde 0,2: yürüyen zombiler, ateş), çizilmemiş nokta yok; zemini oluşturan 128 piksellik parçaların sınırı görüntünün kalanından ayırt edilmiyor |
+
+### Hedefle farklar
+
+![Üstte hedef resim, altta oyunun çizdiği aynı sahne](gece-karsilastirma.png)
+
+Üstte metindeki hedef resim, altta aynı sahnenin oyunun kendi motoruyla çizilmiş hâli duruyor
+(`node tools/cover.ts out.png rain night 0 960x540`).
+
+Aynı olanlar: kameranın açısı ve eğimi, itfaiyenin yeri ve yanan tabelası, avluyu çeviren çit, duvar ve dikenli tel, iki projektörün
+konisi, ortadaki ateş, karanlıkta önce gözleri görünen sürü, çamlar, çevredeki evler, karşıdaki bakkal, yağmur, göstergelerin yeri ve
+renkleri. Ortalama parlaklık da yakın: hedefte 35,5, oyunda 32,6 (255 üzerinden).
+
+| Hedefte | Oyunda | Neden böyle kaldı |
+| --- | --- | --- |
+| Figürler ve binalar küçük, bütün sokak ekrana sığar | Oyun daha yakından bakar: 960 yerine 480 piksel genişlik | Binaların içine girilir. Dolap, kapı ve on tür zombi bu ölçüde seçilebiliyor. Karşılaştırma resmi bu yüzden geniş çizildi |
+| Zombiler tek biçimde | Kolları, giysileri ve türe göre duruşları var | Koşucu, zırhlı, tüküren ve patlak uzaktan ayırt edilsin |
+| Işığın kenarı yumuşak söner | Koninin sonunda gözle seçilen bir basamak var | Bölüm 5'teki 0,5 sınırı burası; zombi bu çizginin içinde yavaşlar |
+| Göstergede gün, can, nefes, kutular, mermi | Bunlara görüş dışındaki gözler, fenerin pili ve boş avluda yanan ışığın işareti eklendi | Üçü de karar verdiren bilgi, hiçbiri yalnız sese ya da renge bırakılmadı |
+
+Karşılaştırmada görülüp giderilenler: ışık altında renklerin beyaza kaçması, ateşin zemini turuncu bir lekeye çevirmesi, birden çok ateşin
+ışığının üst üste binmesi, yerde yatan ölülerin gözlerinin yanmaya devam etmesi.
