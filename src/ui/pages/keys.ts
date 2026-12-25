@@ -192,7 +192,9 @@ export function keysPage(ui: Ui): KeysPage {
 
   // --- drawing -----------------------------------------------------------------------------------
   const chip = (a: ActionId, slot: number, pad: boolean, clash: Map<string, ActionId[]>): Child => {
-    const code: string | number | undefined = pad ? st.pad[a]?.[slot] : st.keys[a][slot];
+    // At the wheel the button for reloading sounds the horn, as long as that has none of its own.
+    const own = st.pad[a] ?? (a === 'horn' ? st.pad.reload : undefined);
+    const code: string | number | undefined = pad ? own?.[slot] : st.keys[a][slot];
     if (code === 'Escape' && a === 'pause')
       return h('span', { class: 'key fixed', at: { title: t('set.keys.esc') } }, 'Esc');
     const here = wait?.action === a && wait.slot === slot && wait.pad === pad;

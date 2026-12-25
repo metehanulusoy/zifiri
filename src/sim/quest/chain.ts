@@ -25,6 +25,8 @@ interface Link {
 interface Moment extends Link {
   tick: number;
   n: number;
+  /** Of a blow: the number Ev.Died would carry had it been the last one. */
+  code?: number;
 }
 
 /** Plain words and numbers, so that the question after a death can carry them into a save. */
@@ -161,8 +163,11 @@ export const traces: NonNullable<System['on']> = {
   },
   [Ev.Spit]: sim => note(sim, 'spat'),
   [Ev.Hurt](sim, e) {
-    const kind = Math.floor(sim.bus.c(e) / CAUSE_KIND) - 1;
-    if (kind >= 0) note(sim, 'blow', kindName(kind));
+    const code = sim.bus.c(e);
+    const kind = Math.floor(code / CAUSE_KIND) - 1;
+    if (kind < 0) return;
+    note(sim, 'blow', kindName(kind), sim.bus.a(e));
+    last(sim, 'blow')!.code = code;
   },
   [Ev.Died](sim, e) {
     memoryOf(sim.s).told = tell(sim, sim.bus.a(e));
@@ -312,7 +317,16 @@ function links(sim: Sim, cause: number, kind: number): Link[] {
   }
 }
 
-function tell(sim: Sim, code: number): Told {
+/** Whoever is struck down by a crowd bleeds as well. If the wound takes the last drop, it was still the crowd. */
+function reason(sim: Sim, code: number): number {
+  if (code % CAUSE_KIND !== Cause.Bleeding) return code;
+  const blows = recent(sim.s).filter(m => m.key === 'blow');
+  const taken = blows.reduce((sum, m) => sum + m.n, 0);
+  return taken >= CHAIN.struck ? blows.at(-1)!.code! : code;
+}
+
+function tell(sim: Sim, died: number): Told {
+  const code = reason(sim, died);
   const cause = code % CAUSE_KIND;
   const kind = Math.floor(code / CAUSE_KIND) - 1;
   const list = links(sim, cause, kind);

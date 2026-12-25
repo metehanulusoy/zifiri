@@ -4,12 +4,13 @@ import { BUILD, STRUCTURES } from '../../src/data/structures.ts';
 import { SPECIAL, ZOMBIES } from '../../src/data/zombies.ts';
 import { Ev } from '../../src/sim/bus.ts';
 import { fields } from '../../src/sim/fields.ts';
+import { hurtStructure } from '../../src/sim/hurt.ts';
 import { From, makeNoise, noise } from '../../src/sim/noise.ts';
 import { power } from '../../src/sim/power.ts';
 import { addPatch, shots } from '../../src/sim/shots.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
-import { ZState, type Structure } from '../../src/sim/state.ts';
+import { ZFlag, ZState, type Structure } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
 import { addVehicle } from '../../src/sim/vehicle.ts';
 import { zombies } from '../../src/sim/zombies.ts';
@@ -52,6 +53,50 @@ describe('whoever has come for a noise', () => {
     expect(st.hp).toBe(hp);
     const { zombies: z } = sim.s;
     for (let i = 0; i < z.n; i++) expect(z.state[i]).toBe(ZState.Wander);
+  });
+
+  it('stalls once at half its strength, however hard the game', () => {
+    const half = STRUCTURES.generator.hp * BUILD.stallsAt;
+    for (const difficulty of ['easy', 'normal', 'hard', 'nightmare'] as const)
+      for (let k = 0; k < 12; k++) {
+        const sim = testSim({ difficulty }, ONLY);
+        const st = engine(sim, { hp: STRUCTURES.generator.hp - k / 2 });
+        const beat = (): void => {
+          run(sim, 6, {}, ONLY);
+          hurtStructure(sim, st, ZOMBIES.walker.breaks);
+          run(sim, 1, {}, ONLY);
+        };
+        while (st.on && st.hp > 0) beat();
+        expect(st.hp, `${difficulty} ${k}`).toBeGreaterThan(half - ZOMBIES.walker.breaks * 2);
+        // Started again without a repair it goes on until it breaks.
+        st.on = true;
+        beat();
+        expect(st.on, `${difficulty} ${k}, started again`).toBe(true);
+      }
+  });
+
+  it('is never the horde of the night, which knows where it is going', () => {
+    const sim = crowd(96, 112, 12);
+    const { zombies: z, base } = sim.s;
+    const away = (): number[] => [...z.x.subarray(0, z.n)].map((x, i) => Math.hypot(x - base.x, z.y[i] - base.y));
+    z.flags.fill(ZFlag.Wave, 0, z.n);
+    const before = away();
+    const st = engine(sim);
+    go(sim, 12);
+    expect(st.powered).toBe(true);
+    expect(st.hp).toBe(STRUCTURES.generator.hp);
+    // They are at the house, or on their way to it.
+    expect(away().filter((d, i) => d < Math.max(90, before[i] - 100))).toHaveLength(z.n);
+  });
+
+  it('lets the player know what he has smashed', () => {
+    const sim = testSim({}, ONLY);
+    const lamps = [100, 102, 104].map(x => place(sim, 'projector', x, 112));
+    const told = (): string[] => sim.s.news.map(n => n.key);
+    for (const st of [engine(sim), ...lamps, place(sim, 'turret', 108, 112), place(sim, 'campfire', 110, 112)])
+      hurtStructure(sim, st, 999);
+    run(sim, 1, {}, ONLY);
+    expect(told()).toEqual(['say.lost.generator', 'say.lost.projector', 'say.lost.turret']);
   });
 
   it('leaves a cold generator alone', () => {

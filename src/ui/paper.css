@@ -147,8 +147,23 @@
     bottom: var(--4);
   }
 }
-/* On phones the buttons lie over the right end of the town: some more way to scroll brings it out from under them. */
-@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 760px) {
+/* In the line of the title below the map, beside the button that closes it, they hide no place. */
+@media (max-aspect-ratio: 1/1) and (min-width: 351px) and (max-width: 760px) {
+  .map-title {
+    font-size: var(--mid);
+  }
+  .zui:is([data-size='1'], [data-size='2']) .map-title .map-small {
+    display: none;
+  }
+  .map-tools {
+    right: calc(var(--tap) + var(--6));
+    top: calc(100% + var(--5));
+    bottom: auto;
+    flex-direction: row;
+  }
+}
+/* On other phones they are over the right end of the town: more way to scroll brings it out from under them. */
+@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 350px) {
   .zui:not(.left) .map-view::after {
     content: '';
     flex: none;

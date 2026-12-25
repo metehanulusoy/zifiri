@@ -76,10 +76,15 @@ import carries its `.ts` ending. Use `const X = { ... } as const` for enumeratio
   things that keep happening, at most once in 75 seconds each.
 - `breach.ts` names the holes in the outer wall of the base and tells of each once, and again in the pause between two waves. `sight.ts`
   tells how much of the ground before a turret is lit; it only reads.
+- `zombie/racket.ts` knows what hums, rings or shines, and lets whoever was called by it strike it. The goal of a zombie at or below
+  -60000 stands for a vehicle (`carGoal`, `carOf` in `zombie/steer.ts`), above that for a structure.
+- `people/ground.ts` tells which ground is foul: acid, fire and gobs about to land, under the feet of the player's people and on their way.
+- `data/pack.ts` holds the shape of the eighth night: `waves.ts` plans it, `zombie/horde.ts` lets the pack wait at the edge of the light.
 - Questions to the player: set `s.dialog = { kind, id, options, data }`; the answer arrives as the command `answer`. The system that opened
   a dialog checks `s.dialog.kind`, acts and sets it back to null.
 - What the interact key does is found in `reach.ts` and `interact.ts`: every deed near the player is asked for its label, then the thing he
-  looks at wins, then the more urgent one. A label from `REASONS` says why something is not possible and gets no key beside it.
+  looks at wins, then the more urgent one. A label from `REASONS` says why something is not possible and gets no key beside it. A deed that
+  names a flag in `keeps` goes on where a blow broke it off.
 - `economy/hand.ts` is the only place that changes what the player holds, `economy/larder.ts` names the food of a house without a new field
   in the save.
 
@@ -94,7 +99,8 @@ import carries its `.ts` ending. Use `const X = { ... } as const` for enumeratio
 - `lessons.ts` teaches what the goals do not say (`data/lessons.ts`): each once, at the first moment in which it helps, never two at a time.
 - `notes.ts` owns the papers, `radio.ts` and `tower.ts` the voices, `plant.ts` the switch of the whole town. `endings.ts` has the ways out and
   tells when one of them has closed (`closedWays`).
-- Small numbers of the story live in `s.story.flags` and need no new version of the save.
+- Small numbers of the story live in `s.story.flags` and need no new version of the save. `camp` holds the tile where a called group waits,
+  counted from 1, only until it arrives.
 
 ### Light, sight and glare
 
@@ -157,6 +163,8 @@ Everything is drawn in software into a low-resolution buffer (about 480 x 270) a
 - `Perch` in the same file moves words that belong to something in the world out of everybody's way, `freeMiddle` is the middle of what the
   thumbs leave free: there stands the player on a phone held sideways. `hud/edges.ts` puts the signs of the rim over everything else.
 - `hud/morning.ts` writes for seven seconds which night has been held. The goal stands back for it.
+- `hud/bars.ts` has health, breath and the signs of need, `hud/art.ts` their small pictures. `hud/way.ts` looks for the next door on the way
+  to the goal, so that the star hangs over it. `threshold.ts` marks the corners of the door or window in reach.
 - One frame: chunks, then everything that moves (`actors/`), then light and weather, then the figure of the player on a layer of its own that
   may stand between two pixels, then the display (`hud/`). `stage.ts` puts it together and also runs in Node: the tools draw with it.
 - `app/governor.ts` watches the milliseconds and lowers the quality of light and particles before the picture stutters.
@@ -182,7 +190,7 @@ test fails. `score.ts`, `compose.ts` and `conductor.ts` make the music. Every so
 - The style sheets measure columns of words in `--fp` (a dot of the typeface), drawings in `--px`; `--g` grows with the size of the text.
   `left.css` comes last and repeats the layouts of bag, plan and map for the left hand: a change to one of these needs its twin there.
 - `auto.ts` decides which page opens by itself. Such a page waits for a quiet moment (`CARDS.quiet`) and sleeps until the hand has come to
-  rest (`REST` in `interface.ts`).
+  rest (`REST` in `interface.ts`). `Alarm` in the same file puts the map and the notebook away when somebody hunts the reader.
 - `tests/unit/page-kit.ts` is as much of a web page as the interface needs, so whole screens are tested in Node.
 
 `public/boot.js` runs before everything else. It asks once more for a file that did not arrive and says what to do when it stays away.

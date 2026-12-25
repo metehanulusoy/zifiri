@@ -72,17 +72,17 @@ export function siteMiddle(kind: StructureKind, x: number, y: number, rot: numbe
   };
 }
 
-/** Does anybody stand in this box, grown by the size of the body? */
-function somebodyIn(sim: Sim, x0: number, y0: number, x1: number, y1: number): boolean {
+/** Who stands in this box, grown by the size of the body, as the words for it; empty for nobody. */
+function somebodyIn(sim: Sim, x0: number, y0: number, x1: number, y1: number): string {
   const { player: p, people, zombies: z, vehicles } = sim.s;
   const inside = (x: number, y: number, r: number): boolean => x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r;
-  if (p.vehicle < 0 && inside(p.x, p.y, PLAYER.radius)) return true;
+  if (p.vehicle < 0 && inside(p.x, p.y, PLAYER.radius)) return 'why.you';
   if (people.some(q => (q.state === 'base' || q.state === 'follow') && inside(q.x, q.y, PLAYER.radius)))
-    return true;
-  if (vehicles.some(v => inside(v.x, v.y, v.kind === 'truck' ? 16 : 8))) return true;
+    return 'why.somebody';
+  if (vehicles.some(v => inside(v.x, v.y, v.kind === 'truck' ? 16 : 8))) return 'why.somebody';
   for (let i = 0; i < z.n; i++)
-    if (z.alive[i] === 1 && inside(z.x[i], z.y[i], ZOMBIES[ZOMBIE_KINDS[z.kind[i]]].radius)) return true;
-  return false;
+    if (z.alive[i] === 1 && inside(z.x[i], z.y[i], ZOMBIES[ZOMBIE_KINDS[z.kind[i]]].radius)) return 'why.somebody';
+  return '';
 }
 
 function edgeReason(sim: Sim, kind: StructureKind, x: number, y: number, rot: number): string {
@@ -107,10 +107,7 @@ function edgeReason(sim: Sim, kind: StructureKind, x: number, y: number, rot: nu
   if (old) return '';
   const x0 = x * TILE;
   const y0 = y * TILE;
-  const busy = west
-    ? somebodyIn(sim, x0 - 3, y0, x0 + 3, y0 + TILE)
-    : somebodyIn(sim, x0, y0 - 3, x0 + TILE, y0 + 3);
-  return busy ? 'why.somebody' : '';
+  return west ? somebodyIn(sim, x0 - 3, y0, x0 + 3, y0 + TILE) : somebodyIn(sim, x0, y0 - 3, x0 + TILE, y0 + 3);
 }
 
 /** Why a tile cannot take this structure, whoever wants to build it. */
@@ -129,7 +126,7 @@ export function tileReason(sim: Sim, kind: StructureKind, x: number, y: number):
   const x0 = x * TILE;
   const y0 = y * TILE;
   const gap = solid ? 2 : 6;
-  return somebodyIn(sim, x0 + gap, y0 + gap, x0 + TILE - gap, y0 + TILE - gap) ? 'why.somebody' : '';
+  return somebodyIn(sim, x0 + gap, y0 + gap, x0 + TILE - gap, y0 + TILE - gap);
 }
 
 /**

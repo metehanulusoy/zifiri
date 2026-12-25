@@ -62,6 +62,9 @@ export function socialPicture(): Uint32Array {
     }
     stage.draw(view, 1, 1 / 60);
     sim.bus.clear();
+    // Behind the roof at the lower rim the game would draw them as red shapes.
+    const { zombies: z } = sim.s;
+    if (k === 0) for (let i = 0; i < z.n; i++) if (stage.cam.sy(z.x[i], z.y[i]) > h - 4) z.alive[i] = 0;
   }
   const px = flatten(stage, null);
 

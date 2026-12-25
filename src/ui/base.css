@@ -214,6 +214,8 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  /* Whatever takes the focus comes to lie above the strip in which the list dissolves. */
+  scroll-padding: calc(4 * var(--px)) 0 calc(14 * var(--px));
 }
 /*
  * What goes on below the edge dissolves there. A frame round the list itself would go with it, so not under one.

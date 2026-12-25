@@ -47,6 +47,54 @@ describe('the focus', () => {
     expect(b.page.at).toBe('bag-8');
   });
 
+  it('goes to the card of the thing that a key or a pad has chosen, and back to its slot', () => {
+    const b = open('bag');
+    b.sim!.s.player.slots[8] = { id: 'wood', n: 3 };
+    b.ui.frame(0.2);
+    const press = (ok: boolean, back = false): void => {
+      for (const on of [false, true]) {
+        b.ui.frame(0.2);
+        b.ui.padFocus(0, 0, on && ok, on && back);
+      }
+    };
+    vi.advanceTimersByTime(1000);
+    b.page.find('bag-8')!.focus();
+    press(true);
+    const first = b.page.at;
+    expect(first).toMatch(/^act /);
+    // Taking the thing back puts the focus where it came from. The page stays.
+    press(false, true);
+    b.ui.frame(0.2);
+    expect([b.page.at, b.ui.current]).toEqual(['bag-8', 'bag']);
+    // A finger or a mouse goes on where it is.
+    b.ui.closeAll();
+    b.page.html.querySelector('.by-keys')?.classList.remove('by-keys');
+    b.ui.open('bag');
+    b.page.press('bag-8');
+    expect(b.page.at).toBe('bag-8');
+  });
+
+  it('leafs through the tabs of a page with the buttons that turn the camera', () => {
+    const b = new Booth();
+    b.ui.open('settings');
+    const tab = (): string | undefined =>
+      b.page.html.querySelectorAll('[role="tab"]').find(e => e.getAttribute('aria-selected') === 'true')?.dataset
+        .key;
+    const first = tab();
+    const seen = [first];
+    for (let i = 0; i < 4; i++) {
+      vi.advanceTimersByTime(400);
+      b.ui.onAction('turnRight');
+      seen.push(tab());
+    }
+    expect(new Set(seen).size).toBe(4);
+    expect(tab()).toBe(first);
+    vi.advanceTimersByTime(400);
+    b.ui.onAction('turnLeft');
+    expect(tab()).toBe(seen[3]);
+    expect(b.ui.current).toBe('settings');
+  });
+
   it('starts from the thing that is to be carried somewhere else', () => {
     const b = open('bag');
     b.sim!.s.player.slots[8] = { id: 'wood', n: 3 };

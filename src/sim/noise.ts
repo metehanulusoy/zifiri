@@ -64,6 +64,8 @@ function hear(sim: Sim, x: number, y: number, r: number, from: number): void {
     // Whoever was called to a place does not turn round for the window his neighbour breaks on the way. A scream
     // is another matter: there is somebody to be had.
     if (from === From.World && (z.flags[i] & ZFlag.Lured) !== 0) continue;
+    // The horde of the night knows where it is going. A hum beside the way does not turn it aside.
+    if (from === From.Generator && (z.flags[i] & ZFlag.Wave) !== 0) continue;
     if (state === ZState.Chase && z.lost[i] < 1) continue;
     if (state === ZState.Sleep) z.flags[i] &= ~ZFlag.Lying;
     if (state !== ZState.Investigate || lure) sim.bus.emit(Ev.Noticed, z.x[i], z.y[i], i, z.kind[i], 0);

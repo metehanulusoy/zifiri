@@ -20,12 +20,13 @@
 .tabs.lone {
   display: none;
 }
+/* The line of the chosen one runs along its rim: under the words it would cross the second line of a long name. */
 .tabs .btn[aria-selected='true'] {
   --bg: var(--oak);
   --bg2: var(--oak);
-  text-decoration: underline;
-  text-decoration-thickness: var(--1);
-  text-underline-offset: var(--3);
+  background:
+    linear-gradient(var(--on), var(--on)) center bottom var(--1) / calc(100% - 2 * var(--4)) var(--1) no-repeat,
+    var(--bg);
 }
 .satchel {
   grid-area: bag;
@@ -106,6 +107,10 @@
 }
 .slot:hover::before {
   background: rgb(20 18 30 / 0.85);
+}
+/* The frame of the focus lies outside of the slot, so its neighbours must not be painted over it. */
+.slot:focus {
+  z-index: 2;
 }
 .slot .ic {
   position: absolute;
@@ -287,6 +292,12 @@
     display: none;
   }
 }
+/* In a window of ordinary height the button that closes the page would hang over the second line of the goal. */
+@media (min-width: 1241px) and (min-height: 481px) and (max-height: 800px) {
+  .bag {
+    grid-template-rows: auto minmax(0, calc(216 * var(--px) * var(--g)));
+  }
+}
 /* Work in progress, on the ground in front of the bag. */
 .scr-bag:has(.busy:not([hidden])) .bag-help {
   display: none;
@@ -357,9 +368,10 @@
     max-height: 100%;
     margin-block: 0;
   }
+  /* What lies under the label keeps its room, or the bag would jump away from the mouse. */
   .has-card .bench,
   .has-card .crate {
-    display: none;
+    visibility: hidden;
   }
 }
 /* Lying on its side a phone gives the page everything it has, whatever lies in it: nothing moves under a thumb. */
@@ -466,11 +478,7 @@
   }
   .has-card .bench,
   .has-card .crate {
-    display: flex;
-  }
-  .has-card[data-view='bag'] .bench,
-  .has-card[data-view='bag'] .crate {
-    display: none;
+    visibility: visible;
   }
 }
 /* A short one gives the page everything it has, and says above it what is being done. */

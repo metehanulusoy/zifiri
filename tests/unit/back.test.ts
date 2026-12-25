@@ -175,6 +175,20 @@ describe('the back button', () => {
     expect(calls.next(s, 'pause')?.screen).toBe('death');
   });
 
+  it('keep a new skill waiting while the hands hold a plan or are at work', () => {
+    const s = createState({ seed: 1, mode: 'story', difficulty: 'normal' });
+    const { player: p } = s;
+    const calls = new Calls();
+    Object.assign(p, { picks: 1, offer: ['steady', 'strong', 'calm'] });
+    expect(calls.next(s, null, true)).toBeNull();
+    p.action = { kind: 'structure', id: 1, t: 0, total: 2, slot: -1 };
+    expect(calls.next(s, null)).toBeNull();
+    p.action = null;
+    expect(calls.next(s, null)?.screen).toBe('skills');
+    // Once it lies open nothing takes it away again.
+    expect(calls.next(s, 'skills', true)).toBeNull();
+  });
+
   it('closes the pages of the main menu', async () => {
     await ui.does(() => ui.open('menu'));
     await ui.does(() => ui.open('slots'));

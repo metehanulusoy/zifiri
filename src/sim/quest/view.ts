@@ -82,8 +82,25 @@ export const eveningOf = (sim: Sim): Chore[] | null =>
 
 export const choreKey = (c: Chore): string => 'tip.' + c.id;
 
-/** With nothing left to get ready there is time for something else, and in the dusk for some rest. */
-const readyKey = (s: GameState): string => (partOf(s.t) === Part.Dusk ? 'tip.ready' : 'tip.spare');
+/** Flags: the job of the evening that was named last, counted from 1, and the seconds since then. */
+export const JOB = 'q.job';
+export const NAMED = 'q.named';
+
+/** Everything the first evening may name. Saved games know them by their numbers: new ones go to the end. */
+const JOBS = ['tip.wood', 'tip.fuel', 'tip.bandage', 'tip.shut', 'tip.spare', 'tip.ready', 'tip.cloth'] as const;
+
+/** The job that comes next. With nothing left there is time for something else, and in the dusk for some rest. */
+function jobOf(s: GameState, next: Chore | undefined): (typeof JOBS)[number] {
+  if (next) return `tip.${next.id}`;
+  return partOf(s.t) === Part.Dusk ? 'tip.ready' : 'tip.spare';
+}
+
+/** The number of the job that comes next, 0 at any other time than the first evening. */
+export function jobNow(sim: Sim): number {
+  const todo = eveningOf(sim);
+  const next = todo?.find(c => !isReady(c));
+  return todo ? JOBS.indexOf(jobOf(sim.s, next)) + 1 : 0;
+}
 
 /** The one goal of the moment. The object is reused: read it, do not keep it. */
 export function questView(sim: Sim): QuestView {
@@ -100,10 +117,12 @@ export function questView(sim: Sim): QuestView {
   // By day the first night is still something to get ready for.
   view.key = 'quest.' + id + (todo ? '.day' : '');
   const lesson = lessonNow(s);
-  const ready = readyKey(s);
-  const own = next ? choreKey(next) : todo ? ready : showsTip(s, id) ? tipKey(id) : '';
-  view.tip = lesson ? lessonKey(lesson) : own;
-  const key = next ? next.key : todo ? (ready === 'tip.spare' ? 'notebook' : '') : def.key;
+  const job = todo && jobOf(s, next);
+  const { flags } = s.story;
+  // A job that has just come up is named at once. Later its words go to rest, or they would stand there for minutes.
+  const named = job ? flags[JOB] !== JOBS.indexOf(job) + 1 || (flags[NAMED] ?? 0) < STEP.shows : showsTip(s, id);
+  view.tip = lesson ? lessonKey(lesson) : named ? (job ?? tipKey(id)) : '';
+  const key = next ? next.key : job ? (job === 'tip.spare' ? 'notebook' : '') : def.key;
   view.action = lesson ? LESSONS[lesson].key : key;
   view.aside = lesson !== null;
   view.x = at ? at.x : NaN;

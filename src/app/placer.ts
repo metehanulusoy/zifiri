@@ -47,7 +47,7 @@ const WINDOWS = new Set<number>([Edge.WindowBroken, Edge.ShopBroken, Edge.Window
 const keyOf = (x: number, y: number, rot: number): number => y * MAP + x + (rot & 1) * TILES;
 
 /** A lack of material, or somebody who will walk on, says nothing against the place. */
-const isPlace = (why: string): boolean => !why || /material|bench|somebody/.test(why);
+const isPlace = (why: string): boolean => !why || /material|bench|somebody|you/.test(why);
 
 /** Calls for a wall: whatever stands open, a wall of one's own that may be a weaker one, and a gap of one tile. */
 function isOpen(sim: Sim, key: number): boolean {

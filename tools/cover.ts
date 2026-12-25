@@ -10,6 +10,7 @@ import { Ev } from '../src/sim/bus.ts';
 import { collectLamps } from '../src/sim/light.ts';
 import { spawnZombie } from '../src/sim/spawn.ts';
 import { ZState } from '../src/sim/state.ts';
+import { keyName } from './lib/keys.ts';
 import { photo } from './lib/photo.ts';
 import { crowd, openYard, type When } from './lib/yard.ts';
 
@@ -68,7 +69,7 @@ hud.draw({
   time: 1,
   placing: false,
   bright: 0,
-  key: a => (a === 'interact' ? 'E' : a),
+  key: keyName,
 });
 photo(file, stage, hud, Math.max(1, Math.round(1920 / W)));
 console.log(file, 'lamps', collectLamps(sim).n, 'zombies', stage.horde.shown);

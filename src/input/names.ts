@@ -26,6 +26,8 @@ export function touchName(action: ActionId, placing: boolean, leftHanded: boolea
   const own = placing ? PLACING[action] : undefined;
   if (own) return t(own);
   if (/^(slot\d|next|prev)$/.test(action)) return '';
+  // The hint calls the button what stands on it, not all it can do.
+  if (action === 'alt') return t('touch.shove');
   const stick = STICKS[action];
   if (stick) return t((stick === 'walks') === leftHanded ? 'touch.stick.right' : 'touch.stick.left');
   return textOf('touch.' + action, 'set.act.' + action);
@@ -36,7 +38,7 @@ export function buttonName(id: ButtonId, action: ActionId | null, { mode, words,
   if (id === 'context' && words !== '') return words;
   if (mode === 'drive' && id === 'roll') return t('touch.brake');
   if (mode === 'drive' && id === 'light') return t('touch.beam');
-  if (mode === 'foot' && action === 'alt' && !throws) return t('touch.shove');
+  if (mode === 'foot' && action === 'alt' && throws) return t('touch.throw');
   // The camera button has no action of its own: a tap turns right, holding it turns left.
   return touchName(action ?? 'turnRight', mode === 'place', false);
 }

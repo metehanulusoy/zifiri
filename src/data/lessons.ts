@@ -51,6 +51,8 @@ export const LESSON = {
   /** Seconds each of them stays, and the silence after it. */
   shows: 9,
   pause: 15,
+  /** What a fight asks for goes with its reason, but not before it could be read. */
+  read: 3,
   /** Three of them nearer than this: surrounded. Two of them nearer than the other: time for a shove. */
   around: 30,
   arm: 25,

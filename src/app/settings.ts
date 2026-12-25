@@ -140,6 +140,7 @@ export function defaultSettings(lang: 'tr' | 'en' = 'tr', calm = false, small = 
       bag: [8],
       pause: [9],
       run: [10],
+      bandage: [11],
       light: [12],
       master: [13],
       prev: [14],

@@ -26,7 +26,8 @@ export interface PadListener {
   padRelease(action: ActionId, button: number): void;
   /** Somebody really uses it, with a button or only with a stick. */
   padUsed(pressed: boolean): void;
-  padMenu(dx: number, dy: number, ok: boolean, back: boolean): void;
+  /** `px` and `py` are the right stick, which pulls long pages along. */
+  padMenu(dx: number, dy: number, ok: boolean, back: boolean, px: number, py: number): void;
   padGone(): void;
 }
 
@@ -199,9 +200,10 @@ export class Pads {
     }
     const ok = this.isDown(OK);
     const back = this.isDown(BACK);
-    const any = dx !== 0 || dy !== 0 || ok || back;
+    const { aim } = this;
+    const any = dx !== 0 || dy !== 0 || ok || back || aim.x !== 0 || aim.y !== 0;
     // The first empty frame is told as well, so the menu knows that the button has come up.
-    if (any || this.inMenu) this.to.padMenu(dx, dy, ok, back);
+    if (any || this.inMenu) this.to.padMenu(dx, dy, ok, back, aim.x, aim.y);
     this.inMenu = any;
   }
 }

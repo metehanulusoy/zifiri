@@ -152,6 +152,19 @@ describe('keyboard and mouse', () => {
       expect(two.p.steps(20).some(b => (b & Btn.Interact) !== 0)).toBe(false);
     });
 
+    it('ends a row with a second press as well, but not with the one meant for the next', () => {
+      const { p, player } = search();
+      p.steps(80);
+      // The next pocket begins by itself.
+      player.action = { ...work, id: 2 };
+      p.steps(6);
+      p.press('KeyE');
+      expect(holds(p.steps(20))).toBe(true);
+      p.steps(20);
+      p.press('KeyE');
+      expect(p.steps(10).some(b => (b & Btn.Interact) !== 0)).toBe(false);
+    });
+
     it('makes way for whatever else the hands are to do, once they are free', () => {
       for (const [code, bit] of [
         ['Space', Btn.Roll],

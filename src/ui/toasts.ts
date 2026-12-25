@@ -10,6 +10,7 @@ const QUEUE = 5;
 const LEAST = { time: 2, share: 0.6 } as const;
 
 interface Words {
+  key: string;
   text: string;
   /** The whole message, also when only a part of it is said here. */
   of: string;
@@ -56,14 +57,14 @@ export class Toasts {
   private full = false;
 
   say(key: string, args?: TextArgs): void {
-    this.queue(t(key, args), false);
+    this.queue(key, t(key, args), false);
   }
 
-  private queue(text: string, aside: boolean): void {
+  private queue(key: string, text: string, aside: boolean): void {
     const same = this.lines.find(l => l.of === text && l.aside === aside);
     // Said again: keep the line a little longer, do not pile it up.
     if (same) same.left = Math.max(same.left, 3);
-    else if (!this.waiting.some(w => w.of === text)) this.waiting.push({ text, of: text, aside });
+    else if (!this.waiting.some(w => w.of === text)) this.waiting.push({ key, text, of: text, aside });
     // What was begun is said to the end, however much has come since.
     while (this.waiting.length > QUEUE)
       this.waiting.splice(
@@ -77,7 +78,7 @@ export class Toasts {
     const shown = this.lines.filter(l => !l.aside);
     for (const l of shown.splice(room).reverse()) {
       this.drop(l);
-      if (l.age < l.least) this.waiting.unshift({ text: l.text, of: l.of, aside: false });
+      if (l.age < l.least) this.waiting.unshift({ key: l.key, text: l.text, of: l.of, aside: false });
     }
   }
 
@@ -95,7 +96,7 @@ export class Toasts {
     const l = this.lines.find(q => !q.aside);
     const at = l ? middle(l.text) : 0;
     if (!l || at === 0) return false;
-    this.waiting.unshift({ text: l.text.slice(at + 1), of: l.of, aside: false });
+    this.waiting.unshift({ key: l.key, text: l.text.slice(at + 1), of: l.of, aside: false });
     l.text = l.text.slice(0, at);
     setText(l.el, l.text);
     l.left = readingTime(l.text);
@@ -123,6 +124,12 @@ export class Toasts {
     }
   }
 
+  /** Takes lines back that somebody can read elsewhere now. */
+  unsay(keys: readonly string[]): void {
+    for (const l of this.lines.filter(q => keys.includes(q.key))) this.drop(l);
+    this.waiting = this.waiting.filter(w => !keys.includes(w.key));
+  }
+
   /** A loaded game brings its old news along; those are not new any more. */
   skip(s: GameState): void {
     this.seen = s.news.at(-1);
@@ -148,7 +155,7 @@ export class Toasts {
       if (last && last !== this.seen) {
         const from = this.seen ? s.news.lastIndexOf(this.seen) + 1 : 0;
         for (let i = Math.max(from, s.news.length - QUEUE); i < s.news.length; i++)
-          this.queue(t(s.news[i].key, s.news[i].args), this.held);
+          this.queue(s.news[i].key, t(s.news[i].key, s.news[i].args), this.held);
         this.seen = last;
       }
     }

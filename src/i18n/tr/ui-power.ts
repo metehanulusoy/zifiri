@@ -33,4 +33,8 @@ export const uiPower = {
   'ui.power.down': 'aşağı al',
   'ui.power.fuse': 'Sigorta attı. Jeneratörün başına git, elle değiştir.',
   'ui.power.none': 'Üste jeneratör yok. İnşa planından kurabilirsin.',
+  'ui.map.pull': 'Sağ çubuk haritayı kaydırır.',
+  'ui.build.sure': 'Sökülsün mü?',
+  // The main menu on a first visit.
+  'menu.choose': 'Zorluk seç',
 } as const;

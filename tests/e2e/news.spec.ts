@@ -80,3 +80,82 @@ for (const [width, height] of [
     });
     expect(seen).toEqual({ words: 1, hidden: [] });
   });
+
+test('a sound too long for its strip pushes the news up on an upright phone', async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, 'with a mouse they have a corner of their own');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./?seed=1234&debug=1&day=2&hour=21');
+  await running(page);
+  const seen = await page.evaluate(async () => {
+    const { ui, sim, settings } = window.zifiri!;
+    settings.textSize = 2;
+    dispatchEvent(new Event('resize'));
+    Object.assign(sim!.s.player, { xp: -1e6, picks: 0, offer: [] });
+    // Longer than any sound of today.
+    const line = { key: 'ui.slots.forgets', angle: 0, near: true, far: false, behind: true };
+    const hear = ui.hear.bind(ui);
+    ui.hear = () => hear([line]);
+    const rest = (ms: number): Promise<unknown> => new Promise(done => setTimeout(done, ms));
+    // The game may have begun with news of its own.
+    do await rest(500);
+    while (document.querySelector('.toast'));
+    const words = document.querySelector('.caption')!;
+    ui.say('event.trader.warn');
+    await rest(600);
+    const [a, b] = [document.querySelector('.toast')!, words].map(e => e.getBoundingClientRect());
+    const text = document.createRange();
+    text.selectNodeContents(words);
+    const lines = new Set([...text.getClientRects()].map(r => Math.round(r.bottom / 8)));
+    return { lines: lines.size, room: Math.round(b.top - a.bottom) };
+  });
+  expect(seen.lines).toBeGreaterThan(1);
+  expect(seen.room).toBeGreaterThan(0);
+});
+
+for (const [width, height] of [
+  [844, 390],
+  [667, 375],
+])
+  test(`large words leave the player free on a phone lying down, ${width}x${height}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(!hasTouch, 'with a mouse they have a corner of their own');
+    await page.setViewportSize({ width, height });
+    await page.goto('./?seed=1234&debug=1&hour=16');
+    await running(page);
+    const seen = await page.evaluate(async () => {
+      const { ui, screen, sim, settings } = window.zifiri!;
+      settings.textSize = 2;
+      dispatchEvent(new Event('resize'));
+      // A goal and a lesson take three lines, and one sound never ends.
+      const { story, player } = sim!.s;
+      Object.assign(player, { xp: -1e6, picks: 0, offer: [] });
+      story.quest = 11;
+      story.flags['q.lesson'] = 12;
+      const line = { key: 'sub.groan', angle: 0, near: true, far: false, behind: false };
+      const hear = ui.hear.bind(ui);
+      ui.hear = () => hear([line]);
+      const rest = (seconds: number): Promise<unknown> => new Promise(done => setTimeout(done, seconds * 1000));
+      const lie = async (): Promise<{ low: boolean; hides: boolean; words: number }> => {
+        await rest(0.5);
+        const boxes = [...document.querySelectorAll('.toast, .caption')].map(e => e.getBoundingClientRect());
+        // The room of the news ends over his head, the one beside him begins at his arm.
+        const { news, beside, goal } = screen.rooms!;
+        return {
+          words: boxes.length,
+          low: boxes.some(q => q.bottom > news[3] + 2 && q.left < beside![0] - 2),
+          hides: boxes.some(q => q.bottom > goal![1] && q.top < goal![3] - 2),
+        };
+      };
+      // The game may have begun with news of its own.
+      do await rest(0.5);
+      while (document.querySelector('.toast'));
+      story.flags['q.told'] = 0;
+      const alone = await lie();
+      ui.say('event.trader.warn');
+      return { alone, both: await lie() };
+    });
+    expect(seen.alone, 'a sound hides neither him nor the goal').toEqual({ words: 1, low: false, hides: false });
+    expect(seen.both, 'news stand where the goal was').toEqual({ words: 2, low: false, hides: true });
+  });

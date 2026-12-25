@@ -23,6 +23,8 @@ const OPENS: Partial<Record<number, number>> = {
   [Edge.GateOpen]: Edge.Gate,
 };
 
+const isShut = (kind: number): boolean => kind === Edge.Door || kind === Edge.Garage || kind === Edge.Gate;
+
 /** Best edge near the player for which `ok` holds: near and in front wins. -1 when there is none. */
 function findEdge(sim: Sim, reach: number, ok: (kind: number, key: number) => boolean): number {
   const { player: p } = sim.s;
@@ -109,14 +111,15 @@ const LABEL: Partial<Record<number, string>> = {
 const door: Deed = {
   kind: 'door',
   find(sim, _x, _y, reach) {
+    // A shut door behind his own boards keeps his blows in as well: he may open it, and strikes over the boards.
     const usable = (kind: number, k: number): boolean =>
-      OPENS[kind] !== undefined && sim.grid.edge[k] === 0 && atHand(sim, k, reach);
+      OPENS[kind] !== undefined && (sim.grid.edge[k] === 0 || isShut(kind)) && atHand(sim, k, reach);
     const key = findEdge(sim, reach, usable);
     if (key < 0) return null;
     const kind = edgeKind(sim.world, key);
-    // An open door is only offered when nobody stands in it.
-    const open = kind === Edge.DoorOpen || kind === Edge.GarageOpen || kind === Edge.GateOpen;
-    if (open && occupied(sim, key)) return null;
+    // An open door is only offered when nobody stands in it, and a shutter when nothing is built below it.
+    const open = !isShut(kind);
+    if (open && (occupied(sim, key) || together(sim, key).some(k => sim.grid.edge[k] !== 0))) return null;
     const heavy = kind === Edge.Garage || kind === Edge.GarageOpen;
     return focusOn(key, 'door', LABEL[kind]!, open ? 2 : 1, heavy ? 0.7 : 0);
   },
@@ -125,7 +128,7 @@ const door: Deed = {
     const next = OPENS[kind];
     if (next === undefined) return;
     const keys = together(sim, key);
-    const closing = kind === Edge.DoorOpen || kind === Edge.GarageOpen || kind === Edge.GateOpen;
+    const closing = !isShut(kind);
     if (closing && keys.some(k => occupied(sim, k) || edgeStructure(sim, k))) {
       say(sim, 'act.blocked');
       return;
@@ -141,7 +144,7 @@ const door: Deed = {
 const lock: Deed = {
   kind: 'lock',
   find(sim, _x, _y, reach) {
-    const key = findEdge(sim, reach, (kind, k) => kind === Edge.DoorLocked && sim.grid.edge[k] === 0);
+    const key = findEdge(sim, reach, kind => kind === Edge.DoorLocked);
     if (key < 0) return null;
     return hasBar(sim) ? focusOn(key, 'lock', 'act.force', 1, 1.6) : focusOn(key, 'lock', 'act.locked', 1);
   },
@@ -161,7 +164,7 @@ const lock: Deed = {
 const smash: Deed = {
   kind: 'smash',
   find(sim, _x, _y, reach) {
-    const key = findEdge(sim, reach, (kind, k) => EDGE_IS_GLASS[kind] === 1 && sim.grid.edge[k] === 0);
+    const key = findEdge(sim, reach, kind => EDGE_IS_GLASS[kind] === 1);
     // It wakes the street and cannot be undone: first whatever else lies there.
     return key < 0 ? null : focusOn(key, 'smash', 'act.smash', 5.8);
   },
@@ -190,8 +193,8 @@ const climb: Deed = {
   find(sim, _x, _y, reach) {
     const key = findEdge(sim, reach, (kind, k) => {
       const st = edgeStructure(sim, k);
-      if (st) return st.kind === 'barricade';
-      return EDGE_VAULT[kind] === 1;
+      if (st && st.kind !== 'barricade') return false;
+      return EDGE_VAULT[kind] === 1 || (st !== null && EDGE_BLOCKS[kind] === 0);
     });
     if (key < 0 || sim.s.player.carrying >= 0) return null;
     const kind = edgeKind(sim.world, key);

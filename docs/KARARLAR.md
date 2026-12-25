@@ -52,18 +52,24 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (10) Üstünde durulan düğme kaybolunca odak en yakın komşusuna geçer; yoksa klavyeyle ve kolla oynayan her işlemden sonra sayfanın başına dönerdi.
 - (10) Zorluk ve aldığın hasar (yüzde 50 ile 100 arası, onar onar) süren oyunda da ayarlardan değişir, hiçbir başarımı kapatmaz; bir geceyi geçemeyen oyuncu baştan başlamak zorunda kalmaz. Tek Can'da ilk seçim bağlar, Günün Tohumu'nda herkes aynı oyunu oynar; ikisinde de bu ayarlar kapalıdır ve nedeni yazar.
 - (4) Haritayı büyüten ve küçülten tuşlar, öteki tuşların tersine, yere değil yazılan işarete bakar (+ ya da =, - ya da _), çünkü bu işaretler her klavyede başka yerdedir. Ctrl ya da Cmd ile basılınca tarayıcıya kalır.
-- (4) Ölüm yaprağı son 8 saniyeyi en çok üç halkada anlatır: ne duyuldu ya da görüldü, kaç zombi geldi, vuran ışıkta mı karanlıkta mı duruyordu. Kalabalığı çeken bir hata varsa öğüt onun içindir; oyuncu öldüren zombiyi değil, onu çağıran hatayı düzeltebilir.
+- (4) Ölüm yaprağı son 8 saniyeyi en çok üç halkada anlatır: ne duyuldu ya da görüldü, kaç zombi geldi, vuran ışıkta mı karanlıkta mı duruyordu. Kalabalığı çeken bir hata varsa öğüt onun içindir; oyuncu öldüren zombiyi değil, onu çağıran hatayı düzeltebilir. Son canı kanama alsa da sebep, son 8 saniyede en az 25 can götüren sürüdür; yaprak bandaj öğütlüyordu, oysa kaçmak gerekirdi.
 - (4) E, oyuncunun baktığı şeyi önce sunar, sonra yakınlığa bakar; yandaki sandık, bakılan dolabın yerine açılmaz. Duvarın öbür yüzündeki kapı hiç sunulmaz.
 - (4) İmleç bir zombinin gövdesinin üstündeyse atış onadır, arkasındaki yere değil; oyuncu yere değil zombiye nişan alır.
 - (4) Sigorta düğmesi her zaman yanıt verir: açılacak lamba yoksa nedenini söyler. Sessiz kalan düğme bozuk sanılıyordu.
-- (4) Kamyonetin görevi aracın içindekini sayar (akü, lastik, üç yakıt) ve çalışmaya hazır olunca kapısı yalnız sürücüye açılır. Hazır olana dek yalnız gereken üç bidonu alır, çantadakinin tamamını değil; sonra depo yalnız kapağın başında doldurulur.
+- (4) Kamyonetin görevi aracın içindekini sayar (akü, lastik, üç yakıt) ve çalışmaya hazır olunca kapısı yalnız sürücüye açılır. Hazır olana dek yalnız gereken üç bidonu, onu da akü ile lastik takıldıktan sonra alır; önce yakıtı isteyen araç, jeneratörün bidonlarını günlerce işe yaramadan tutuyordu. Sonra depo yalnız kapağın başında doldurulur.
 - (10) Yetişmeyen vuruş ve kendi duvarına dayanan kamyonet kısa bir söz alır, her biri 75 saniyede en çok bir kez; sık tekrarlanan söz okunmaz.
 - (10) Ölüm yaprağı, gecenin dalgasıyla gelen zombiyi oyuncunun sesine ya da ışığına bağlamaz; dışarıda kaldığını ya da hangi kapının açık olduğunu söyler. Gündüz "karanlık" yalnız kapalı yer için sebep sayılır. Çantasında ilacı olana, onu kullanmadığı söylenir.
 - (4) Kapı kenarına, direğe ya da köşeye takılan oyuncu, bastığı yönde biraz yana alınıp çevresinden geçirilir; kapalı olandan, duvardan ve çapraz aralıktan geçemez. Duvarlar ekranda eğik durduğu için herkes aynı köşelerde takılıyordu.
-- (4) Arama bir basışla yakındaki öteki bedene ve çekmeceye de geçer; kutu açılınca, çanta dolunca ya da yakına zombi gelince durur. İkinci basış işi ancak bir buçuk saniye sonra keser, çünkü sabırsız ikinci basış aramayı yanlışlıkla bozuyordu; yürümek her zaman keser.
+- (4) Arama bir basışla yakındaki öteki bedene ve çekmeceye de geçer; kutu açılınca, çanta dolunca ya da yakına zombi gelince durur. İkinci basış işi ilk kutuda bir buçuk, sonrakilerde 0,6 saniye sonra keser: sabırsız ikinci basış aramayı yanlışlıkla bozuyordu, sırayı bitirmek isteyen de durduramıyordu. Yürümek her zaman keser.
 - (7) Yakın vuruş ve itme, oyuncunun kendi duvarının üstünden 8 piksel daha uzağa yetişir. Barikatı döven zombi duvardan biraz geride durur; onu onarabilen ama vuramayan oyuncu levyeyi bozuk sanıyordu.
 - (4) Eldekiyle o an vurulacak olanın çevresinde krem çizgi durur; yoksa vuruşun nereye yettiğini hiçbir şey göstermez.
 - (4) Gündüz evinde ölen oyuncu uyandığında başındaki sürü yok olmaz: yatağın 200 piksel yakınında kimse kalmaz, oradakiler 420 piksele kadar avluya dağılır, çoğu yatar. Ölmek evi boşaltmanın en ucuz yolu olmasın.
+- (4) Yuvarlanmak eldeki işi (sargı, yemek, çivileme, üretim) yarıda bırakır, hiçbir şey harcanmaz; tek dokunuşla başlayan sargı oyuncuyu 1,6 saniye olduğu yere bağlıyordu.
+- (4) Evinde ölen oyuncunun eski bedeni de yatağın 200 piksel yakınında kalmaz; çantasıyla avluya çıkar, ayakta dolaşır ve haritada işaretlidir. Yatağın dibinde kalkınca, iki saniyelik korumadan sonra uyananı 7 ile 12 saniye içinde ikinci kez öldürüyordu.
+- (4) Açık kapının yanındaki duvara yürüyen oyuncu kapıya çekilir ve yetiştiği kapının, pencerenin köşeleri çizgiyle belli olur; eğik bakılan ince duvarda aralığın nerede başladığı görülmüyordu.
+- (9) Üste kimse yaşamıyorken seviye atlayana en çok bir Birlik kartı çıkar. Yalnız oyuncuya işe yaramayan iki kart gelince seçim kalmıyordu.
+- (2) “Etrafın sarıldı” dersi yalnız arada duvar yoksa verilir ve “it” ile “yuvarlan” sözü nedeni geçince kalkar; barikatının arkasında duran oyuncuya kaçması söyleniyordu.
+- (4) Gündüz açık unutulan fenerin pili yarıya inince bir kez söylenir. Güneşte yandığı görülmüyor, akşam boş çıkıyordu.
 
 ## Dünya
 
@@ -83,13 +89,13 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (2) İpucunun başında, işi yapan tuş, koldaki düğme ya da ekrandaki düğmenin adı durur; hangisi, o an kullanılan cihaza bağlıdır. Aynı etiket defterde de yazar, çünkü ipucu bir kez çıkar. Dikkat çekmek için yanıp sönen düğme yoktur.
 - (12) “Basılı tut” ayarını açana arama ipucu da basılı tutmayı söyler; ayara uymayan ipucu yanlış tuş öğretir.
 - (2) Barikat ipucunun süresi ancak kırık pencereye 10 metreden yakınken işler. Adım karşı kaldırımdaki bakkalda açılır, ipucu yolda çıkınca pencerenin önünde söyleyecek söz kalmıyordu.
-- (2) Hedef görüntüye girince küçük bir yıldız onun üstünde asılı durur, “Dışarı çık” adımında kapının üstünde. Yalnız kenardaki yıldızla yetinen oyuncu, yanına vardığı yerde neyi aradığını göremiyordu.
+- (2) Hedef görüntüye girince küçük bir yıldız onun üstünde asılı durur; oraya bir kapıdan gidiliyorsa önce o kapının üstünde, duvara bakıp kalan olmasın. Yalnız kenardaki yıldızla yetinen oyuncu, yanına vardığı yerde neyi aradığını göremiyordu.
 - (6) Şafakta her bölgenin üçte ikisi yeniden yatar, üssün çevresindekiler de. Herkes ayakta kalsaydı gündüz sessiz yürümenin bir anlamı olmazdı.
 - (9) Santralin büyük şalteri türbinin yanındaki konsoldadır ve denenebilir: tek elin yetmediğini, “Kalmak” sonunun koşulları sağlanınca da onuncu sabahı söyler. Notların ve alt başlığın gösterdiği kol, dokunulamayan bir dekor olarak durmasın.
 - (9) 10. günün olayı her zaman yardım kolisidir; çerçi o güne de düşebilince oyunların yarısında 7 ile 9. günler arasındaki ziyareti kayboluyordu. Çerçi dostu yeteneği onu, yetenek alındıktan sonraki ilk öğleden başlayarak her gün getirir.
 - (10) Kasanın pusulası, kasa açılana kadar defterin Kâğıtlar sayfasında yeri ve bulunan rakamlarla durur; oyuncunun ona günler sonra ihtiyacı olur.
 - (2) İlk günün bir adımının üstü ancak oyuncu onu gerçekten yapınca çizilir: bakkal adımı dükkâna girince, raf adımı dükkândaki bir dolap açılınca biter. Oyuncu bahçeden çıkmadan çizilen satır deftere güveni bitiriyordu. Uyuyan birinin yanından geçmek yolda bir kez ders olarak söylenir; yalnız rafların başında biri uyuyorsa hedef olur.
-- (9) Hikâyenin hedefleri sıra beklemez. Ekranda tek ana hedef durur; defter o gün yapılabilen ötekileri yeri, gereği ve ne işe yaradığıyla sıralar, yıldız seçilene döner, hangisi yapılırsa o anda sayılır. Kamyoneti kuramayan oyuncu günlerce tek satıra bakıyordu, oysa kule, telsiz ve numuneler açıktı.
+- (9) Hikâyenin hedefleri sıra beklemez; yalnız kasabanın öbür ucundaki kule, telsizci, numuneler ve laboratuvar 5. günden önce kendiliğinden öne geçmez, çünkü ikinci günde oraya yollanan oyuncu gece olmadan dönemiyordu. Ekranda tek ana hedef durur; defter o gün yapılabilen ötekileri yeri, gereği ve ne işe yaradığıyla sıralar, yıldız seçilene döner, hangisi yapılırsa o anda sayılır. Kamyoneti kuramayan oyuncu günlerce tek satıra bakıyordu, oysa kule, telsiz ve numuneler açıktı.
 - (9) Akü ve lastiğin yıldızı oyuncuya değil üsse en yakın saklanma yerinde durur, parça bir yerde bırakıldıysa orayı gösterir. Oyuncuya göre seçilen yıldız yolun yarısında öbür eve atlıyordu.
 - (9) Kapanan bir son o anda söylenir ve nedeni defterde kalır: telsizci ölünce tahliye kapanır, kule hedefi düşer; altı kişi kalmayınca “Kalmak” için uyarı gelir. Defter tutulamayacak bir söz vermez. Panzehir bu listede yoktur, çünkü kaybolan numune ertesi sabah yerine döner.
 - (9) Hikâyenin dört sonundan da aynı kasabada, on birinci sabahtan sonsuz oyuna geçilir; metinler devam etmekten söz ederken oyun menüye bırakıyordu. Günün Tohumu sürmez, çünkü herkes aynı sabah biter. Ana menüye dönenin kaydı onuncu akşamda kalır, böylece başka bir son denenebilir.
@@ -98,6 +104,10 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (2) İlk günün kalanında defter insan aramayı, aküyü ve lastiği de önerir; hava kararırken hedef kendiliğinden ilk geceye döner. Dersleri sabah bitiren oyuncunun akşama kadar tek işi beklemekti.
 - (2) Üretimin sandıktaki malzemeyi de kullandığı ilk gün üste bir kez söylenir. Bu ders, üç işi bir nefeste sayan “hazırlan” dersinin yerini aldı; o işler artık listededir.
 - (10) Hikâyenin bir hedefi bitince sıradaki, adıyla ve ipucuyla hemen görünür. Yedi saniyelik bekleme yalnız gecenin atlatıldığını söyleyen satırın durduğu sabaha aittir; gün içinde yıldız sessizce yer değiştiriyordu.
+- (6) Yiyecek ile su sandıktan, çöpten ve masadan mutfak dolabıyla buzdolabına kaydırıldı; günün toplam geliri aynı kaldı. Aç oyuncu bir mutfağın bütün dolaplarını boş bulabiliyordu, oysa aradığı yer doğruydu.
+- (2) İlk akşamın sıradaki işi ekranda 14 saniye durur, sonra dinlenir; başka bir iş sıraya girince ya da oyuncu üç saniye barış içinde durunca döner. Hedef satırı, sayısı ve yıldızı kalır; iki satır saatlerce durunca telefonda kuzeyden geleni örtüyordu.
+- (2) Yuvarlanma, itme, koşma ve eğilme dersleri direksiyonda gelmez; el freni yuvarlanma tuşunda olduğu için arabada basılan tuş dersi öğrenilmiş saymaz.
+- (2) Uyuyan birinden ancak oyuncu onu görebiliyorsa söz edilir; duvarın ardındakini haber veren ipucu, sürprizi ve kuralı birlikte bozuyordu.
 
 ## Zombiler ve geceler
 
@@ -139,6 +149,8 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (7) Yatağı kırılan üs artık hedef değildir: dalgadakiler oraya uğramadan oyuncunun izine gider, iz bir odada bitiyorsa odaya girer. Komşu eve konan ikinci yatak bütün geceyi üstüne çekiyordu.
 - (7) Sese ya da ışığa gelen, kaynağını bulursa ona vurur: çalışan jeneratör, yanan projektör, kamp ateşi, meşale ayağı, çalar saat, son 12 saniyede korna çalan kamyonet. Bir kaynağa aynı anda en çok üç zombi vurur. Boşta çalışan jeneratör sürüyü saatlerce bedavaya oyalıyordu.
 - (7) 8. gece yeni bir tür getirmez, onun yerine kendi biçimi vardır: üçüncü dalga evin çevresinde, ışığın kıyısında bekler ve biri çığlık atınca beş yandan birden gelir. Bütçe aynıdır; bu gece 7. gecenin tekrarıydı.
+- (7) Gece dalgası jeneratörün uğultusuna sapmaz, eve yürür; sesine yalnız dalgadan olmayanlar gelir ve onu döver. Oyun jeneratörü kendisi avluya koyuyor: ortalama bot ilk üç gecenin 18’inde 13 kez susturulmuş jeneratörle kalıyordu, şimdi 2 kez.
+- (7) Asidin halkası, birikinti yerde yandığı sürece durur ve içinde kalana bir kez “çekil” denir; yağmurda ve gece yeşil leke seçilmiyordu.
 
 ## Üretim ve üs
 
@@ -166,6 +178,12 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (8) Dövülen jeneratör canının yarısı gidince susar ve elle yeniden çalıştırılır. Oyuncu evde yokken gürültüsü yüzünden bütünüyle kırılmasın.
 - (9) Üstekiler kapı ağzına yerleşmez ve kapının ortasında durmaz. Gece kapı önünde nöbet tutulmaz, nöbetçi içeriden bakar.
 - (9) Çerçi evde yapılmış eşyaya içindeki malzeme kadar değer biçer, emeği saymaz. Bir metalden çıkan kırk çivi on metal ediyordu, yirmi metal bütün tezgâhı alıyordu.
+- (8) Kırılan jeneratör, projektör ve taret tek satırla haber verilir, aynı tür 40 saniyede en çok bir kez. Işık sönünce oyuncu neyin kırıldığını hiçbir yerden öğrenemiyordu.
+- (8) Susturulan jeneratörün satırı yalnız çalıştırmayı değil onarmayı da söyler; yarı canla çalıştırılan jeneratör sonraki dayakta susmadan kırılıyordu.
+- (8) Sökmeden önce oyun bir kez sorar, yeni kurulmuş olanda sormaz; sökerken uzaklaşan işi bırakır. Yanlış basılan düğme gecenin ortasında duvarı indiriyordu.
+- (8) Dövülen duvar, oyuncu tam ona bakmasa da onarım için ilk sıradadır; yandaki dolap, yıkılmak üzere olan barikatın önüne geçiyordu.
+- (8) Barikatın arkasında kapalı kalan kapı içeriden açılabilir. Kapalı kapı vuruşu keser; oyun bunu söyler ve kapıyı açmayı önerir, yoksa oyuncu kendi duvarının ardında boşa vuruyordu.
+- (8) Taslağın önünde oyuncunun kendisi duruyorsa uyarı bunu söyler ve taslak yer değiştirmez; “yer dolu” sözü oyuncuya kendisini aratıyordu.
 
 ## Kayıt
 
@@ -205,9 +223,9 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (10) Harita ve defter okunurken bir avcı altı kareye yaklaşırsa kâğıt kendiliğinden iner ve bunu bir satır söyler. Yanında zombi varken açan kapatılmaz; çanta ve inşa açık kalır, çünkü onlar o anda işe yarar.
 - (10) Titreşim ayarı yalnız titreyebilen yerde görünür: dokunmatik cihazda tarayıcı titreşimi biliyorsa ya da bağlı oyun kolunun motoru varsa. Hiçbir şey yapmayan ayar bozuk sanılır.
 - (10) Kenarın altında süren liste alt kenarda noktalanarak solar, sonuna gelince solma kalkar; telefon kaydırma çubuğunu ancak liste kaydırılınca gösterir.
-- (10) Kendiliğinden açılan sayfa, ortalık üç saniye sakin kalmadan gelmez ve ilk anda tıklama kabul etmez; dövüşürken basılan tuş yetenek seçiyordu.
+- (10) Kendiliğinden açılan sayfa, ortalık üç saniye sakin kalmadan, elde yapı ya da yarım iş varken ve can düşerken gelmez, ilk anda da tıklama kabul etmez; dövüşürken basılan tuş yetenek seçiyordu.
 - (10) İşi değişen telefon düğmesi yarım saniye uyur, kaybolan düğmenin yerine dokunmak atış sayılmaz: son tahtayı koyan parmak yuvarlanıyor ya da tabancayı ateşliyordu.
-- (10) Tabanca eldeyken doldurma düğmesi, bir zombi kol boyuna girince ya da doldurulacak bir şey kalmayınca iter. Telefonda tabancayla itmenin başka yolu yoktu.
+- (10) Tabanca eldeyken doldurma düğmesi, bir zombi iki adım öteye girince ya da doldurulacak bir şey kalmayınca iter; kol boyunu bekleyince söz, ısırıktan sonra geliyordu. Telefonda tabancayla itmenin başka yolu yoktu.
 - (10) Çantada bir eşya yer değiştirince seçili yer değil eşya izlenir; adlar farenin altında yazar, Tab açtığı sayfayı kapatır.
 - (9) Görevlerin söylemediği on bir şey (koşmak, itmek, yuvarlanmak, ısırık, gözler, kulak, gündüz jeneratör, pano, harita, avlu boşken ışık, görüşü çevirmek) ilk işe yaradığı anda bir kez söylenir. Yalnız ayarlar sayfasında duran tuşu kimse bulmuyordu.
 - (10) Yakıt satırı dakika değil oyunun saatini söyler ("04.30 gibi biter"); gerçek dakikayı oyuncu geceyle karşılaştıramıyordu. Silahın sesi de metreyle yazar.
@@ -232,6 +250,19 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (10) İlk gün telefonun yuvarlak düğmelerinin altında adları yazar, ikinci gün kalkar; simgeyi öğrenen oyuncunun önünü yazı kapatmaz.
 - (10) İnşa çarkı üstünden geçen fareyi değil, 0,12 saniye duranı dinler; yoksa 'Yerini seç' düğmesine varana kadar başka yapı seçiliyordu.
 - (10) Yatay telefonda oyuncu ekranın değil, başparmakların, yuvaların ve haber satırının bıraktığı boşluğun ortasında durur; yoksa güneyden gelen ancak vurunca fark edilir. Dik telefonda ve masaüstünde ortada kalır.
+- (10) Yatay telefonda haber, hedefle oyuncu arasına küçük harfle tek satır bile sığmıyorsa hedefin yerine geçer, hedef hemen ardından döner. Ses yazıları her an geldiği için hedefi örtmez, oyuncunun sağındaki boşlukta durur; yalnız orası da darsa hedefin yerine geçer.
+- (10) Dik telefonda uzun bir ses yazısı haberi yukarı iter, üstüne binmez. Açık sayfanın zaten gösterdiği haber geri alınır.
+- (10) Dik telefonda açlık, susuzluk, kanama ve benzeri simgeler can çubuklarının altında değil yanında durur; altta dizilince hedef satırını oyuncunun üstüne itiyorlardı.
+- (10) Görüntüye konup kaymadan duran parmak 0,8 saniyeye kadar vuruş sayılır; yavaş dokunan yeni oyuncunun vuruşu hiçbir şey söylemeden boşa gidiyordu.
+- (10) Dik telefonda birlikte konan iki başparmak, şeridin 90 piksel üstüne kadar çubukları tutar; kamera ikisini dönen iki parmak sanıyordu.
+- (10) Göstergenin ya da bir düğmenin altında kalan avcı da kenar işaretiyle görünür, çünkü oyuncu onu zaten göremez.
+- (10) Yuvarlanırken hızlı yuvaya dokunulan sargı ya da yiyecek ayağa kalkınca kullanılır; o an işe yaramayacak bir şeye dokunmak eldeki işi bozmaz, yalnız nedenini söyler.
+- (10) Bandaj kolda sağ çubuğa basmaktır; hızlı yuvadan sarmak, saldırı altında üç düğme demekti.
+- (10) Kolda sağ çubuk haritayı ve uzun sayfayı çeker, sekmesi olan sayfalarda LB ve RB sekmeyi çevirir. Yön tuşlarıyla satır satır inmek uzun listede bitmiyordu.
+- (10) Yenen, içilen ya da atılan bir eşya eldeyken yuvasının üstünde hangi tuşun onu kullandığı yazar; elinde konserveyle duran oyuncu yemenin yolunu bulamıyordu.
+- (10) Kartların köşesindeki sayılar yalnız klavye kullanılırken durur; kolda ve camda karşılığı yoktur.
+- (10) Defterin saati sayfayı yeniden kurmaz, yalnız tarih satırı yerinde değişir. Saat her ilerlediğinde kurulan sayfada basılan düğme elin altından gidiyordu.
+- (10) İlk ziyarette başlık sayfasının ikinci tabelasında “Zorluk seç” yazar. “Yeni oyun” ile “Oyna” yan yana durunca aradaki fark anlaşılmıyordu.
 
 ## Görüntü, ad ve haklar
 
@@ -271,3 +302,5 @@ bölümüdür. Sayıların tamamı `src/data/` içindedir.
 - (3) Portre ile dünyadaki figür aynı tablodan giyinir; iki ayrı liste zamanla birbirinden uzaklaşmıştı.
 - (10) Basık ekranda başlık resmindeki ateş, tabelaların altındaki boş köşede durur.
 - (6) İnce kar çıplak yere doğru nokta nokta seyrelir; keskin kenar, çatıda ve yolda leke gibi durur.
+- (3) İnce duvarın kesik üstünde kapalı kapının kanadı kahverengi görünür; yukarıdan bakınca kapalı kapı duvardan ayırt edilmiyordu.
+- (10) Atlatılan gecenin yazısı büyük boyda bir düğmenin altına girecekse tek boy yazılır.

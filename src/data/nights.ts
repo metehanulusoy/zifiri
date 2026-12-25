@@ -15,9 +15,9 @@ export const NIGHTS: readonly NightDef[] = [
   { budget: 67, red: false },
   { budget: 75, red: true },
   { budget: 105, red: false },
-  { budget: 112, red: false },
+  { budget: 120, red: false },
   { budget: 204, red: true },
-  { budget: 212, red: false },
+  { budget: 218, red: false },
 ];
 
 export const WAVES = {
@@ -41,8 +41,9 @@ export const WAVES = {
   heatShare: 0.1,
   /** A side of the base this loud by day is where the first two waves come from. */
   loudAt: 30,
-  /** Whoever is further from home than this is tracked by a part of the horde. */
+  /** The ninth night: nobody sees the Shepherd in the distance who is further from home than this. */
   awayAt: 640,
+  /** This share of a wave follows the trail of a player who is away from home. */
   hunters: 0.3,
   /** A noise of his own that carries further than this shows them where he is, and so does a light in the open. */
   trailNoise: 100,

@@ -1,20 +1,21 @@
 import type { ActionId } from '../../app/settings.ts';
 import { BAG, ITEMS } from '../../data/items.ts';
-import { HEAT, LIGHTS, NEEDS } from '../../data/player.ts';
+import { HEAT, LIGHTS } from '../../data/player.ts';
 import { TRUCK } from '../../data/vehicles.ts';
 import { WEAPONS, type WeaponId } from '../../data/weapons.ts';
 import { t } from '../../i18n/index.ts';
 import { countIn } from '../../sim/bag.ts';
-import { isAfraid, isCold, maxHealth, maxStamina } from '../../sim/fitness.ts';
 import { glareFactor, isLull, isWasted } from '../../sim/glare.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState } from '../../sim/state.ts';
 import { clockText, DT, isNight, isRed, NIGHT_START, Part, partOf } from '../../sim/time.ts';
 import { iconBox, iconPixels, ICON_SIZE, type IconId } from '../../ui/icons/index.ts';
+import { verb } from '../../ui/parts/verb.ts';
 import type { Camera } from '../camera.ts';
 import { BAYER } from '../composite.ts';
 import { drawText, fill, outlineBox, textWidth, type Surface } from '../font.ts';
-import { ART, type ArtId } from './art.ts';
+import { ART, drawArt, drawIcon, type ArtId } from './art.ts';
+import { BARS, drawBars } from './bars.ts';
 import { Edges, type Box } from './edges.ts';
 import { drawGoal } from './goal.ts';
 import { blend, gauge, INK, stick, veil } from './ink.ts';
@@ -55,8 +56,6 @@ export interface HudView {
 
 const SLOT = 19;
 const GAP = 3;
-/** The bars in the lower left corner: where they begin, how long they are, and how short large letters make them. */
-const BARS = { x: 12, sign: 10, long: 70, least: 42, gap: 3 } as const;
 /** What the rounds need in the lower right corner. */
 const ROUNDS = 84;
 /** The line with the keys for placing something stands so far over the quick slots. */
@@ -85,6 +84,8 @@ export class Hud {
   /** The bars with the signs of need, and left and upper end of what is written about rounds or speed. */
   private bars: Box = [0, 0, 0, 0];
   private rest = { x: 0, y: 0 };
+  /** The bulb and the cell of the lamp, while they are shown. */
+  private lamp: Box | null = null;
   /** What this leaves free for words, null while nothing is shown. */
   rooms: Omit<Rooms, 'dot'> | null = null;
 
@@ -114,15 +115,17 @@ export class Hud {
     this.rooms = null;
     if (p.mode === 'dead') return;
     this.quick(v);
-    this.body(v, below);
+    this.bars = drawBars(s, v, below, this.piled, this.slots.x);
     // While something is placed nobody shoots. On glass the buttons say themselves what they do then.
     const keys = v.placing && !v.touch;
     const instead = keys ? this.hints(v) : null;
     this.rest = { x: this.rounds(v).right, y: this.slots.y };
+    this.lamp = null;
     if (p.vehicle >= 0) this.dash(v);
     else if (!keys) this.ammo(v);
     const { bars, rest, slots: q } = this;
-    const low = q.y - (keys && !instead ? KEYS : 0);
+    const use = !keys && !v.touch && p.vehicle < 0 && this.use(v);
+    const low = q.y - ((keys && !instead) || use ? KEYS : 0);
     const end = q.x + BAG.hot * (q.size + q.gap);
     const signs: Box[] = [
       [0, 0, 100 + v.inset.left, below],
@@ -136,9 +139,12 @@ export class Hud {
     if (prompt) taken.push(prompt);
     const goal =
       instead ??
-      (v.covered && s.h > s.w ? null : (drawMorning(s, v) ?? drawGoal(s, v, taken, Math.min(low, rest.y) - GAP)));
+      (v.covered && s.h > s.w
+        ? null
+        : (drawMorning(s, v) ?? drawGoal(s, v, taken, Math.min(low, rest.y) - GAP, bars[3])));
     if (goal) taken.push(goal);
-    this.edges.draw(s, v, taken);
+    if (this.lamp) taken.push(this.lamp);
+    this.edges.draw(s, v, taken, [...signs, ...bow, ...(goal ? [goal] : [])]);
     this.rooms = { ...roomsFor(v, s.w, s.h, below, low, rest), goal, signs };
     if (v.count) {
       // Below the player's feet: news, captions and the names of things have the rest of the picture.
@@ -148,23 +154,6 @@ export class Hud {
       const y = s.h > s.w ? low : Math.min(low, Math.round(s.h * 0.6));
       drawText(s, text, (s.w - textWidth(text, k)) >> 1, y, INK.text, k, INK.dark);
     }
-  }
-
-  private icon(id: IconId, x: number, y: number): number {
-    const b = iconBox(id);
-    const px = iconPixels(id);
-    for (let j = 0; j < b.h; j++)
-      for (let i = 0; i < b.w; i++) {
-        const c = px[(b.y + j) * ICON_SIZE + b.x + i];
-        if (c !== 0) fill(this.s, x + i, y + j, 1, 1, c);
-      }
-    return b.w;
-  }
-
-  private art(id: ArtId, x: number, y: number): number {
-    const a = ART[id];
-    stick(this.s, a.px, a.w, a.h, x, y);
-    return a.w;
   }
 
   /** The brighter the picture behind the letters, the darker the corner gets. Mixed like every other shade. */
@@ -189,7 +178,7 @@ export class Hud {
     const red = isRed(g.day);
     const day = t('hud.day', { n: g.day });
     drawText(s, day, x, y, red ? INK.red : INK.text, 2, INK.dark);
-    if (red) this.icon('redMoon', x + textWidth(day, 2) + 7, y);
+    if (red) drawIcon(this.s, 'redMoon', x + textWidth(day, 2) + 7, y);
     y += 19;
     const clock = clockText(g);
     drawText(s, clock, x, y, INK.clock, 1, INK.dark);
@@ -199,7 +188,7 @@ export class Hud {
     const now = waves.filter(w => w.state > 0).length;
     if (part === Part.Dusk) {
       const left = Math.max(0, Math.ceil((NIGHT_START - g.t) * DT));
-      cx += this.icon('moon', cx, y - 2) + 3;
+      cx += drawIcon(this.s, 'moon', cx, y - 2) + 3;
       drawText(s, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, cx, y, INK.wave, 1, INK.dark);
     } else if (part === Part.Night && now > 0 && !calm) {
       // In the pause between two of them it says so: that is the time for the switch, the planks and a breath.
@@ -210,7 +199,7 @@ export class Hud {
       if (waves[now - 1].state === 1 && Math.floor(v.time * 3) % 2 === 0)
         drawText(s, '!', cx, y, INK.red, 1, INK.dark);
     } else if (g.player.mode === 'sleep') {
-      cx += this.art('next', cx, y) + 3;
+      cx += drawArt(this.s, 'next', cx, y) + 3;
       drawText(s, t('hud.fast'), cx, y, INK.clock, 1, INK.dark);
     } else if (calm) drawText(s, t('hud.quiet'), cx, y, INK.clock, 1, INK.dark);
     y += 12;
@@ -224,7 +213,7 @@ export class Hud {
     const cell = Math.floor(p.y / HEAT.cell) * HEAT.cells + Math.floor(p.x / HEAT.cell);
     const heat = g.heat[cell] ?? 0;
     if (heat >= HEAT.calls * 0.6) {
-      cx += this.art('ear', cx, y - 1) + 2;
+      cx += drawArt(this.s, 'ear', cx, y - 1) + 2;
       // Three waves beside the ear: one is a warning, three is a horde on its way.
       const level = heat >= 90 ? 3 : heat >= HEAT.calls ? 2 : 1;
       for (let k = 0; k < level; k++) {
@@ -239,54 +228,12 @@ export class Hud {
     // It turns red while the number is growing: that is the moment for the switch.
     const grows = isWasted(g);
     if ((share > 0 || grows) && (isNight(g) || partOf(g.t) === Part.Dusk)) {
-      cx += this.icon('bulb', cx, y - 3) + 3;
+      cx += drawIcon(this.s, 'bulb', cx, y - 3) + 3;
       const text = t('hud.glare', { n: share });
       drawText(s, text, cx, y, grows ? INK.wave : INK.text, 1, INK.dark);
       cx += textWidth(text);
     }
     return cx > x;
-  }
-
-  /** Health and breath, and the needs that have become urgent. */
-  private body(v: HudView, below: number): void {
-    const { s } = this;
-    const g = v.sim.s;
-    const { player: p } = g;
-    const { piled } = this;
-    const x = BARS.x + v.inset.left;
-    const from = x + BARS.sign;
-    const w = piled ? 58 : Math.min(BARS.long, this.slots.x - BARS.gap - from);
-    const y = piled ? below + 2 : s.h - 29 - v.inset.bottom;
-    const step = piled ? 9 : 11;
-    this.art('heart', x, y - 1);
-    gauge(s, from, y, w, 5, p.hp / maxHealth(g), INK.hp, INK.hpTop);
-    this.art('bolt', x, y + step - 1);
-    gauge(s, from, y + step, w, 5, p.stamina / maxStamina(g), INK.stamina, INK.staminaTop);
-    const list: { icon?: IconId; art?: ArtId; level: number }[] = [];
-    const need = (icon: IconId, value: number): void => {
-      if (value <= NEEDS.warnAt) list.push({ icon, level: value <= 0 ? 3 : value <= NEEDS.badAt ? 2 : 1 });
-    };
-    need('drop', p.water);
-    need('bread', p.food);
-    need('sleep', p.sleep);
-    if (p.infection >= NEEDS.biteInfection)
-      list.push({ art: 'germ', level: p.infection > 70 ? 3 : p.infection > NEEDS.infectionRunsAt ? 2 : 1 });
-    if (p.bleed > 0) list.push({ art: 'blood', level: 3 });
-    if (isCold(g)) list.push({ icon: 'snow', level: 2 });
-    if (isAfraid(g)) list.push({ art: 'eye', level: 2 });
-    let cx = x;
-    const cy = piled ? y + step + 9 : y - 22;
-    for (const q of list) {
-      const wide = q.icon ? this.icon(q.icon, cx, cy) : this.art(q.art!, cx, cy + 2);
-      // Dots under the picture say how bad it is.
-      for (let k = 0; k < 3; k++) {
-        const color = k < q.level ? (q.level === 1 ? INK.text : INK.red) : INK.line;
-        fill(s, cx + (wide >> 1) - 4 + k * 3, cy + 15, 2, 2, color);
-      }
-      cx += Math.max(12, wide) + 5;
-    }
-    const top = piled || list.length === 0 ? y - 2 : cy - 1;
-    this.bars = [0, top, Math.max(from + w + 2, cx), piled ? cy + (list.length > 0 ? 18 : 0) : s.h];
   }
 
   private quick(v: HudView): void {
@@ -376,8 +323,9 @@ export class Hud {
     const full = cells <= 1 ? INK.red : light.dim ? INK.clock : INK.text;
     for (let k = 0; k < 4; k++) fill(s, x + 1 + k * 4, y + 1, 3, 3, k < cells ? full : INK.empty);
     // Turned down the bulb hangs lower and half in the dark.
-    this.icon('bulb', x - 13, y - 3);
+    drawIcon(this.s, 'bulb', x - 13, y - 3);
     if (light.dim) veil(s, x - 14, y - 4, 12, 13, INK.dark, 128);
+    this.lamp = [x - 14, y - 4, right + 1, y + 9];
   }
 
   /** Behind the wheel the lower right corner is the dashboard. */
@@ -397,7 +345,7 @@ export class Hud {
     const line = (icon: IconId, share: number, k: number): void => {
       const gy = y - 10 - k * 12;
       const b = iconBox(icon);
-      this.icon(icon, right - 46 - b.w, gy + 2 - (b.h >> 1));
+      drawIcon(this.s, icon, right - 46 - b.w, gy + 2 - (b.h >> 1));
       this.mark(right - 46 - b.w, gy + 2 - (b.h >> 1));
       gauge(
         s,
@@ -412,6 +360,21 @@ export class Hud {
     };
     line('fuel', car.fuel / TRUCK.tank, 0);
     line('truck', car.hp / TRUCK.hp, 1);
+  }
+
+  /** Which key uses what is in the hand, over its slot. A weapon needs no word, on glass one touches the slot. */
+  private use(v: HudView): boolean {
+    const { s, slots: q } = this;
+    const { player: p } = v.sim.s;
+    const st = p.slots[p.hot];
+    if (!st || ITEMS[st.id].group === 'weapon') return false;
+    const word = ITEMS[st.id].group === 'thrown' ? 'hud.throw' : verb(v.sim.s, st);
+    if (!word) return false;
+    const text = `${v.key('fire')}: ${t(word)}`;
+    const w = textWidth(text);
+    const x = q.x + p.hot * (q.size + q.gap) + ((q.size - w) >> 1);
+    drawText(s, text, Math.max(NEEDY, Math.min(s.w - w - 4, x)), q.y - KEYS, INK.text, 1, INK.dark);
+    return true;
   }
 
   /** The keys while something is placed. In a narrow display they take the place of the goal and tell where. */

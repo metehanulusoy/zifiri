@@ -3,6 +3,13 @@ import { RING } from '../input/names.ts';
 import { fill, h } from './dom.ts';
 import type { ScreenId, Ui } from './types.ts';
 
+/** The two buttons that leaf through the pages of the game go from tab to tab where a page has some. */
+export function turnTab(page: HTMLElement, by: number): void {
+  const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const at = tabs.findIndex(e => e.getAttribute('aria-selected') === 'true');
+  if (at >= 0) tabs[(at + by + tabs.length) % tabs.length].click();
+}
+
 /**
  * On a pad the pages of the running game have no buttons of their own, one leafs through them. So their names stand
  * below the open one, between the two buttons that do it: to the left what the left button leads to.

@@ -11,6 +11,7 @@ import { middleOf, type Box } from './edges.ts';
 import type { HudView } from './hud.ts';
 import { INK, stick, veil } from './ink.ts';
 import { freeNear, touch } from './places.ts';
+import { nextDoor } from './way.ts';
 
 /** Room the day and the clock need in the upper left corner, and the widest line that is still read at a glance. */
 const CORNER = 84;
@@ -48,12 +49,21 @@ const HIGH = 34;
 const LOW = 12;
 /** The prompt of a thing this close to the goal says more than a star. */
 const NEAR = 24;
+/** On the way through a house only these words do, not those about the drawers beside the door or about shutting it. */
+const OPENS: ReadonlySet<string> = new Set(['act.open', 'act.garage', 'act.force', 'act.locked']);
+/** Whoever is this close to the middle of a doorway is on his way through it. */
+const THROUGH = 12;
 /** Free of the day, the clock and the bars: so far from the sides, or so far down. */
 const BESIDE = 130;
 const BELOW = 78;
 /** From so many seconds before the night on, and this far away, edges.ts already shows the way home. */
 const LATE = 90;
 const AWAY = 420;
+
+interface Point {
+  x: number;
+  y: number;
+}
 
 const room = (caps: readonly string[]): number => caps.reduce((w, c) => w + textWidth(c) + CAP, 0);
 
@@ -90,10 +100,12 @@ function isAround({ sim }: HudView, house: Building | undefined, x: number, y: n
   return !!house && x === (house.x + house.w / 2) * TILE && y === (house.y + house.l / 2) * TILE;
 }
 
-/** Whoever is inside sees the near walls cut down, and a star over a door in one of them comes down as well. */
+/** Whoever is inside sees the near walls and those between the rooms cut down, and a star over a door in one as well. */
 function heightOf({ cam }: HudView, house: Building | undefined, x: number, y: number): number {
   if (!house) return HIGH;
   const { x: tx, y: ty, w, l } = house;
+  const inside = x > tx * TILE && x < (tx + w) * TILE && y > ty * TILE && y < (ty + l) * TILE;
+  if (inside && (x % TILE === 0 || y % TILE === 0)) return LOW;
   const faces =
     (y === ty * TILE && cam.cos < 0) ||
     (y === (ty + l) * TILE && cam.cos > 0) ||
@@ -108,12 +120,16 @@ function highest(s: Surface, v: HudView, x: number, top: number): number {
   return free ? top : Math.max(top, BELOW + v.inset.top);
 }
 
-/** The small star over a goal that is in the picture, or under it when the words are in the way. */
-function mark(s: Surface, v: HudView, x: number, y: number, top: number, taken: Box[]): void {
-  const { cam, sim } = v;
-  const { focus } = sim.s.player;
-  const house = houseAround(v);
-  if (isAround(v, house, x, y) || (focus && Math.hypot(focus.x - x, focus.y - y) < NEAR)) return;
+/** The small star over a goal or a door that is in the picture, or under it when the words are in the way. */
+function mark(
+  s: Surface,
+  v: HudView,
+  { x, y }: Point,
+  house: Building | undefined,
+  top: number,
+  taken: Box[],
+): void {
+  const { cam, prompt } = v;
   // The picture and the display have pixels of their own size.
   const k = s.w / (cam.w - 1);
   const px = Math.round(cam.sx(x, y) * k);
@@ -122,7 +138,6 @@ function mark(s: Surface, v: HudView, x: number, y: number, top: number, taken: 
   const under = Math.max(least, Math.round(cam.sy(x, y) * k) + 6);
   const rows = over < least ? [...MARK].reverse() : MARK;
   let at = over < least ? under : over;
-  const { prompt } = v;
   if (prompt && touch([px - 6, at - 3, px + 7, at + MARK.length + 2], prompt)) {
     // Words say more than a star. It sits on top of them, or leaves the place to them.
     at = Math.floor(prompt[1]) - MARK.length - 3;
@@ -145,17 +160,27 @@ function mark(s: Surface, v: HudView, x: number, y: number, top: number, taken: 
     });
 }
 
-/** Shows where the goal lies: a star at the rim with the way there in metres, or a small one over the place itself. */
+/**
+ * Shows where the goal lies: a star at the rim with the way there in metres, or a small one over the place itself.
+ * Inside a house it hangs over the next door on the way, for a place behind a wall tells nobody how to get there.
+ */
 function pointTo(s: Surface, v: HudView, x: number, y: number, top: number, taken: Box[]): void {
   const { cam, sim } = v;
   const { player: p, base, t: now } = sim.s;
   if (Number.isNaN(x)) return;
-  if (cam.sees(x, y, -12, 0)) {
-    mark(s, v, x, y, top, taken);
+  const house = houseAround(v);
+  const around = isAround(v, house, x, y);
+  const door = around ? null : nextDoor(sim, x, y);
+  if (door && Math.hypot(door.x - p.x, door.y - p.y) < THROUGH) return;
+  const to = door ?? { x, y };
+  if (cam.sees(to.x, to.y, -12, 0)) {
+    const { focus } = p;
+    const named = focus && Math.hypot(focus.x - to.x, focus.y - to.y) < NEAR && (!door || OPENS.has(focus.label));
+    if (!around && !named) mark(s, v, to, house, top, taken);
     return;
   }
-  const wx = x - p.x;
-  const wy = y - p.y;
+  const wx = to.x - p.x;
+  const wy = to.y - p.y;
   const atHome = Math.abs(x - base.x) + Math.abs(y - base.y) < 320;
   const away = Math.hypot(base.x - p.x, base.y - p.y) >= AWAY;
   if (atHome && away && (NIGHT_START - now) * DT <= LATE) return;
@@ -171,7 +196,7 @@ function pointTo(s: Surface, v: HudView, x: number, y: number, top: number, take
   const ax = Math.round(mid.x + dx * k);
   const least = highest(s, v, ax, top);
   const ay = Math.max(least, Math.min(s.h - 64 - v.inset.bottom, Math.round(mid.y + dy * k)));
-  const text = `${Math.round(Math.hypot(wx, wy) / 16)} m`;
+  const text = `${Math.round(Math.hypot(x - p.x, y - p.y) / TILE)} m`;
   const w = textWidth(text);
   const half = Math.max(8, (w + 1) >> 1);
   const at = freeNear([ax - half, ay - 8, ax + half, ay + 18], taken, s.w, s.h);
@@ -182,6 +207,7 @@ function pointTo(s: Surface, v: HudView, x: number, y: number, top: number, take
 
 /** On a small phone lying down buttons of the thumb hang beside the words. For these the corners begin there. */
 function forWords(s: Surface, v: HudView): HudView {
+  if (s.h > s.w) return v;
   const { corner, inset, bow = [] } = v;
   let { w } = corner;
   let { left } = inset;
@@ -197,15 +223,16 @@ function forWords(s: Surface, v: HudView): HudView {
  * The goal of the moment in the middle of the upper rim and, for a few seconds, how to reach it. Tells where that is
  * written, also while words from the page cover the place. Its star looks for a place that is not `taken` and adds it.
  * With large letters an upright phone has more room between the feet of the player and `floor` than above his head.
+ * There the bars reach down to `roof`.
  */
-export function drawGoal(s: Surface, view: HudView, taken: Box[] = [], floor = s.h): Box | null {
+export function drawGoal(s: Surface, view: HudView, taken: Box[] = [], floor = s.h, roof = 0): Box | null {
   const v = forWords(s, view);
   const { mode } = v.sim.s.player;
   if (mode === 'dead' || mode === 'sleep') return null;
   const q = questView(v.sim);
   // A phone standing up has bars and buttons beside the day, so there the goal gets a line of its own below both.
   const below = s.h > s.w;
-  const top = below ? Math.max(BARS + v.inset.top, v.corner.h) + 9 : 12 + v.inset.top;
+  const top = below ? Math.max(BARS + v.inset.top, v.corner.h, roof) + 9 : 12 + v.inset.top;
   // After the first day the goal waits in the notebook, and only its hint is worth the room. The star stays as long as
   // it is light. From dusk on the way home counts.
   const first = q.part === 'first';

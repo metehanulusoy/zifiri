@@ -59,6 +59,7 @@ export const makeNotebook: MakeScreen = (ui, data) => {
   );
 
   const draw = (): void => {
+    pages[tab].live?.();
     const sign = `${tab} ${pages[tab].sign()}`;
     if (sign === shown) return;
     shown = sign;

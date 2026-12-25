@@ -75,7 +75,8 @@ function workAt(s: GameState, v: Vehicle, lx: number, ly: number): { work: Work;
   if (front && v.battery < TRUCK.battery / 4 && v.hasBattery && have(s, v, 'carBattery') > 0)
     return { work: 'battery', units: 1 };
   if (plates > 0 && (front || v.hp <= 0)) return { work: 'weld', units: plates };
-  if (cans === 0) return null;
+  // Without battery and tyre it goes nowhere, and what is in its tank is lost for the generator.
+  if (cans === 0 || !v.hasBattery || !v.hasTyre) return null;
   // As long as it cannot start for want of fuel it asks for some from every side, but only for what it takes to
   // start: the generator needs its share of the cans. Then its doors are doors again, and the cap fills the tank.
   if (isReady(s, v)) return filler ? { work: 'fuel', units: cans } : null;

@@ -2,17 +2,18 @@ import type { ItemId } from '../../data/items.ts';
 import { BUILD, STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import { hasText, t } from '../../i18n/index.ts';
 import { canPay, inBase } from '../../sim/bag.ts';
-import { canDismantle, costOf, nextLevel, refundOf } from '../../sim/build.ts';
+import { canDismantle, costOf, isFresh, nextLevel, refundOf } from '../../sim/build.ts';
 import { benchLevel, distance2 } from '../../sim/economy/places.ts';
 import { canMakeBase } from '../../sim/home.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { Structure } from '../../sim/state.ts';
 import { blueprint, wheelLines } from '../art/machines.ts';
 import { panel, picture } from '../art/panel.ts';
-import { button, fill, h, only } from '../dom.ts';
+import { button, fill, h, only, type ButtonOptions } from '../dom.ts';
 import { percent } from '../format.ts';
 import { caps, closeButton, icon, screen, sign } from '../parts/bits.ts';
 import { costRow, stockSign } from '../parts/costs.ts';
+import { sureButton } from '../parts/sure.ts';
 import type { MakeScreen } from '../types.ts';
 
 const GROUPS: readonly { id: string; kinds: readonly StructureKind[] }[] = [
@@ -183,18 +184,29 @@ export const makeBuild: MakeScreen = ui => {
     drawNear();
   };
 
-  /** What comes back stands on the button itself: a line below it would be the first to slip under the rim. */
+  /**
+   * What comes back stands on the button itself: a line below it would be the first to slip under the rim. It asks
+   * once more, because a wrong touch would cost the only generator. What was put up a moment ago comes back whole.
+   */
   const takeDown = (st: Structure): HTMLButtonElement => {
     const back = Object.entries(refundOf(s, st)).filter(([, n]) => n) as [ItemId, number][];
     const list = back.map(([id, n]) => `${n} ${t('item.' + id)}`).join(', ');
-    return button(
-      [sign('wrench'), t('ui.build.down'), ...back.map(([id, n]) => h('span', 'cost', ` +${n}`, icon(id)))],
-      () => {
-        ui.app.send({ type: 'dismantle', id: st.id });
-        ui.close();
-      },
-      { kind: 'tin', key: 'down', at: { 'aria-label': `${t('ui.build.down')}. ${t('ui.build.back', { list })}` } },
-    );
+    const label = [
+      sign('wrench'),
+      t('ui.build.down'),
+      ...back.map(([id, n]) => h('span', 'cost', ` +${n}`, icon(id))),
+    ];
+    const run = (): void => {
+      ui.app.send({ type: 'dismantle', id: st.id });
+      ui.close();
+    };
+    const o: ButtonOptions = {
+      kind: 'tin',
+      key: 'down',
+      at: { 'aria-label': `${t('ui.build.down')}. ${t('ui.build.back', { list })}` },
+    };
+    if (isFresh(s, st)) return button(label, run, o);
+    return sureButton(ui, label, { text: t('ui.build.sure'), yes: [sign('wrench'), t('ui.build.down')], run }, o);
   };
 
   /** Improving and taking down, for whatever stands next to the player. */

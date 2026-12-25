@@ -8,6 +8,8 @@ export interface Rooms {
   news: Box;
   /** Sounds in words. Null where there is no second room; then they stand behind the news. */
   sounds: Box | null;
+  /** On a phone lying down the room of the news goes on to the right of the player, down to his feet. Null if narrow. */
+  beside: Box | null;
   /** The words stand at the lower end of their room and grow upwards. */
   up: boolean;
   /** The plate of the goal, as long as there is something to write on it. */
@@ -76,7 +78,7 @@ export function roomsFor(
   below: number,
   slots: number,
   rounds: { x: number; y: number },
-): Pick<Rooms, 'news' | 'sounds' | 'up'> {
+): Pick<Rooms, 'news' | 'sounds' | 'beside' | 'up'> {
   const k = h / cam.h;
   const left = inset.left + GAP;
   const right = w - inset.right - GAP;
@@ -89,17 +91,19 @@ export function roomsFor(
     const beside: Box = [left, feet, rounds.x - GAP, strip];
     const over: Box = [left, feet, right, Math.min(rounds.y - GAP, strip)];
     const news = area(beside) > area(over) ? beside : over;
-    return { news, sounds: [left, news[3], beside[2], slots - GAP], up: true };
+    return { news, sounds: [left, news[3], beside[2], slots - GAP], beside: null, up: true };
   }
   if (glass) {
     // Between the clock and the small buttons, down to the head of the player or to the dashboard.
-    const end = Math.min(head, rounds.y - GAP);
-    const news = besideThumb([inset.left + LEFT.clock, inset.top + GAP, w - corner.w - GAP, end], bow);
-    return { news, sounds: null, up: false };
+    const room = (x: number, end: number): Box =>
+      besideThumb([x, inset.top + GAP, w - corner.w - GAP, Math.min(end, rounds.y - GAP)], bow);
+    const right = room(w / 2 + (cam.offX + PLAYER.wide) * k + GAP, feet);
+    const beside = right[2] - right[0] < NARROW ? null : right;
+    return { news: room(inset.left + LEFT.clock, head), beside, sounds: null, up: false };
   }
   const news: Box = [left, below, w / 2 + (cam.offX - PLAYER.lean - PLAYER.wide) * k, h - inset.bottom - NEEDS];
   const sounds: Box = [inset.left + LEFT.bars, feet, w - inset.right - ROUNDS, slots - GAP];
-  return { news, sounds: sounds[2] - sounds[0] < NARROW ? null : sounds, up: true };
+  return { news, sounds: sounds[2] - sounds[0] < NARROW ? null : sounds, beside: null, up: true };
 }
 
 /** Do two boxes lie on each other? */

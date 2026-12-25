@@ -78,14 +78,13 @@ export function nearest(rects: readonly Rect[], from: Rect): number {
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
 
+const seen = (e: HTMLElement): boolean =>
+  e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+
 /** Everything in `root` that can take the focus and is really on the page. */
 export function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    e =>
-      e.getClientRects().length > 0 &&
-      getComputedStyle(e).visibility !== 'hidden' &&
-      !e.closest('[inert]') &&
-      (e.dataset.pan === undefined || overflows(e)),
+    e => seen(e) && !e.closest('[inert]') && (e.dataset.pan === undefined || overflows(e)),
   );
 }
 
@@ -99,6 +98,18 @@ function pan(e: HTMLElement, dx: number, dy: number): boolean {
   return Math.abs(e.scrollLeft - x) + Math.abs(e.scrollTop - y) > 0.5;
 }
 
+/** Pulls along what the focus lies in, or else the first page that is longer than its window. */
+export function pullPage(root: HTMLElement, dx: number, dy: number): void {
+  const long = [...root.querySelectorAll<HTMLElement>('[data-pan], [data-scroll]')].filter(
+    e => seen(e) && overflows(e),
+  );
+  const here = long.find(e => e.contains(document.activeElement));
+  const e = here ?? long[0];
+  if (!e) return;
+  e.scrollLeft += dx;
+  e.scrollTop += dy;
+}
+
 export function rectOf(e: HTMLElement): Rect {
   const r = e.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
@@ -110,7 +121,6 @@ export function focusOn(e: HTMLElement | null | undefined): void {
   e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-const seen = (e: HTMLElement): boolean => e.getClientRects().length > 0;
 const alive = (e: HTMLElement): boolean =>
   seen(e) && !(e as HTMLButtonElement).disabled && e.closest('[inert]') === null;
 /** On a phone the focus must not raise the keyboard by itself. */

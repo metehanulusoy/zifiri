@@ -1,7 +1,7 @@
 import { CORNER, FIGHT, FINGER, type ButtonId, type Rect, type TouchLayout } from './layout.ts';
 import { angleBetween, clamp, length } from './math.ts';
 import { Stick } from './stick.ts';
-import { HOLD_MS, STICK, TAP, TWIST } from './tuning.ts';
+import { ABOVE, HOLD_MS, STICK, TAP, TWIST } from './tuning.ts';
 
 export interface TouchListener {
   pressButton(id: ButtonId): void;
@@ -146,21 +146,26 @@ export class Touch {
     const f = this.find(id);
     if (!f) return;
     const { role, button, x, y } = f;
-    const short = !lost && now - f.t0 < TAP.ms && f.slip < TAP.slip;
+    const still = !lost && f.slip < TAP.slip;
+    const short = still && now - f.t0 < TAP.ms;
+    let rested = still && !short && now - f.t0 < TAP.rest;
     if (role === 'aim' && !short) {
       const { x: dx, y: dy } = this.aim;
-      if (this.aim.lift() && !lost) this.to.flick(dx, dy);
+      if (this.aim.lift() && !lost) {
+        this.to.flick(dx, dy);
+        rested = false;
+      }
     }
     if (button && button === this.two && !lost) this.to.twoWay(button, false);
     this.drop(f);
-    if (!short || role === 'button' || role === 'spent' || role === 'twist') return;
-    if (this.to.tapped(x, y)) return;
+    if (!(short || rested) || role === 'button' || role === 'spent' || role === 'twist') return;
+    if (short && this.to.tapped(x, y)) return;
     // The thumb that walks comes down again and again. It strikes on the picture above its strip; lying
     // down it has to touch somebody, and near its resting place it never does.
     const { portrait, shape, band, move, radius } = this.layout;
-    if (role !== 'move') this.to.strikeAt(x, y, false);
+    if (role !== 'move') this.to.strikeAt(x, y, rested);
     else if (portrait ? y < shape.h - band : length(x - move.x, y - move.y) > radius * 1.5)
-      this.to.strikeAt(x, y, !portrait);
+      this.to.strikeAt(x, y, rested || !portrait);
   }
 
   /** Time passes for the rings and for the buttons with two meanings. */
@@ -222,7 +227,9 @@ export class Touch {
       if (g === f || (g.role !== 'idle' && g.role !== 'move' && g.role !== 'aim')) continue;
       if (now - g.t0 > TWIST.together || g.slip > TAP.slip || g.y > floor) continue;
       // Thumbs that take both sticks at once are farther apart than two fingers of one hand.
-      if (length(f.x - g.x, f.y - g.y) > shape.w * (portrait ? 0.9 : 0.4)) continue;
+      const apart = length(f.x - g.x, f.y - g.y) / shape.w;
+      const low = portrait && Math.min(f.y, g.y) > floor - ABOVE;
+      if (apart > (low ? 0.5 : portrait ? 0.9 : 0.4)) continue;
       if (g.role === 'move') this.move.lift();
       else if (g.role === 'aim') this.aim.lift();
       f.role = g.role = 'twist';

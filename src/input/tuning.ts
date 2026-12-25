@@ -48,8 +48,11 @@ export const STICK = {
   edge: 20,
 } as const;
 
-/** A touch this short and this still is a tap. */
-export const TAP = { ms: 200, slip: 12 } as const;
+/** A touch this short and this still is a tap. One that rests longer only means somebody who stands under it. */
+export const TAP = { ms: 200, slip: 12, rest: 800 } as const;
+
+/** Standing up, thumbs on their way to both sticks come down so far above their strip at most, CSS pixels. */
+export const ABOVE = 90;
 
 /** Two fingers that land together and turn like a key. Angles in radians. */
 export const TWIST = { together: 250, first: 0.42, next: 0.7 } as const;

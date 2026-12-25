@@ -27,6 +27,8 @@ export interface Task {
   each: boolean;
   /** Multiplies the budget of the whole story, for finding the right size. */
   scale: number;
+  /** Most zombies at once: 300 on a computer, 120 on a phone. */
+  crowd?: number;
 }
 
 export interface NightResult {
@@ -93,7 +95,8 @@ function openInside(sim: Sim): void {
 
 /** The base as it stands on that evening, with the bot inside. */
 export function openNight(task: Task, day: number): { sim: Sim; bot: Bot } {
-  const s = createState({ seed: task.seed * 131 + day, mode: 'story', difficulty: task.difficulty, day });
+  const { difficulty, crowd: cap } = task;
+  const s = createState({ seed: task.seed * 131 + day, mode: 'story', difficulty, day, cap });
   const sim = openSim(s, freshTown(task.seed), NIGHT_SYSTEMS, true);
   // The town has filled up as in any other game. From here on only the horde is counted.
   s.custom.count = task.scale;

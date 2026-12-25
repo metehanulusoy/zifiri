@@ -9,6 +9,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZFlag, ZState } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
+import { zombies } from '../../src/sim/zombies.ts';
 import { TILE } from '../../src/world/grid.ts';
 import { HOUSE, order, run, testSim } from '../helpers.ts';
 
@@ -54,6 +55,24 @@ describe('the horde that killed the player', () => {
     const asleep = all.filter(i => z.state[i] === ZState.Sleep).length;
     expect(asleep).toBeGreaterThan(8);
     expect(asleep).toBeLessThan(24);
+  });
+
+  it('takes his own old body along, with the bag, and lets him come round', () => {
+    for (const t of [DAY.dawn + 1000, NIGHT_START + 600]) {
+      const sim = overrun(t, 0);
+      const { zombies: z, player: p, relics } = sim.s;
+      const { zombie } = relics[0];
+      expect(z.alive[zombie]).toBe(1);
+      expect(z.flags[zombie]).toBe(ZFlag.Old);
+      expect(z.state[zombie]).toBe(ZState.Wander);
+      const d = Math.hypot(z.x[zombie] - p.x, z.y[zombie] - p.y);
+      expect(d).toBeGreaterThan(WAKE.clear - 30);
+      expect(d).toBeLessThan(WAKE.yard + 60);
+      // Somebody who only looks around for a while is not struck down a second time.
+      run(sim, 15 * 60, {}, [...ONLY, zombies]);
+      expect(p.mode).toBe('free');
+      expect(p.hp).toBe(WAKE.hp);
+    }
   });
 
   it('goes home at dawn like after any other night', () => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NIGHT_CANS, QUEST_IDS, type QuestId } from '../../src/data/quests.ts';
+import { LESSON_IDS } from '../../src/data/lessons.ts';
+import { NIGHT_CANS, QUEST_IDS, STEP, type QuestId } from '../../src/data/quests.ts';
 import { t } from '../../src/i18n/index.ts';
 import { makeStack } from '../../src/sim/bag.ts';
 import { clock } from '../../src/sim/clock.ts';
@@ -11,6 +12,8 @@ import { quest } from '../../src/sim/quest.ts';
 import { rim } from '../../src/sim/quest/evening.ts';
 import { currentQuest, eveningOf, otherGoals, questView } from '../../src/sim/quest/view.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { spawnZombie } from '../../src/sim/spawn.ts';
+import { ZState } from '../../src/sim/state.ts';
 import { dayLength, NIGHT_START } from '../../src/sim/time.ts';
 import { vehicle } from '../../src/sim/vehicle.ts';
 import { waves } from '../../src/sim/waves.ts';
@@ -30,6 +33,7 @@ function afternoon(): Sim {
   sim.s.story.quest = NIGHT;
   sim.s.story.seen.push('tip.bench', 'tip.engine');
   sim.s.t = 350 * 60;
+  sim.s.player.slots[9] = makeStack('cloth', 2);
   return sim;
 }
 
@@ -76,6 +80,52 @@ describe('the first evening', () => {
     // Whoever tears his work down again has it on the list again.
     s.player.slots[2] = null;
     expect(open(sim)).toEqual(['bandage']);
+  });
+
+  it('says where cloth is found as long as there is none, and hangs no star over the bed for that', () => {
+    const sim = afternoon();
+    const { s } = sim;
+    place(sim, 'barricade', HOUSE.x + 3, HOUSE.y + HOUSE.l);
+    place(sim, 'barricade', HOUSE.x + 2, HOUSE.y);
+    s.player.slots[9] = null;
+    const now = questView(sim);
+    expect(now).toMatchObject({ tip: 'tip.cloth', action: '', have: 2 });
+    expect([now.x, now.y]).toEqual([NaN, NaN]);
+    s.player.slots[9] = makeStack('cloth', 2);
+    expect(questView(sim)).toMatchObject({ tip: 'tip.bandage', action: 'bag', x: NaN });
+  });
+
+  it('lets the words go to rest, for somebody who is on his way has to see what comes from the north', () => {
+    const sim = afternoon();
+    const { s } = sim;
+    s.t = 200 * 60;
+    // Nothing else is told meanwhile.
+    s.story.seen.push(...LESSON_IDS.map(id => 'tip.' + id));
+    const go = (seconds: number, vx: number): string => {
+      s.player.vx = vx;
+      run(sim, seconds * 60, {}, SYSTEMS);
+      return questView(sim).tip;
+    };
+    expect(go(STEP.shows - 1, 60)).toBe('tip.wood');
+    expect(go(2, 60)).toBe('');
+    expect(go(60, 60), 'it does not come back by itself').toBe('');
+    // The goal stays, with its count and its star.
+    expect(questView(sim)).toMatchObject({ key: 'quest.night.day', have: 0, need: 3 });
+    // Whoever stands there and wonders is told once more, and goes on.
+    expect(go(1, 0)).toBe('');
+    expect(go(STEP.idle, 0)).toBe('tip.wood');
+    expect(go(30, 0), 'as long as he stands').toBe('tip.wood');
+    expect(go(1, 60)).toBe('tip.wood');
+    expect(go(STEP.leaves, 60)).toBe('');
+    // Not while somebody is after him.
+    const i = spawnZombie(sim, s.player.x + 60, s.player.y, 'walker', ZState.Chase);
+    s.zombies.prey[i] = 0;
+    expect(go(STEP.idle + 5, 0)).toBe('');
+    s.zombies.alive[i] = 0;
+    // Another job is news.
+    for (const key of rim(sim.world.buildings[0])) setEdgeKind(sim, key, Edge.Wall);
+    expect(go(1, 60)).toBe('tip.bandage');
+    expect(go(STEP.shows, 60)).toBe('');
   });
 
   it('asks for fuel until it lasts to the morning, whether the engine runs or not', () => {

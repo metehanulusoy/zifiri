@@ -8,6 +8,7 @@
   max-height: calc(236 * var(--px) * var(--g));
 }
 .bench {
+  --focus: var(--ink);
   padding: 0 var(--5) calc(17 * var(--px)) var(--6);
 }
 .side-head {
@@ -43,6 +44,12 @@
   margin-bottom: var(--2);
   text-align: left;
   --off: var(--umber);
+}
+/* The list cuts off what lies outside a ticket, and the next one would cover it: the frame stands on the paper. */
+.zui .ticket:focus-visible,
+.zui.by-keys .ticket:focus {
+  outline-color: var(--ink);
+  outline-offset: calc(-3 * var(--px));
 }
 .ticket:not(.ready) {
   --bg: var(--sand);

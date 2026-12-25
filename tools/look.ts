@@ -16,6 +16,7 @@ import type { Sim } from '../src/sim/sim.ts';
 import { Hud } from '../src/render/hud/hud.ts';
 import { Stage, Stock, type StageView } from '../src/render/stage.ts';
 import { generateTown } from '../src/world/town.ts';
+import { keyName } from './lib/keys.ts';
 import { flatten } from './lib/photo.ts';
 import { savePng } from './lib/png.ts';
 
@@ -96,7 +97,7 @@ function picture(q: Map<string, string>): Uint32Array {
       time: 1,
       placing: false,
       bright: 0,
-      key: a => (a === 'interact' ? 'E' : a),
+      key: keyName,
     });
   }
   return flatten(stage, hud);

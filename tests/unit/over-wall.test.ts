@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WeaponId } from '../../src/data/weapons.ts';
+import { makeStack } from '../../src/sim/bag.ts';
+import { combat } from '../../src/sim/combat.ts';
+import { edgeKind } from '../../src/sim/gridmap.ts';
 import { Btn, idleInput } from '../../src/sim/input.ts';
 import { strikes } from '../../src/sim/reach.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -10,6 +13,21 @@ import { HOUSE, place, run, testSim, testWorld } from '../helpers.ts';
 /** Middle of a hole in the south wall of the test house. */
 const X = 105.5 * TILE;
 const LINE = 106 * TILE;
+const KEY = 106 * MAP + 105;
+
+/** Before the hole, looking out. */
+function stand({ s }: Sim): void {
+  Object.assign(s.player, {
+    x: X,
+    y: LINE - 12,
+    px: X,
+    py: LINE - 12,
+    vx: 0,
+    vy: 0,
+    angle: Math.PI / 2,
+    mode: 'free',
+  });
+}
 
 function house(kind: number = Edge.DoorBroken): Sim {
   const w = testWorld();
@@ -57,6 +75,56 @@ describe('a blow over a wall of one’s own', () => {
     const shut = house(Edge.Door);
     place(shut, 'barricade', 105, 106);
     expect(hits(shut, [X, LINE - 8], [X, LINE + 8])).toBe(false);
+  });
+
+  it('is kept in by a shut door behind the boards, is told so, and gets out once that door is open', () => {
+    for (const id of ['crowbar', 'pistol'] as const) {
+      const sim = house(Edge.Door);
+      const { s } = sim;
+      place(sim, 'barricade', 105, 106);
+      const said = (): number => s.news.filter(n => n.key === 'say.shut').length;
+      const blow = (): boolean => {
+        const [i, p] = [spawnZombie(sim, X, LINE + 9, 'walker'), s.player];
+        s.zombies.hp[i] = 500;
+        p.slots.fill(null);
+        p.slots[0] = id === 'pistol' ? { ...makeStack(id), mag: 12 } : makeStack(id);
+        stand(sim);
+        Object.assign(p, { hot: 0, cool: 0, swing: 1, stamina: 100 });
+        run(sim, 20, { ay: 40, buttons: Btn.Fire }, [combat]);
+        s.zombies.alive[i] = 0;
+        return s.zombies.hp[i] < 500;
+      };
+      expect(blow(), id).toBe(false);
+      expect(blow(), id).toBe(false);
+      expect(said(), id).toBe(1);
+      // The door may be opened with the boards still there, and he cannot climb through it before.
+      stand(sim);
+      run(sim, 8, { ay: 40 });
+      expect(s.player.focus).toMatchObject({ kind: 'door', label: 'act.open' });
+      run(sim, 1, { ay: 40, buttons: Btn.Interact });
+      run(sim, 8, { ay: 40 });
+      expect(edgeKind(sim.world, KEY)).toBe(Edge.DoorOpen);
+      expect(s.structures.some(st => st?.kind === 'barricade')).toBe(true);
+      expect(blow(), id).toBe(true);
+      expect(said(), id).toBe(1);
+      expect(s.player.focus?.label, 'with the boards in it nobody can shut it, but climb over them').toBe(
+        'act.climb',
+      );
+    }
+  });
+
+  it('breaks the pane behind the boards first', () => {
+    const sim = house(Edge.Window);
+    place(sim, 'barricade', 105, 106);
+    const { player: p } = sim.s;
+    p.slots.fill(null);
+    p.slots[0] = makeStack('crowbar');
+    p.hot = 0;
+    stand(sim);
+    run(sim, 8, { ay: 40 });
+    expect(p.focus?.label, 'nobody climbs through glass').toBe('act.smash');
+    run(sim, 120, { ay: 40, buttons: Btn.Fire }, [combat]);
+    expect(edgeKind(sim.world, KEY)).toBe(Edge.WindowBroken);
   });
 
   it('gets round a corner from both ends or from neither', () => {

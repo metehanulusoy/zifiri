@@ -18,6 +18,7 @@ const HELP = `Plays the nights of the story without drawing them and counts who 
   --from        first night to play (1)
   --each        every night on its own, not only up to the first death
   --scale       multiplies the budget of every night (1)
+  --crowd       most zombies at once, 120 on a phone (300)
   --workers     processor cores to use`;
 
 const { values: v } = parseArgs({
@@ -30,6 +31,7 @@ const { values: v } = parseArgs({
     from: { type: 'string', default: '1' },
     each: { type: 'boolean', default: false },
     scale: { type: 'string', default: '1' },
+    crowd: { type: 'string', default: '300' },
     workers: { type: 'string', default: String(availableParallelism()) },
     help: { type: 'boolean', default: false },
   },
@@ -39,9 +41,18 @@ if (v.help) {
   process.exit(0);
 }
 
-const from = Number(v.from);
-const days = Number(v.days) - from + 1;
-const runs = Number(v.runs);
+function number(name: 'from' | 'days' | 'runs' | 'scale' | 'crowd' | 'workers'): number {
+  const n = Number(v[name]);
+  if (n > 0) return n;
+  console.error(`--${name} takes one number above 0, not "${v[name]}".\n\n${HELP}`);
+  process.exit(1);
+}
+
+const from = number('from');
+const days = number('days') - from + 1;
+const runs = number('runs');
+const scale = number('scale');
+const crowd = number('crowd');
 
 /** In the order of By. */
 const KILLERS = ['player', 'guard', 'turret', 'wire', 'fire', 'blast'];
@@ -59,12 +70,13 @@ const tasks: Task[] = lines.flatMap(({ level, habit }) =>
     level: level as Level,
     habit: habit as LightHabit,
     each: v.each,
-    scale: Number(v.scale),
+    scale,
+    crowd,
   })),
 );
 
 const started = performance.now();
-const results = await playAll(tasks, Number(v.workers));
+const results = await playAll(tasks, number('workers'));
 console.log(
   `${runs} games of ${days} nights, ${v.difficulty}, budget x${v.scale}${v.each ? ', every night on its own' : ''}`,
 );

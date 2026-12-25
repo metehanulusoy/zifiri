@@ -62,13 +62,13 @@ export class Edges {
     this.blows(s, v.cam);
   }
 
-  /** The signs come last: they look for a place that is not `taken`. */
-  draw(s: Surface, v: HudView, taken: readonly Box[]): void {
+  /** The signs come last: they look for a place that is not `taken`. Nobody can be seen under the boxes in `over`. */
+  draw(s: Surface, v: HudView, taken: readonly Box[], over: readonly Box[] = []): void {
     const { sim, cam } = v;
     if (isAway(v)) return;
     this.taken = [...taken];
     this.waves(s, v);
-    this.hunters(s, sim, cam);
+    this.hunters(s, sim, cam, over);
     this.home(s, sim, cam);
   }
 
@@ -94,8 +94,12 @@ export class Edges {
     return { x: dx / d, y: dy / d };
   }
 
-  private hunters(s: Surface, sim: Sim, cam: Camera): void {
+  private hunters(s: Surface, sim: Sim, cam: Camera, over: readonly Box[]): void {
     const { player: p, zombies: z } = sim.s;
+    // Whoever stands under the goal or a button is as good as out of the picture.
+    const dot = s.h / cam.h;
+    const covered = (x: number, y: number): boolean =>
+      over.some(([x0, y0, x1, y1]) => x * dot > x0 && x * dot < x1 && y * dot > y0 && y * dot < y1);
     for (const g of this.groups) {
       g.n = g.x = g.y = 0;
       g.sure = false;
@@ -107,7 +111,9 @@ export class Edges {
       if (!sure && state !== ZState.Investigate) continue;
       const dx = z.x[i] - p.x;
       const dy = z.y[i] - p.y;
-      if (dx * dx + dy * dy > NEAR * NEAR || cam.sees(z.x[i], z.y[i], -4, -14)) continue;
+      if (dx * dx + dy * dy > NEAR * NEAR) continue;
+      if (cam.sees(z.x[i], z.y[i], -4, -14) && !covered(cam.sx(z.x[i], z.y[i]), cam.sy(z.x[i], z.y[i], 10)))
+        continue;
       const d = this.direction(cam, dx, dy);
       const g = this.groups[(Math.round(Math.atan2(d.y, d.x) / (Math.PI / 8)) + 16) % 16];
       g.n++;

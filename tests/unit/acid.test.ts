@@ -46,6 +46,16 @@ describe('the acid of a spitter', () => {
     expect(stranger.hp).toBe(hp);
   });
 
+  it('tells the player why his health runs down, once and not at every bite', () => {
+    const sim = start(meadow(), ACID);
+    const { player: p, news } = sim.s;
+    p.x = p.y = at(20);
+    gob(sim, p.x, p.y);
+    tick(sim, 90, ACID);
+    expect(p.hp).toBeLessThan(100 - ZOMBIES.spitter.damage);
+    expect(news.filter(n => n.key === 'say.acid')).toHaveLength(1);
+  });
+
   it('drives a guard from the window until it has dried up', () => {
     const sim = start(meadow(), ACID);
     const { s } = sim;

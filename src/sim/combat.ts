@@ -5,7 +5,7 @@ import { SKILLS } from '../data/skills.ts';
 import { AIM, FISTS, LEAN, SHOVE, WEAPON_IDS, WEAPONS, type MeleeDef, type WeaponId } from '../data/weapons.ts';
 import { ZOMBIES, ZOMBIE_KINDS } from '../data/zombies.ts';
 import { castRay, rayHit } from '../world/cast.ts';
-import { EDGE_BLOCKS, EDGE_HP } from '../world/grid.ts';
+import { EDGE_BLOCKS, EDGE_HP, EDGE_IS_GLASS } from '../world/grid.ts';
 import { heldWeapon, wear } from './arms.ts';
 import { hasSkill } from './bag.ts';
 import { Ev, HitKind } from './bus.ts';
@@ -16,7 +16,7 @@ import { By, hurtEdge, hurtZombie } from './hurt.ts';
 import { Btn } from './input.ts';
 import { From, makeNoise } from './noise.ts';
 import { spend } from './player.ts';
-import { noWall, overWall, strikes } from './reach.ts';
+import { keptIn, noWall, overWall, strikes } from './reach.ts';
 import { sayRarely } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import { ZState, type Stack } from './state.ts';
@@ -28,8 +28,8 @@ const LANDS = 0.3;
 
 const found: number[] = [];
 
-/** Zombies in front of the player within reach, the nearest first. */
-function inFront(sim: Sim, reach: number, arc: number): readonly number[] {
+/** Zombies in front of the player within reach, the nearest first; with `all` also those behind a wall. */
+function inFront(sim: Sim, reach: number, arc: number, all = false): readonly number[] {
   const { player: p, zombies: z } = sim.s;
   const fx = dcos(p.angle);
   const fy = dsin(p.angle);
@@ -44,7 +44,7 @@ function inFront(sim: Sim, reach: number, arc: number): readonly number[] {
     const d = Math.sqrt(d2);
     if (d > 9 && dx * fx + dy * fy < arc * d) continue;
     if (d > r && !overWall(sim, p.x, p.y, z.x[i], z.y[i])) continue;
-    if (strikes(sim, p.x, p.y, z.x[i], z.y[i])) found.push(i);
+    if (all || strikes(sim, p.x, p.y, z.x[i], z.y[i])) found.push(i);
   }
   const far = (i: number): number => (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
   return found.sort((a, b) => far(a) - far(b));
@@ -102,8 +102,11 @@ function land(sim: Sim, def: MeleeDef, stack: Stack | null): void {
   const fy = dsin(p.angle);
   const d = castRay(sim.world, p.x, p.y, fx, fy, def.reach, EDGE_BLOCKS);
   const key = rayHit.edge;
-  if (key < 0 || sim.grid.edge[key] !== 0) {
+  // Boards take no blow of their builder. A pane behind them does, for it stands between him and the horde.
+  if (key < 0 || (sim.grid.edge[key] !== 0 && EDGE_IS_GLASS[edgeKind(sim.world, key)] === 0)) {
     if (fallsShort(sim, def)) sayRarely(sim, 'say.short');
+    else if (keptIn(sim, key) && inFront(sim, def.reach + SHORT, def.arc, true).length > 0)
+      sayRarely(sim, 'say.shut');
     makeNoise(sim, p.x, p.y, NOISE.miss, From.Step);
     return;
   }

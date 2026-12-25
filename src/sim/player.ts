@@ -250,7 +250,8 @@ export const player: System = {
       }
       default:
         aim(sim);
-        if (p.mode === 'free' && startRoll(sim)) return;
+        // Whoever has to get away drops what his hands are at, and nothing of it is used up.
+        if (startRoll(sim)) return;
         walk(sim);
         move(sim);
         if (!p.running) breathe(sim);

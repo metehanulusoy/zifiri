@@ -112,7 +112,8 @@ export class Behind {
     }
     if (list.length === 0) return;
     const { C } = f;
-    if (this.over.length !== C.length) {
+    // A screen that was turned has as many pixels as before, but not as many rows.
+    if (this.over.length !== C.length || this.from.length !== f.h) {
       this.over = new Uint32Array(C.length);
       this.from = new Int32Array(f.h).fill(f.w);
       this.to = new Int32Array(f.h);

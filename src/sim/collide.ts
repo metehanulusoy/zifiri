@@ -1,6 +1,6 @@
 import { STRUCTURES } from '../data/structures.ts';
-import { MAP, SIZE, SUB, SUBS, TILE, WALL_T } from '../world/grid.ts';
-import { edgeStops, solidStops, TILES, type WhoId } from './gridmap.ts';
+import { EDGE_IS_DOOR, MAP, SIZE, SUB, SUBS, TILE, WALL_T } from '../world/grid.ts';
+import { edgeBetween, edgeKind, edgeStops, solidStops, TILES, type WhoId } from './gridmap.ts';
 import type { Sim } from './sim.ts';
 
 const HALF = WALL_T / 2;
@@ -186,9 +186,16 @@ function feel(
   }
 }
 
+/** Does the step from the tile at (x, y) towards (ax, ay) lead through the frame of a door? */
+function isDoorway(sim: Sim, x: number, y: number, ax: number, ay: number): boolean {
+  const tile = Math.floor(y / TILE) * MAP + Math.floor(x / TILE);
+  return EDGE_IS_DOOR[edgeKind(sim.world, edgeBetween(tile, tile + ay * MAP + ax))] === 1;
+}
+
 /**
  * Somebody at (x, y) pushes towards (wx, wy) against the edge of an opening, a post or a corner. Returns the way round
- * it across the axis he pushes along most, in pixels with their sign, or 0 when it takes more than a small step.
+ * it across the axis he pushes along most, in pixels with their sign, or 0 when it takes more than a small step. An
+ * open door draws him from further off: whoever pushes against the wall right beside it means the door.
  */
 export function wayRound(sim: Sim, x: number, y: number, wx: number, wy: number, r: number, who: WhoId): number {
   const level = Math.abs(wx) > Math.abs(wy);
@@ -202,8 +209,10 @@ export function wayRound(sim: Sim, x: number, y: number, wx: number, wy: number,
   feel(sim, x, y, -sx, -sy, ax, ay, r, who);
   const back = side.open;
   // Against his push only when that is nearly straight, for a hair's breadth, or out of a niche that would hold him.
-  const may =
-    Math.abs(across) <= SLANT * Math.abs(ahead) || (back > 0 && back <= 2) || (end > 0 && end + back <= NICHE);
+  const straight = Math.abs(across) <= SLANT * Math.abs(ahead);
+  const may = straight || (back > 0 && back <= 2) || (end > 0 && end + back <= NICHE);
   const way = back > 0 && may && (open === 0 || back < open) ? -back : open;
-  return Math.abs(way) <= LEAD || (open > 0 && back > 0 && open + back <= POST) ? way * by : 0;
+  const near = Math.abs(way) <= LEAD || (open > 0 && back > 0 && open + back <= POST);
+  const door = (way > 0 || (way < 0 && straight)) && isDoorway(sim, x + sx * way, y + sy * way, ax, ay);
+  return near || door ? way * by : 0;
 }

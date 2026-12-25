@@ -201,7 +201,14 @@ export const makeMap: MakeScreen = ui => {
     view.scrollLeft = (MARGIN + mx * z) * k - view.clientWidth / 2;
     view.scrollTop = (MARGIN + my * z) * k - view.clientHeight / 2;
   };
-  const closer = button('+', () => zoom(2), {
+  let told = false;
+  const nearer = (): void => {
+    zoom(2);
+    if (ui.input.device !== 'pad' || told) return;
+    told = true;
+    ui.say('ui.map.pull');
+  };
+  const closer = button('+', nearer, {
     kind: 'paper',
     class: 'x',
     key: 'in',

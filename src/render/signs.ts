@@ -16,6 +16,7 @@ import type { Effects, Pop } from './fx/react.ts';
 import type { Box } from './hud/edges.ts';
 import { blend, INK, veil } from './hud/ink.ts';
 import { Perch, touch } from './hud/places.ts';
+import { threshold } from './threshold.ts';
 
 const TONES: Record<Pop['tone'], number> = { good: INK.good, bad: INK.red, plain: INK.text, gold: INK.gold };
 const BLACK = INK.dark;
@@ -116,25 +117,31 @@ export class Signs {
     }
   }
 
-  /** Where a gob of acid will come down: a ring on the ground, and a second one that closes in on it. */
+  /**
+   * Where a gob of acid will come down: a ring on the ground, and a second one that closes in on it. The first stays
+   * as long as the puddle burns: behind one's own wall nothing else of it can be seen.
+   */
   private landings(sim: Sim, cam: Camera, out: Surface): void {
+    for (const q of sim.s.patches)
+      if (q.kind === 'acid') this.hoop(cam, out, q.x, q.y, q.radius, 230 * Math.min(1, q.t));
     for (const q of sim.s.shots) {
       if (q.kind !== 'acid') continue;
       const left = (q.vz + Math.sqrt(Math.max(0, q.vz * q.vz + 2 * GRAVITY * q.z))) / GRAVITY;
       const x = q.x + q.vx * left;
       const y = q.y + q.vy * left;
-      for (const [r, a] of [
-        [SPECIAL.acidRadius, 230],
-        [SPECIAL.acidRadius + Math.min(1, left) * 22, 130],
-      ])
-        for (let k = 0; k < 40; k++) {
-          if (k % 5 > 2) continue;
-          const w = (k / 40) * Math.PI * 2;
-          const px = cam.sx(x + Math.cos(w) * r, y + Math.sin(w) * r);
-          const py = cam.sy(x + Math.cos(w) * r, y + Math.sin(w) * r);
-          this.spot(out, px, py, INK.acid, a);
-          this.spot(out, px + 1, py, INK.acid, a);
-        }
+      this.hoop(cam, out, x, y, SPECIAL.acidRadius, 230);
+      this.hoop(cam, out, x, y, SPECIAL.acidRadius + Math.min(1, left) * 22, 130);
+    }
+  }
+
+  private hoop(cam: Camera, out: Surface, x: number, y: number, r: number, a: number): void {
+    for (let k = 0; k < 40; k++) {
+      if (k % 5 > 2) continue;
+      const w = (k / 40) * Math.PI * 2;
+      const px = cam.sx(x + Math.cos(w) * r, y + Math.sin(w) * r);
+      const py = cam.sy(x + Math.cos(w) * r, y + Math.sin(w) * r);
+      this.spot(out, px, py, INK.acid, a);
+      this.spot(out, px + 1, py, INK.acid, a);
     }
   }
 
@@ -300,6 +307,7 @@ export class Signs {
     const { key } = v;
     // The keys belong to an open page.
     if (!f || p.mode !== 'free' || v.covered) return;
+    threshold(sim, cam, out);
     const label = t(f.label, { arg: f.arg });
     const can = !REASONS.has(f.label);
     const capOf = (k: number): number => (can && key !== '' ? textWidth(key, k) + 6 * k : 0);

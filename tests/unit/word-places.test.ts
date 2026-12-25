@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BAG } from '../../src/data/items.ts';
+import { SPECIAL } from '../../src/data/zombies.ts';
 import { setLang, t } from '../../src/i18n/index.ts';
 import { touchLayout } from '../../src/input/layout.ts';
 import { Camera } from '../../src/render/camera.ts';
@@ -97,8 +98,8 @@ describe('the room for words', () => {
               Object.assign(cam, { offX: to.x / k, offY: to.y / k });
               hud.draw(view);
             }
-            const { news, sounds } = hud.rooms!;
-            const rooms = sounds ? [news, sounds] : [news];
+            const { news, sounds, beside } = hud.rooms!;
+            const rooms = [news, sounds, beside].filter(b => b !== null);
             // Words lie in both of them: now the goal makes room where it stood in one.
             hud.draw({ ...view, words: rooms });
             const [mx, my] = [hud.s.w / 2 + cam.offX * k, hud.s.h / 2 + cam.offY * k];
@@ -154,6 +155,26 @@ describe('the offer of a thing in reach', () => {
     expect(drawn('E')).toBeGreaterThan(0);
     expect(drawn('')).toBeGreaterThan(0);
     expect(drawn('E', true)).toBe(0);
+  });
+
+  it('shows the puddle he stands in as long as it burns, whatever hides the ground', () => {
+    const sim = testSim();
+    const { s } = sim;
+    const cam = Object.assign(new Camera(), { w: 320, h: 180 });
+    cam.follow(s.player.x, s.player.y, 0, 0, 0, true);
+    const green = (): number => {
+      const out = { w: 320, h: 180, px: new Uint32Array(320 * 180) };
+      const fx = { pops: [], rings: [], marks: [], tracers: [], slashes: [], shakes: new Map() };
+      const none = { key: '', noiseRing: false, aim: null, taken: [], body: null, covered: true };
+      const view = { ...none, scale: 1, calm: true, dt: 0.02 };
+      new Signs().draw(sim, cam, new Frame(), fx as unknown as Effects, out, view);
+      return out.px.reduce((n, c) => n + (c !== 0 ? 1 : 0), 0);
+    };
+    expect(green()).toBe(0);
+    s.patches.push({ kind: 'acid', x: s.player.x, y: s.player.y, radius: SPECIAL.acidRadius, t: 4, total: 4 });
+    expect(green()).toBeGreaterThan(24);
+    s.patches.length = 0;
+    expect(green()).toBe(0);
   });
 
   it('piles up what is picked up at once, each line with its name', () => {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BAG } from '../../src/data/items.ts';
 import { DAY } from '../../src/data/game.ts';
-import { touchLayout } from '../../src/input/layout.ts';
+import { QUEST_IDS } from '../../src/data/quests.ts';
+import { CORNER, touchLayout } from '../../src/input/layout.ts';
+import { TILT } from '../../src/render/bake.ts';
 import { Camera } from '../../src/render/camera.ts';
 import type { Box } from '../../src/render/hud/edges.ts';
 import { Hud, SLOTS, type HudView } from '../../src/render/hud/hud.ts';
@@ -115,5 +117,54 @@ describe('on a phone', () => {
         expect(shown, at).toBeGreaterThan(80);
         expect(under, at).toEqual([]);
       }
+  });
+
+  it('names whoever stands under the goal or a button as if he were out of the picture', () => {
+    const { sim, hud, cam, view } = phone(390, 664, 3, false);
+    const { player: p, zombies: z } = sim.s;
+    // The first evening has two lines of words at the upper rim.
+    sim.s.t = DAY.dawn + 4000;
+    sim.s.story.quest = QUEST_IDS.indexOf('night');
+    hud.draw(view);
+    const plate = hud.rooms!.goal!;
+    const dot = hud.s.h / cam.h;
+    const eyes = (x: number, y: number): number => {
+      z.n = 0;
+      hud.draw(view);
+      const before = hud.s.px.slice();
+      // The place in the world whose picture lies at this point of the display.
+      const [u, v] = [x / dot - cam.w / 2 - cam.offX, (y / dot - cam.h / 2 - cam.offY + 10) / TILT];
+      const at = { x: p.x + u * cam.cos + v * cam.sin, y: p.y + v * cam.cos - u * cam.sin };
+      spawnZombie(sim, at.x, at.y, 'walker', ZState.Chase);
+      hud.draw(view);
+      return hud.s.px.reduce((n, c, i) => n + (c === before[i] ? 0 : 1), 0);
+    };
+    const middle = (plate[0] + plate[2]) / 2;
+    expect(eyes(middle, (plate[1] + plate[3]) / 2)).toBeGreaterThan(20);
+    expect(eyes(middle, plate[3] + 40)).toBe(0);
+  });
+
+  it('keeps every sign of need out of the way of the goal when it stands up', () => {
+    const [w, h, dpr] = [390, 844, 3];
+    const { sim, hud, view } = phone(w, h, dpr, false);
+    const { player: p } = sim.s;
+    view.bow = [
+      ...view.bow!,
+      ...CORNER.map(id => rect(touchLayout({ w, h, dpr, dot: 2, inset: none }, 1, false).spots[id], view.css)),
+    ];
+    const taken = (): { bars: Box; goal: Box } => {
+      hud.draw(view);
+      return { bars: hud.rooms!.signs[1], goal: hud.rooms!.goal! };
+    };
+    const calm = taken();
+    // Four of them stand beside the bars and cost no height, all seven take a second row.
+    Object.assign(p, { water: 10, food: 10, sleep: 10, infection: 40 });
+    const four = taken();
+    expect([four.bars[3], four.goal[1]]).toEqual([calm.bars[3], calm.goal[1]]);
+    expect(four.bars[2]).toBeGreaterThan(calm.bars[2] + 50);
+    Object.assign(p, { bleed: 3, wet: 90, dark: 1e6 });
+    const all = taken();
+    expect(all.bars[3]).toBeGreaterThan(four.bars[3]);
+    for (const { bars, goal } of [calm, four, all]) expect(touch(bars, goal)).toBe(false);
   });
 });

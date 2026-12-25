@@ -156,7 +156,7 @@ export function noteBuilt(s: GameState, st: Structure): void {
   s.story.flags.builtAt = s.tick;
 }
 
-function isFresh(s: GameState, st: Structure): boolean {
+export function isFresh(s: GameState, st: Structure): boolean {
   const { built, builtAt = 0 } = s.story.flags;
   return built === st.id && (s.tick - builtAt) * DT < BUILD.fresh;
 }

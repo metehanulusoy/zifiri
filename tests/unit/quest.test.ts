@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HELPERS, QUEST_IDS, QUESTS, STEP, type QuestId } from '../../src/data/quests.ts';
+import { FAR, HELPERS, QUEST_IDS, QUESTS, STEP, type QuestId } from '../../src/data/quests.ts';
 import { TRUCK } from '../../src/data/vehicles.ts';
 import { WHO } from '../../src/data/who.ts';
+import { sees } from '../../src/world/cast.ts';
 import { MAP, SIZE, TILE } from '../../src/world/grid.ts';
 import { countIn, makeStack } from '../../src/sim/bag.ts';
 import { Ev } from '../../src/sim/bus.ts';
@@ -93,7 +94,15 @@ describe('first day', () => {
     const prop = giftBox(sim, 'pistol');
     const shop = insideOf(sim, prop);
     expect(questView(sim).x).toBeCloseTo(shop.x);
-    spawnZombie(sim, shop.x + 90, shop.y, 'walker', ZState.Sleep);
+    const [lx, ly] = [90, 60, 30]
+      .flatMap(d => [
+        [shop.x + d, shop.y],
+        [shop.x - d, shop.y],
+        [shop.x, shop.y + d],
+        [shop.x, shop.y - d],
+      ])
+      .find(([x, y]) => sees(world, shop.x, shop.y, x, y))!;
+    spawnZombie(sim, lx, ly, 'walker', ZState.Sleep);
     put(sim, shop.x, shop.y);
     go(8);
     expect(all.at(-1)).toBe('grocery');
@@ -326,6 +335,9 @@ describe('story goals', () => {
     expect(done(play(sim, 7, QUEST))).toEqual(['people']);
     const st = place(sim, 'radio', Math.floor(s.base.x / TILE) + 1, Math.floor(s.base.y / TILE));
     expect(done(play(sim, 7, QUEST))).toEqual(['radio']);
+    // The tower stands in the worst corner of the town, so it waits for the fifth day.
+    s.day = FAR.day;
+    play(sim, 7, QUEST);
     expect(questView(sim).x).toBeCloseTo(spotIn(world, 'tower').x);
     s.story.flags.tower = 1;
     expect(done(play(sim, 7, QUEST))).toEqual(['tower']);

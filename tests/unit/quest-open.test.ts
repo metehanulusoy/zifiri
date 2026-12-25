@@ -72,6 +72,24 @@ describe('the goals of the story', () => {
     expect(currentQuest(s)).toBe('home');
   });
 
+  it('send nobody to the far end of the town in the first days who did not ask for it', () => {
+    const near = ['battery', 'tyre', 'drive', 'people', 'radio'] as const;
+    const early = story();
+    let did = 0;
+    for (const id of near) did |= 1 << QUEST_IDS.indexOf(id);
+    early.s.story.flags['q.did'] = did;
+    play(early, LOOK, SYSTEMS);
+    // A full house is work for many days and lies at the door.
+    expect(currentQuest(early.s)).toBe('home');
+    expect(otherGoals(early)).toEqual(expect.arrayContaining(['tower', 'operator', 'samples']));
+    choose(early, 'tower');
+    expect(currentQuest(early.s)).toBe('tower');
+    const later = story({ day: 5 });
+    later.s.story.flags['q.did'] = did;
+    play(later, LOOK, SYSTEMS);
+    expect(currentQuest(later.s)).toBe('tower');
+  });
+
   it('cannot be chosen when nobody can do them', () => {
     const sim = story();
     for (const id of ['lab', 'drive', 'last', 'night', 'battery'] as const) {
@@ -196,6 +214,21 @@ describe('the notebook', () => {
     expect(b.page.find('goal-battery'), 'the goal on the screen').toBe(null);
     b.page.press('goal-tower');
     expect(b.sent).toEqual([{ type: 'goal', quest: QUEST_IDS.indexOf('tower') }]);
+  });
+
+  it('leaves its buttons where they are while the clock goes on, or a press would hit nothing', () => {
+    const b = new Booth(story());
+    b.ui.open('notebook');
+    const date = (): string => b.page.html.querySelector('.book-date')!.textContent;
+    const [before, button] = [date(), b.page.find('goal-tower')];
+    b.sim!.s.t += 20 * 60;
+    b.ui.frame(1);
+    expect(date()).not.toBe(before);
+    expect(b.page.find('goal-tower') === button, 'the same button').toBe(true);
+    // The hints name keys or buttons, so another device is worth a new page.
+    b.device = 'touch';
+    b.ui.frame(1);
+    expect(b.page.find('goal-tower') === button, 'for other hands').toBe(false);
   });
 
   it('says which way out has been lost, and is silent about it before', () => {

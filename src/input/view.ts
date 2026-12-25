@@ -158,7 +158,7 @@ export class Glass implements TouchView {
     const sizes = [band, corner.w, corner.h];
     PAGE.forEach((name, i) => document.documentElement.style.setProperty(name, `${sizes[i]}px`));
     bow = [spots.roll, spots.weapon, spots.crouch, spots.light, layout.words];
-    if (!layout.portrait) bow = [...bow, spots.camera];
+    bow = [...bow, ...(layout.portrait ? CORNER.map(id => spots[id]) : [spots.camera])];
     const { move, radius } = layout;
     walk = { x: move.x - radius, y: move.y - radius, w: 2 * radius, h: 2 * radius };
     if (band > 0) show(strip(Math.ceil(shape.w / unit), Math.ceil(band / unit)), this.floor, unit);

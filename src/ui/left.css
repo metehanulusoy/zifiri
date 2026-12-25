@@ -49,10 +49,16 @@
     order: 0;
   }
 }
-@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 760px) {
+@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 350px) {
   .zui.left .map-tools {
     right: auto;
     left: var(--4);
+  }
+}
+@media (max-aspect-ratio: 1/1) and (min-width: 351px) and (max-width: 760px) {
+  .zui.left .map-tools {
+    right: auto;
+    left: calc(var(--tap) + var(--6));
   }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {

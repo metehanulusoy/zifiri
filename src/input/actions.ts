@@ -29,8 +29,11 @@ const ORDERS: Partial<Record<ActionId, Command>> = {
 const MOST_ORDERS = 6;
 /** So long a switched-on hand waits for its work to begin, milliseconds. */
 const LATCH_MS = 300;
-/** Only after so long a second press ends it: until then it is meant for work that has not been seen to begin. */
-const SURE_MS = 1500;
+/**
+ * Only after so long a second press ends it: until then it is meant for work that has not been seen to begin.
+ * In a row the next one begins by itself, and whoever presses for it as well does so at once.
+ */
+const SURE_MS = { first: 1500, next: 600 } as const;
 
 const WALK: ReadonlySet<ActionId> = new Set<ActionId>(['up', 'down', 'left', 'right', 'run']);
 /** Whoever does one of these has other plans than the work he is at. */
@@ -62,6 +65,7 @@ export class Actions {
   private bits = 0;
   private latchedAt = 0;
   private begunAt = 0;
+  private sure: number = SURE_MS.first;
   private worked = false;
   private pending: ActionId[] = [];
   private given: ActionId[] = [];
@@ -104,11 +108,12 @@ export class Actions {
       this.crouching = false;
     }
     if (a === 'interact' && !st.holdWork && !this.driving) {
-      if (this.latched && this.busy && now - this.begunAt < SURE_MS) return;
+      if (this.latched && this.busy && now - this.begunAt < this.sure) return;
       // Doors open at once and leave nothing to hold, so there the next press is simply the next one.
       this.latched = !this.latched || !this.busy;
       if (!this.latched) return;
       this.latchedAt = this.begunAt = now;
+      this.sure = SURE_MS.first;
       this.worked = false;
       this.presses.press(Btn.Interact, now);
       return;
@@ -139,6 +144,7 @@ export class Actions {
   /** The hands have begun with something, or with the next of a row. */
   begins(now: number): void {
     this.begunAt = now;
+    this.sure = this.worked ? SURE_MS.next : SURE_MS.first;
   }
 
   /** A switched-on hand lets go when its work is done, when none has begun, or when the feet move on. */

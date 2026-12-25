@@ -17,7 +17,7 @@ import { markMore } from './more.ts';
 import { Pad } from './pad.ts';
 import { actionsOf } from './keys.ts';
 import { takeBack } from './parts/sure.ts';
-import { RingBar } from './ring.ts';
+import { RingBar, turnTab } from './ring.ts';
 import { scaleFor, type Scale } from './scale.ts';
 import { SCREENS } from './screens/index.ts';
 import { applyTheme } from './theme.ts';
@@ -185,10 +185,14 @@ export class Interface implements Ui {
     }
     const { current } = this;
     const place = (RING as readonly (ScreenId | null)[]).indexOf(current);
-    if (place >= 0 && (action === 'turnLeft' || action === 'turnRight')) {
-      const by = action === 'turnLeft' ? RING.length - 1 : 1;
+    if (action === 'turnLeft' || action === 'turnRight') {
+      const by = action === 'turnLeft' ? -1 : 1;
+      if (place < 0) {
+        if (current) turnTab(this.stack.at(-1)!.screen.el, by);
+        return;
+      }
       this.closeAll();
-      this.open(RING[(place + by) % RING.length]);
+      this.open(RING[(place + by + RING.length) % RING.length]);
       return;
     }
     const id = PANELS[action];
@@ -209,7 +213,7 @@ export class Interface implements Ui {
     this.meet();
     const { sim } = this;
     if (sim) {
-      const call = this.calls.next(sim.s, this.current);
+      const call = this.calls.next(sim.s, this.current, this.app.placing !== null);
       if (call) {
         if (this.app.placing) this.app.startPlacing(null);
         if (call.screen === 'death' || call.screen === 'result') this.cut(0);
@@ -223,10 +227,11 @@ export class Interface implements Ui {
     }
     explored.frame(sim);
     records.frame(sim);
-    this.root.classList.toggle('leafs', this.ring.show(this, this.current));
+    this.root.classList.toggle('leafing', this.ring.show(this, this.current));
     const top = this.stack.at(-1);
     this.messages.frame(this, dt, top?.screen.el ?? null);
     if (!top) return;
+    this.pad.drag(this.frames, top.screen.el, dt * this.scale.px);
     if (!this.calm) top.screen.frame?.(dt);
     this.live += dt;
     if (this.live >= LIVE_EVERY) {
@@ -255,8 +260,9 @@ export class Interface implements Ui {
    * Gamepad: a direction, the confirm button, the back button. May be called every frame with what is
    * held, or once per press; held directions repeat by themselves.
    */
-  padFocus(dx: number, dy: number, ok: boolean, back: boolean): void {
+  padFocus(dx: number, dy: number, ok: boolean, back: boolean, px = 0, py = 0): void {
     const top = this.stack.at(-1);
+    this.pad.hold(this.frames, px, py);
     if (!top || top.screen.busy?.()) {
       this.pad.fresh(this.frames);
       return;
@@ -264,10 +270,9 @@ export class Interface implements Ui {
     const { el } = top.screen;
     const now = performance.now();
     const step = this.pad.step(this.frames, now, dx, dy, ok, back);
-    if (step.dx !== 0 || step.dy !== 0) {
-      this.root.classList.add('by-keys');
-      pushFocus(el, step.dx, step.dy);
-    }
+    const pushed = step.dx !== 0 || step.dy !== 0;
+    if (pushed || step.ok) this.root.classList.add('by-keys');
+    if (pushed) pushFocus(el, step.dx, step.dy);
     if (step.ok && now >= this.readyAt) pressFocus(el);
     else if (step.ok) this.tooEarly();
     if (step.back) this.back();

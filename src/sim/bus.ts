@@ -43,7 +43,7 @@ export const Ev = {
   Glass: 41,
   Door: 42, // a = 0 closed, 1 opened, 2 broken, 3 locked, 4 forced open
   WorldChanged: 43, // tile (x, y), a = side or -1
-  StructureHit: 44, // a = id, b = damage
+  StructureHit: 44, // a = id, b = strength lost
   StructureBroken: 45, // a = id, b = structure kind index
   Built: 46, // a = id, b = structure kind index
   Repaired: 47, // a = id

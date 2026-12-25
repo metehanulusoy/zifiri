@@ -77,4 +77,19 @@ describe('news that do not fit', () => {
     toasts.frame(null, 0, 1);
     expect(toasts.halve()).toBe(false);
   });
+
+  it('go when a page opens that shows the same', () => {
+    new Page();
+    const toasts = new Toasts();
+    toasts.say('say.lampsWait');
+    toasts.say('event.trader.warn');
+    toasts.say('say.lampsWait');
+    toasts.frame(null, 0, 1);
+    expect(shown(toasts)).toEqual([t('say.lampsWait')]);
+    toasts.unsay(['say.lampsWait']);
+    toasts.frame(null, 0.1, 1);
+    expect(shown(toasts)).toEqual([t('event.trader.warn')]);
+    pass(toasts, 12);
+    expect(shown(toasts)).toEqual([]);
+  });
 });

@@ -45,6 +45,13 @@ describe('settings of the first version', () => {
     expect(double(now)).toEqual([]);
   });
 
+  it('give the bandage its button on the pad, unless the player has put something else there', () => {
+    const { bandage: _, ...pad } = base.pad;
+    expect(old({}, { pad }).pad.bandage).toEqual([11]);
+    const own = old({}, { pad: { ...pad, build: [11] } });
+    expect([own.pad.build, own.pad.bandage]).toEqual([[11], []]);
+  });
+
   it('take away only the key that is needed', () => {
     const now = old({ switches: ['KeyT'], bag: ['KeyQ', 'KeyI'] });
     expect(now.keys.bag).toEqual(['KeyI']);

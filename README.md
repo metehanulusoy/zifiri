@@ -45,13 +45,13 @@ Kan, parlama ve ekran sarsıntısı ayarlardan kapanır. Ses altyazıları, büy
 | | Klavye ve fare | Oyun kolu |
 | --- | --- | --- |
 | Yürü, nişan al | W A S D ya da oklar, fare | Sol çubuk, sağ çubuk |
-| Vur, ateş et | Sol tık | RT |
-| Fırlat, elindekini kullan | Sağ tık | LT |
+| Vur, ateş et, elindekini kullan | Sol tık | RT |
+| İt ya da fırlat | Sağ tık | LT |
 | Koş, eğil, yuvarlan | Shift, C, boşluk | L3, B, A |
 | Ara, topla, kapı aç | E | X |
 | El feneri | F | Yön tuşu yukarı |
 | Şarjör değiştir | R | Y |
-| Yaranı sar | G | |
+| Yaranı sar | G | R3 |
 | Elindekini değiştir | 1 ile 6, tekerlek | Yön tuşları sol, sağ |
 | Kamerayı çevir | Z, X | LB, RB |
 | Çanta, inşa, harita, defter | Tab, B, M, J | View, sonra LB ve RB |

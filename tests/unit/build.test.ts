@@ -9,6 +9,7 @@ import { Cause, Ev } from '../../src/sim/bus.ts';
 import { doors } from '../../src/sim/doors.ts';
 import { benchLevel } from '../../src/sim/economy/places.ts';
 import { edgeStops, TILES, Who } from '../../src/sim/gridmap.ts';
+import { home } from '../../src/sim/home.ts';
 import { hurtPlayer } from '../../src/sim/hurt.ts';
 import { Btn, type Command } from '../../src/sim/input.ts';
 import { interact } from '../../src/sim/interact.ts';
@@ -65,9 +66,9 @@ describe('where things may stand', () => {
   it('keeps clear of people, water, furniture and other buildings', () => {
     const sim = game(RICH);
     const { world, s } = sim;
-    expect(canBuild(sim, 'spikes', 103, 108, 0)).toBe('why.somebody');
+    expect(canBuild(sim, 'spikes', 103, 108, 0)).toBe('why.you');
     s.player.y = 108 * TILE + 1;
-    expect(canBuild(sim, 'barricade', 103, 108, 0)).toBe('why.somebody');
+    expect(canBuild(sim, 'barricade', 103, 108, 0)).toBe('why.you');
     at(sim, 103, 108);
     const z = spawnZombie(sim, 105.5 * TILE, 108.5 * TILE, 'walker');
     expect(canBuild(sim, 'spikes', 105, 108, 0)).toBe('why.somebody');
@@ -278,6 +279,26 @@ describe('repair', () => {
     expect(look()).toBe('act.climb');
   });
 
+  it('comes before a cupboard one happens to look at while they hammer at the wall', () => {
+    const systems = [interact, build, home];
+    const sim = testSim({}, systems);
+    const { player: p } = sim.s;
+    p.slots.fill(null);
+    p.slots[0] = makeStack('wood', 20);
+    Object.assign(p, { x: 118.5 * TILE, y: 120 * TILE + 14, angle: 0 });
+    const wall = place(sim, 'barricade', 118, 120, 0, { hp: 120 });
+    place(sim, 'chest', 119, 120);
+    const look = (): string | undefined => {
+      run(sim, 6, { ax: 40, ay: 0 }, systems);
+      return p.focus?.kind;
+    };
+    expect(look()).toBe('chest');
+    spawnZombie(sim, p.x, 120 * TILE - 12, 'walker', ZState.Attack);
+    expect(look()).toBe('structure');
+    wall.hp = STRUCTURES.barricade.hp;
+    expect(look()).toBe('chest');
+  });
+
   it('is never free: many small repairs cost as much as one big one', () => {
     const sim = game({ wood: 20 });
     const st = place(sim, 'barricade', 103, 107);
@@ -338,6 +359,21 @@ describe('taking down', () => {
     expect([has(sim, 'metal'), has(sim, 'parts')]).toEqual([14, 3]);
     expect(kinds(sim)).toEqual([undefined]);
     expect(edgeStops(sim, 109 * MAP + 104, Who.Zombie)).toBe(false);
+  });
+
+  it('is given up by whoever walks away, but not by one who comes closer', () => {
+    const sim = game();
+    place(sim, 'steelWall', 104, 109);
+    const { player: p } = sim.s;
+    p.y = 110.5 * TILE;
+    // He was still walking when he gave the order.
+    run(sim, 1, { cmds: [{ type: 'dismantle', id: 0 }], my: 1 }, LIST);
+    run(sim, 8, { my: 1 }, LIST);
+    expect(p.action).toMatchObject({ kind: 'dismantle' });
+    run(sim, 60, { my: -1 }, LIST);
+    expect(p.action).toMatchObject({ kind: 'dismantle' });
+    run(sim, 2, { my: 1 }, LIST);
+    expect([p.action, p.mode, kinds(sim)]).toEqual([null, 'free', ['steelWall']]);
   });
 
   it('counts every level of a work bench and the cans left in a generator', () => {

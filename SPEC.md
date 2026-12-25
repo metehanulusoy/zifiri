@@ -241,7 +241,7 @@ Ayrı bir öğretici ekranı yapma. İlk gün, oyuncuya oynarken öğretsin:
 | 6:00 | Jeneratör çalışır, projektör yanar | Işık kuralı |
 | 7:30 | İlk gece, iki yönden küçük bir sürü | Savunma |
 
-- ◆ Her adımın en çok sekiz sözcüklük bir ipucu vardır. İpucu, oyuncu işi birkaç saniye içinde kendi başına yapmazsa görünür, 14 saniye kalır ve bir daha gelmez. Hikâyenin hedefi, önceki biter bitmez adıyla ve ipucuyla görünür; yeni günün ilk 7 saniyesinde gecenin satırını bekler. Başında, işi yapan tuş ya da düğme oyuncunun elindeki cihaza göre yazar; aynı etiket defterde de durur. Barikat ipucunun süresi kırık pencereye 160 pikselden yakınken işler.
+- ◆ Her adımın en çok sekiz sözcüklük bir ipucu vardır. İpucu, oyuncu işi birkaç saniye içinde kendi başına yapmazsa görünür, 14 saniye kalır ve bir daha gelmez; yalnız ilk akşamın işleri dinlenip yeri gelince döner. Hikâyenin hedefi, önceki biter bitmez adıyla ve ipucuyla görünür; yeni günün ilk 7 saniyesinde gecenin satırını bekler. Başında, işi yapan tuş ya da düğme oyuncunun elindeki cihaza göre yazar; aynı etiket defterde de durur. Barikat ipucunun süresi kırık pencereye 160 pikselden yakınken işler.
 - ◆ Yatak, soğuk bir jeneratör, bir projektör ve içinde 6 odun, 1 su, 2 mum, 1 işaret fişeği olan bir sandık itfaiyede hazır durur. Jeneratörün deposunda 3 yakıt vardır.
 - ◆ Yeni oyunun ilk sekiz saniyesinde oyuncunun başının üstünde “Sen” yazar. Dört karodan yakın, aynı evdeki kullanılabilir eşya yüksek bir şeyin ardındaysa altın gölgeyle görünür.
 - ◆ İlk günün bir adımı ancak oyuncu onu gerçekten yapınca çizilir: bakkal adımı dükkâna girince, raf adımı dükkândaki bir dolap açılınca biter.
@@ -324,7 +324,7 @@ Hedef: eğik kuşbakışı bakılan, düşük çözünürlüklü, nesneleri her 
 | İş | Klavye ve fare | Oyun kolu | Dokunmatik |
 | --- | --- | --- | --- |
 | Yürü | WASD ◆ ya da yön tuşları | Sol çubuk | Sol sanal çubuk |
-| Nişan al, vur | Fare, sol tık | Sağ çubuk, RT | Sağ sanal çubuk, sonuna kadar itince vurur ◆ Görüntüye kısa dokunuş tek vuruştur |
+| Nişan al, vur ◆ ya da elindekini kullan | Fare, sol tık | Sağ çubuk, RT | Sağ sanal çubuk, sonuna kadar itince vurur ◆ Görüntüye kısa dokunuş tek vuruştur |
 | ◆ İt, elde atılan eşya varsa fırlat | Sağ tık | LT | Silah simgesine dokun |
 | Koş | Shift | Sol çubuğa bas | Sol çubuğu sonuna kadar it |
 | Eğil, sessiz yürü | ◆ C (ilk metin: Ctrl veya C) | B | Düğme |
@@ -334,10 +334,11 @@ Hedef: eğik kuşbakışı bakılan, düşük çözünürlüklü, nesneleri her 
 | Şarjör değiştir | R | Y | Silah simgesine dokun |
 | Kamerayı 45 derece çevir | Z ve X | LB ve RB | İki parmakla çevir ◆ ya da kamera düğmesi: dokununca bir yana, basılı tutunca öbür yana. Yatay telefonda yer varsa düğme yürümeyen başparmağın yanındadır |
 | Hızlı yuvalar | 1 ile 6 ◆ ya da tekerlek | Sağ ve sol yön tuşu | Yuvaya dokun ◆ Sargı, ilaç, yiyecek, içecek, pil, kitap ve meşale hemen kullanılır, silah elde kalır |
-| Çanta, inşa, harita, defter | Tab, B, M, J ◆ Çanta I ile de açılır | ◆ Görünüm düğmesi çantayı açar, sayfalar LB ve RB ile çevrilir, altta komşu sayfaların adı yazar (ilk metin: Menü düğmesi, sekmeler) | Üst köşedeki düğmeler |
+| Çanta, inşa, harita, defter | Tab, B, M, J ◆ Çanta I ile de açılır | ◆ Görünüm düğmesi çantayı açar, sayfalar LB ve RB ile çevrilir, altta komşu sayfaların adı yazar; sekmesi olan öteki sayfalarda LB ve RB sekmeyi çevirir (ilk metin: Menü düğmesi, sekmeler) | Üst köşedeki düğmeler |
 | ◆ Bütün projektörleri birden aç ya da kapat | Q | Aşağı yön tuşu | Üst köşedeki sigorta düğmesine dokun |
 | ◆ Sigorta panosu | V | Çantadan sonraki sayfalarda | Sigorta düğmesini basılı tut |
-| ◆ Bandaj sar | G | Hızlı yuvadan | Hızlı yuvasına bir kez dokun |
+| ◆ Bandaj sar | G | Sağ çubuğa bas | Hızlı yuvasına bir kez dokun |
+| ◆ Haritayı ve uzun sayfayı kaydır | Fareyle sürükle, tekerlek, yön tuşları | Sağ çubuk | Parmakla çek |
 | ◆ Korna | H | Araçta Y | Araçta silah simgesi |
 | ◆ Duraklat | Esc ya da P | Menü düğmesi | Üst köşedeki düğme |
 
@@ -352,6 +353,8 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 - ◆ Oyun kolunun çubuğu yürürken 0,24’e, nişanda 0,27’ye kadar hiçbir şey yapmaz, 0,9’dan sonra tam itilmiş sayılır. Tarayıcının düzenini bilmediği kol, bir düğmesine basılana kadar oyuna karışmaz; uçta duran ekseni çubuk değil tetik sayılır ve tuş sayfası kolun tanınmadığını söyler.
 - ◆ Telefonun geri hareketi oyundan çıkarmaz: açık sayfayı kapatır, sayfa yoksa oyunu duraklatır. Yakında bir avcı varken oyuna dönüş 3, 2, 1 diye sayılır.
 - ◆ Android telefonda oyun tam ekran başlar, ayarlardan kapanır. Oyun sürerken ekran kararmaz. iPhone’da ayarlar “Ana ekrana ekle” yolunu gösterir.
+- ◆ Yenen, içilen, sarılan ya da atılan bir eşya eldeyken yuvasının üstünde onu hangi tuşun kullandığı yazar.
+- ◆ Dokunuş 0,8 saniyeye kadar yavaş da olsa vuruş sayılır, yeter ki parmak kaymasın. Birlikte konan iki başparmak, şeridin 90 piksel üstüne kadar çubukları tutar, kamerayı çevirmez.
 - ◆ Telefon dik tutulunca başparmaklar için görüntünün altında ayrı bir şerit açılır. Düğmeler en az 44 CSS pikselidir, büyüklükleri ayarlanır, solaklar için yer değiştirir.
 
 ### Hareket ve dövüş
@@ -366,7 +369,7 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 - ◆ Kanama 30 saniyede kendiliğinden de durur. Yalnız Aylak, Koşucu, Sürüngen, Zırhlı ve Gölge ısırır.
 - ◆ Eldekiyle o an vurulacak olanın çevresinde krem çizgi durur.
 - ◆ Barikatın ardına yetişmeyen vuruş ve oyuncunun kendi duvarına dayanan kamyonet, 75 saniyede en çok bir kez kısa bir sözle bildirilir.
-- ◆ Köşeye, direğe ya da kapı kenarına takılan oyuncu bastığı yönde çevresinden geçirilir.
+- ◆ Köşeye, direğe ya da kapı kenarına takılan oyuncu bastığı yönde çevresinden geçirilir. Açık kapının yanındaki duvara yürüyen kapıya çekilir; yetişilen kapının ve pencerenin köşeleri çizgiyle belli olur.
 - ◆ Yakın vuruş ve itme, oyuncunun kendi duvarının üstünden 8 piksel daha uzağa yetişir.
 
 ### İhtiyaçlar
@@ -393,7 +396,7 @@ Bütün tuşlar ayarlardan değişebilsin. Dokunmatikte ve oyun kolunda 12 derec
 - ◆ Hikâye modunda oyuncu üssünün yatağında uyanır (ilk metin: son yattığı yatakta). Yatak yıkılmışsa üssün olduğu yerde uyanır.
 - Eski bedeni çantasıyla birlikte zombi olarak dolaşır, onu öldüren eşyasını geri alır.
 - ◆ En çok üç eski beden kalır ve haritada işaretlidir. Dördüncüsünde en eskisi çantasıyla birlikte kaybolur; üstündeki akü, lastik ve numune gibi hikâye eşyaları yeni bedene geçer.
-- ◆ Ölüm yaprağı son 8 saniyeyi en çok üç halkada anlatır: ne duyuldu ya da görüldü, kaç zombi geldi, vuran ışıkta mı karanlıkta mı duruyordu. Altında bu ölüme uyan bir öğüt durur.
+- ◆ Ölüm yaprağı son 8 saniyeyi en çok üç halkada anlatır: ne duyuldu ya da görüldü, kaç zombi geldi, vuran ışıkta mı karanlıkta mı duruyordu. Kanama, onu açan sürünün yerine sebep sayılmaz. Altında bu ölüme uyan bir öğüt durur.
 - ◆ Uyanan oyuncunun canı 60’tır. Tokluk, su ve uyku en az 40, enfeksiyon en çok 20 olur. Yanında levye, bir bandaj ve pili en az yarım bir fener vardır; yatağın 200 piksel yakınında kimse kalmaz, oradakiler 420 piksele kadar avluya dağılmıştır. Yetenekleri sürer, Hamal sırtı’nın 8 yuvası da.
 - ◆ Gündüz ölen oyuncu iki saat, yani 65 saniye sonra uyanır; en geç alacakaranlığın dörtte üçünde.
 - Gece ölen oyuncu şafakta uyanır, üs o geceki hasarla kalır.
@@ -424,7 +427,7 @@ Bina içleri gündüz de karanlıktır, yalnız pencere önü aydınlanır. Zomb
 - ◆ Zombinin görüş açısı 110 derecedir; 26 pikselden yakındakini baktığı yöne bakmadan fark eder. Işıkta ya da yarı ışıkta eğilmek görülme menzilini ×0,65 yapar.
 - ◆ Nöbetçi ve taret karanlıktaki hedefi göremez: ışık 0,15’in altındaysa taret ateş etmez, nöbetçinin menzili 60 piksele iner. Taret kurulurken menzil halkasının hiçbir lambanın yetişmediği yanı gri ve kesik çizilir.
 - ◆ Uyuyan zombiye 1,5 saniye fener tutmak onu uyandırır.
-- ◆ Düğmesi basılı tutulan fener kısılır: 85 piksel aydınlatır, uyuyanı uyandırmaz, taşıyanı ışıkta saydırmaz ve pili yarı hızla harcar.
+- ◆ Düğmesi basılı tutulan fener kısılır: 85 piksel aydınlatır, uyuyanı uyandırmaz, taşıyanı ışıkta saydırmaz ve pili yarı hızla harcar. Gündüz açık unutulan fenerin pili yarıya inince bir kez söylenir.
 
 *Görsel: Işığın zombiye etkisi. Solda karanlıktaki zombiler hızlıdır, önce gözleri görünür. Sağda ışıktakiler yavaşlar ve daha çok hasar alır.*
 
@@ -479,7 +482,7 @@ Her ses, çıktığı noktadan bir yarıçapa yayılır. Yarıçapın içindeki 
 - Duvar arkasından gelen sesin yarıçapı ×0,6, yağmurda ×0,7 olur. ◆ Karda ×0,9 olur.
 - Gök gürledikten sonraki 2 saniyede bütün sesler ×0,4 yayılır. Dikkatli oyuncu ateşi gök gürültüsüne saklar.
 - Çalar saat ve korna ile sürüyü başka yere çekmek mümkün olsun.
-- ◆ Sese ya da ışığa gelen zombi kaynağını bulursa ona vurur: çalışan jeneratör, yanan projektör, kamp ateşi, meşale ayağı, çalar saat ve son 12 saniyede korna çalan kamyonet. Bir kaynağa aynı anda en çok üç zombi vurur.
+- ◆ Sese ya da ışığa gelen zombi kaynağını bulursa ona vurur: çalışan jeneratör, yanan projektör, kamp ateşi, meşale ayağı, çalar saat ve son 12 saniyede korna çalan kamyonet. Bir kaynağa aynı anda en çok üç zombi vurur. Gecenin dalgası jeneratörün uğultusuna sapmaz, eve yürür.
 
 ### Isı haritası
 
@@ -538,12 +541,12 @@ Gündüz bir bölgedeki zombi sayısı tehlikeye göre değişir: tehlike 1 içi
 ### Ganimet
 
 - Dolap, çekmece, bagaj, buzdolabı ve cesetler aranabilir. Arama 1,5 ile 3 saniye sürer ve 45 piksellik ses çıkarır. ◆ Dolap boşalınca sayfası kendiliğinden kapanır. Yiyecek çantada tek eşyadır; aramadan sonraki satır, bulunduğu yere göre adını söyler (fırında köy ekmeği, orman kulübesinde kestane).
-- Ganimet yerin türüne uysun: eczanede bandaj, mutfakta konserve, atölyede parça çıkar.
+- Ganimet yerin türüne uysun: eczanede bandaj, mutfakta konserve, atölyede parça çıkar. ◆ Yiyecek ve su en çok mutfak dolabı ile buzdolabında, en az sandık, çöp ve masadadır.
 - Şans güvencesi ver. Tabanca en geç 2., pompalı en geç 4. günde bulunur. Üst üste üç arama boş çıkmaz.
 - ◆ Penceresiz odalardaki dolaplar boş çıkmaz ve bir eşya fazla verir. Karanlığa girmenin karşılığı budur.
 - ◆ Malzeme ve mermi üstünden geçince toplanır, öteki eşyalar elle alınır. Bir kez bulunan silah ve giysi sonra daha seyrek çıkar.
 - Hikâye modunda aranan yer yeniden dolmaz. Sonsuz modda 5 günde bir yarısı dolar.
-- ◆ Arama bir basışla yakındaki bütün bedenlerde ve çekmecelerde sürer. Kutu açılınca, çanta dolunca, 80 piksel yakına zombi gelince ya da oyuncu yürüyünce durur; ikinci basış ancak 1,5 saniye sonra keser.
+- ◆ Arama bir basışla yakındaki bütün bedenlerde ve çekmecelerde sürer. Kutu açılınca, çanta dolunca, 80 piksel yakına zombi gelince ya da oyuncu yürüyünce durur; ikinci basış ilk kutuda 1,5, sonrakilerde 0,6 saniye sonra keser.
 
 ◆ Bazı eşyalar tohum ne olursa olsun yerindedir:
 
@@ -653,7 +656,7 @@ Hız saniyede pikseldir. Ağırlık, bir dalga kurulurken o türün ne sıklıkl
 - Sürüngen araba altından ve alçak çitin altından geçer.
 - Çığırtkan oyuncuyu görünce 1,5 saniye hazırlanır, sonra 700 piksellik bir çığlık atar. Hazırlanırken öldürülürse ses çıkmaz.
 - Tükürükçü 150 pikselden asit atar. Asit yerde 4 saniye kalır.
-- ◆ Asit en az 1 saniye havada kalır ve düşeceği yer halkayla görünür. Kaç Tükürükçü olursa olsun havada en çok iki asit bulunur.
+- ◆ Asit en az 1 saniye havada kalır ve düşeceği yer halkayla görünür; yerde yandığı sürece halkası da durur, içinde kalana bir kez söylenir. Kaç Tükürükçü olursa olsun havada en çok iki asit bulunur.
 - ◆ Asit üstekileri ve oyuncunun yanında yürüyenleri de yakar, oyuncuya verdiğinin yarısı kadar. Asidi düşmesine 0,3 saniye kala fark edip kenara çekilirler, yerdeki asitte ve ateşte durmazlar. Üst üste gelen birikintiler bir kez yakar.
 - Patlak ölünce 48 piksellik alanda patlar. Uzaktan vurulursa yanındaki zombileri de alır. ◆ Patlama kapıyı, camı ve çiti de kırar; barikat varsa darbeyi o alır.
 - Zırhlı önden gelen kurşunun yüzde 70’ini keser. Arkası, ateş ve patlayıcı zayıf yanıdır. ◆ Resmî bir üniforma değil, hurda demirden zırh ve kaynakçı maskesi taşır.
@@ -698,9 +701,9 @@ Yönetmen, oyuncu dışarıdayken oyunun temposunu ayarlar.
 | 5 | ◆ 67 (ilk metin: 150) | Patlak |
 | 6, Kızıl | ◆ 75 (ilk metin: 350) | Zırhlı, Dev |
 | 7 | ◆ 105 (ilk metin: 280) | Gölge |
-| 8 | ◆ 112 (ilk metin: 380) | Hepsi bir arada |
+| 8 | ◆ 120 (ilk metin: 380) | Hepsi bir arada |
 | 9, Kızıl | ◆ 204 (ilk metin: 680) | Çoban uzaktan görünür ◆ ve çanını üç kez çalar; vurulamaz, zarar vermez |
-| 10, son | ◆ 212 (ilk metin: 780) | Çoban üsse gelir |
+| 10, son | ◆ 218 (ilk metin: 780) | Çoban üsse gelir |
 
 ◆ Sonsuz modda 10. geceden sonra her üçüncü gece kızıldır. Kızıl gecenin bütçesi `220 * 1,09^(gun - 10)`, yani her gece yüzde 9 artar; sıradan gecenin bütçesi bunun yüzde 80’idir. Bütçe 30.000’de durur.
 
@@ -863,9 +866,9 @@ Dövüş kuralları:
 - ◆ Fare yokken duvar, oyuncunun önündeki 6 ile 44 piksel arasındaki deliğe oturur: açık olan kapalı olandan, tam karşıdaki yandakinden önce gelir. Malzeme bitince yapı elden bırakılır.
 - İnşa zamanı durdurmaz. Kolay zorlukta zaman yavaş akar. ◆ Hızı 7. bölümdeki zorluk tablosundadır.
 - Onarım saniyede 40 can verir. Sıfırdan onarım malzemenin yarısına mal olur.
-- Sökülen yapının malzemesinin yüzde 70’i geri gelir. ◆ Hasarlı yapıdan kalan canı oranında gelir; jeneratör ve taret kuruldukları günün bedeli üzerinden sayılır. Bahçede duran sebze ve toplayıcıdaki su oyuncuya geçer. Kurulalı 20 saniye olmamış son yapı tam bedeliyle geri gelir, yanlış yere konan duvar ceza olmaz.
+- Sökülen yapının malzemesinin yüzde 70’i geri gelir. ◆ Hasarlı yapıdan kalan canı oranında gelir; jeneratör ve taret kuruldukları günün bedeli üzerinden sayılır. Bahçede duran sebze ve toplayıcıdaki su oyuncuya geçer. Kurulalı 20 saniye olmamış son yapı tam bedeliyle geri gelir, yanlış yere konan duvar ceza olmaz. Ondan eskisini sökmeden önce oyun bir kez sorar; sökerken uzaklaşan işi bırakır.
 - ◆ Güçlü duvar, zayıf duvarın yerine doğrudan kurulur; eskisi sökülmüş sayılır.
-- ◆ Bütün yapılar göğüs hizasındadır; oyuncu duvarının üstünden vurur ve ateş eder.
+- ◆ Bütün yapılar göğüs hizasındadır; oyuncu duvarının üstünden vurur ve ateş eder. Barikatın arkasında kapalı kalan kapı içeriden açılabilir; vuruş ancak açık kapıdan geçer ve oyun bunu söyler.
 - Jeneratör üssün önündeki sokak lambalarını da besleyebilir. Güç yetmezse aygıtlar oyuncunun sıraladığı önceliğe göre kapanır. ◆ Baştaki sıra telsiz, elektrikli çit, taret, projektör, sokak lambalarıdır.
 - Üs her binaya kurulabilir. İtfaiye yalnız ilk öneridir.
 - Üs seviyesi 1 ile 5 arasındadır: 2 için jeneratör, 3 için revir ve 3 kişi, 4 için çelik duvar ve taret, 5 için 6 kişi ve 2 sebze tarhı gerekir. ◆ Jeneratör çalışıyor olmalıdır. Varılan seviye üs taşınana kadar kalır, yapı yıkılsa da düşmez. Oyuncu bu sayılara girmez, o gün yağmada olan girer.
@@ -924,7 +927,7 @@ Dövüş kuralları:
 - ◆ Zombi puanı kimin öldürdüğüne bakmaz: tuzakla ve taretle savunan oyuncu da seviye atlar.
 - ◆ İlk günün on iki dersi 10’ar puandır ve birlikte tek seviye eder. Hikâyenin her adımı ve üssün her yeni seviyesi 80 puandır.
 - n numaralı seviye 80 + 40 × n puan ister. Oyuncu hikâyenin sonunda 20. seviye dolayında olur.
-- Her seviyede rastgele üç yetenek çıkar, oyuncu birini seçer. Okuldaki 3 yetenek kitabının her biri bir seçim daha verir. ◆ Seçim ancak çevre sakinken yapılır. Bütün yetenekler alınınca her seviye küçük bir kalıcı artış verir.
+- Her seviyede rastgele üç yetenek çıkar, oyuncu birini seçer. Okuldaki 3 yetenek kitabının her biri bir seçim daha verir. ◆ Seçim ancak çevre sakinken, elde yapı ya da yarım iş yokken ve can düşmezken yapılır. Üste kimse yaşamıyorken en çok bir Birlik kartı çıkar. Bütün yetenekler alınınca her seviye küçük bir kalıcı artış verir.
 
 | ◆ Dövüş (ilk metin: Savaş) | Hayatta kalma | ◆ Yapı (ilk metin: Mühendis) | ◆ Birlik (ilk metin: Lider) |
 | --- | --- | --- | --- |
@@ -987,7 +990,7 @@ Birden çok koşul sağlanırsa oyuncu seçer. Sonuç ekranı gün gün özet ve
 
 - ◆ Kaybolan bir numune ertesi sabah bulunduğu yere döner; panzehirin yolu kapanmaz.
 - ◆ Sonuç ekranı, üste yaşamış herkesin ve köpeğin sonunu birer cümleyle anlatır.
-- ◆ Hikâyenin hedefleri sıra beklemez. Ekranda tek ana hedef durur; defter o gün yapılabilen ötekileri “Bunlar da yapılabilir” başlığında yeri, gereği ve yararıyla sıralar, yıldız seçilene döner. Hangisi yapılırsa o anda sayılır.
+- ◆ Hikâyenin hedefleri sıra beklemez. Ekranda tek ana hedef durur; defter o gün yapılabilen ötekileri “Bunlar da yapılabilir” başlığında yeri, gereği ve yararıyla sıralar, yıldız seçilene döner. Hangisi yapılırsa o anda sayılır. Kasabanın öbür ucundaki kule, telsizci, numuneler ve laboratuvar 5. günden önce kendiliğinden ana hedef olmaz, defterden seçilir.
 - ◆ Kapanan son o anda söylenir ve defterde nedeniyle kalır: telsizci ölünce Tahliye kapanır, altı kişi kalmayınca Kalmak zora girer. Panzehir kapanmaz.
 
 ### Modlar
@@ -1010,12 +1013,12 @@ Ayrıca 24 başarım olsun. Yarısı beceriyi, yarısı merakı ödüllendirsin.
 
 - Oyun ekranı sade kalsın: sol üstte gün, saat ve dalga, sol altta can ve dayanıklılık, altta 6 hızlı yuva, sağ altta mermi. Yerleşim `docs/hedef-gorunum.png` görüntüsündeki gibidir.
 - ◆ Telefonda can ve dayanıklılık da sol üste geçer, altta başparmaklara yer kalır.
-- Tokluk, su, uyku ve enfeksiyon simgeleri yalnız değer kötüleşince belirsin. ◆ Tokluk, su ve uyku 40’a inince görünür; simgenin altındaki nokta sayısı ne kadar kötü olduğunu söyler: 40’ta bir, 20’de iki, 0’da üç. Kanama, üşüme ve korku da aynı sırada durur.
-- ◆ O anki görev yalnız 1. gün üst kenarın ortasında yazar. Sonra yalnız ipucu çıkar, görevler defterde durur. Hedefin yönünü kenarda bir yıldız ve metre olarak uzaklığı gösterir (16 piksel 1 metredir); ilk günden sonra yıldız yalnız gündüz durur, alacakaranlıktan sonra evin yolu görünür. Hedef görüntüye girince yıldız küçülür ve onun üstünde asılı durur. Telefonda satırlar başparmağın düğmelerinin yanında biter.
-- ◆ Görüntünün dışından gelen avcı kenarda göz simgesiyle ve sayısıyla, sıradaki dalga yayla gösterilir. Gece yaklaşırken uzaktaki oyuncuya üssün yönü ve uzaklığı görünür.
+- Tokluk, su, uyku ve enfeksiyon simgeleri yalnız değer kötüleşince belirsin. ◆ Tokluk, su ve uyku 40’a inince görünür; simgenin altındaki nokta sayısı ne kadar kötü olduğunu söyler: 40’ta bir, 20’de iki, 0’da üç. Kanama, üşüme ve korku da aynı sırada durur; dik telefonda bu sıra çubukların yanındadır.
+- ◆ O anki görev yalnız 1. gün üst kenarın ortasında yazar. Sonra yalnız ipucu çıkar, görevler defterde durur. Hedefin yönünü kenarda bir yıldız ve metre olarak uzaklığı gösterir (16 piksel 1 metredir); ilk günden sonra yıldız yalnız gündüz durur, alacakaranlıktan sonra evin yolu görünür. Hedef görüntüye girince yıldız küçülür ve onun üstünde asılı durur; hedefe bir kapıdan gidiliyorsa önce o kapının üstünde. Telefonda satırlar başparmağın düğmelerinin yanında biter.
+- ◆ Görüntünün dışından gelen avcı kenarda göz simgesiyle ve sayısıyla, sıradaki dalga yayla gösterilir. Göstergenin ya da bir düğmenin altında kalan avcı da böyle görünür. Gece yaklaşırken uzaktaki oyuncuya üssün yönü ve uzaklığı görünür.
 - ◆ Görüntünün dışından gelen asit ya da patlama oyuncuya değince ekranın o kenarı 1,2 saniye kızarır.
 - ◆ Haberler ve altyazılar göstergenin boş bıraktığı yerde durur: can çubuğunu, yuvaları, saati, hedefi ve oyuncuyu, açık sayfada başlığı, düğmeleri ve sekmeleri örtmez. Telefonda haberler teker teker gelir. Sığmayan haberin harfi küçülür, uzunu iki parçada gelir. Sayfa açıkken yakındaki eşyanın ipucu çizilmez.
-- ◆ Görevlerin söylemediği şeyler birer kez, ilk işe yaradıkları anda söylenir: koşmak, itmek, yuvarlanmak, avlu boşken ışık, ısırık, kenardaki gözler, kulak işareti, gündüz jeneratör, sigorta panosu, harita, görüşü çevirmek. Kendiliğinden yapana söylenmez.
+- ◆ Görevlerin söylemediği şeyler birer kez, ilk işe yaradıkları anda söylenir: koşmak, itmek, yuvarlanmak, avlu boşken ışık, ısırık, kenardaki gözler, kulak işareti, gündüz jeneratör, sigorta panosu, harita, görüşü çevirmek. Kendiliğinden yapana söylenmez. Dövüşte söylenen söz, nedeni geçince kalkar.
 - ◆ Alacakaranlıkta saatin yanında geceye kalan süre yazar.
 - Oyun ekranının bilgilerini tuvale çiz. Menüleri, çantayı ve ayarları HTML ile kur; böylece klavye odağı ve ekran okuyucu çalışır.
 - Ekranlar: ana menü, kayıt yuvaları, yeni oyun, çanta ve üretim, inşa çarkı, harita, defter, telsiz, ayarlar, ölüm, sonuç, yapımcılar. ◆ Eklenenler: sigorta panosu, yetenek seçimi, takas, konuşma, duraklatma, başarımlar.

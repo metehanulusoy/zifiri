@@ -51,8 +51,17 @@ class Walk {
 
   look = (): Promise<Look> => this.on('look');
 
+  /** A card that has been won opens by itself, and as long as it lies there no key reaches the world. */
+  async cards(): Promise<void> {
+    while ((await this.look()).screen === 'skills') {
+      await this.page.waitForTimeout(700);
+      await this.press('card-0');
+    }
+  }
+
   /** Carries the player to a place and turns his eyes to it. */
   async to(at: Stage.At, near = 12): Promise<void> {
+    await this.cards();
     await this.on('carry', at[0], at[1], near);
     // The camera glides after him and leans towards the mouse, so the hand follows until both rest.
     let last = [0, 0];
@@ -75,14 +84,20 @@ class Walk {
 
   /** Holds the key until the piece of work is done. Some of it is done at once. */
   async work(key: string): Promise<string> {
+    await this.cards();
     const { does } = await this.look();
     const busy = async (): Promise<boolean> => (await this.look()).mode === 'act';
+    let begun = false;
     await this.page.keyboard.down(key);
-    for (let k = 0; k < 10 && !(await busy()); k++) await this.page.waitForTimeout(100);
+    for (let k = 0; k < 10 && !begun; k++) {
+      await this.page.waitForTimeout(100);
+      begun = await busy();
+    }
     for (let k = 0; k < 200 && (await busy()); k++) await this.page.waitForTimeout(100);
     await this.page.keyboard.up(key);
     await this.page.waitForTimeout(300);
-    return does;
+    // The card may have opened in the very moment of the press.
+    return !begun && (await this.look()).screen === 'skills' ? this.work(key) : does;
   }
 
   async press(key: string): Promise<void> {
@@ -111,10 +126,8 @@ class Walk {
         this.say(`${what}: evet`);
         return s;
       }
-      // The guards have won a card in the meantime. It is taken before the game goes on.
       if (s.screen === 'skills') {
-        await this.page.waitForTimeout(700);
-        await this.press('card-0');
+        await this.cards();
         continue;
       }
       if (Date.now() > end) {
@@ -157,7 +170,7 @@ async function rescue(w: Walk): Promise<void> {
   w.say(`telsizci ${who.state}${who.hurt ? ', yaralı' : ''}`);
   await w.to(who.at);
   await w.must('konuşmak öneriliyor', s => s.does === 'people.talk' || s.does === 'people.carry');
-  await w.hold(E, 0.8);
+  await w.work(E);
   await w.must('konuşuyor', s => s.screen === 'dialog');
   await w.shot('tanisma');
   w.say(await w.words());

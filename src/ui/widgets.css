@@ -158,7 +158,7 @@
 .ring.small span {
   overflow: hidden;
 }
-.zui.leafs .scr {
+.zui.leafing .scr {
   padding-bottom: calc(var(--safe-b) + 13 * var(--fp) + 9 * var(--px));
 }
 

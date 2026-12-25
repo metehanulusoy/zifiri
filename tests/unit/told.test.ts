@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { GLARE } from '../../src/data/player.ts';
+import { DAY } from '../../src/data/game.ts';
+import { GLARE, LIGHTS } from '../../src/data/player.ts';
 import { TRUCK } from '../../src/data/vehicles.ts';
 import { SHAPES } from '../../src/sim/vehicle/body.ts';
 import { Camera } from '../../src/render/camera.ts';
 import { Hud, type HudView } from '../../src/render/hud/hud.ts';
 import { INK } from '../../src/render/hud/ink.ts';
+import { clock } from '../../src/sim/clock.ts';
+import { needs } from '../../src/sim/needs.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { Wave } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
 import { Ground } from '../../src/world/grid.ts';
-import { testSim } from '../helpers.ts';
+import { run, testSim } from '../helpers.ts';
 import { go, pack, plain, SYSTEMS } from './vehicle-kit.ts';
 
 describe('the line beside the clock at night', () => {
@@ -76,6 +79,11 @@ describe('the price in the words over the truck', () => {
     pack(sim, 'fuel', 9);
     go(sim, 5, { ay: 1 });
     expect(p.focus).toMatchObject({ kind: 'refit', label: 'act.pourFuel', arg: `${TRUCK.needsFuel}` });
+    // Without a tyre it goes nowhere, and the generator could do with the cans.
+    v.hasTyre = false;
+    go(sim, 5, { ay: 1 });
+    expect(p.focus).toMatchObject({ kind: 'vehicle', label: 'act.truckLook' });
+    v.hasTyre = true;
     // It has run before and is low: at the door it is a door, at the cap it takes what fits.
     sim.s.story.flags.truckRuns = 1;
     v.fuel = 1;
@@ -84,5 +92,26 @@ describe('the price in the words over the truck', () => {
     p.x = 2000 - SHAPES.truck.long * 0.6;
     go(sim, 5, { ay: 1 });
     expect(p.focus).toMatchObject({ kind: 'refit', arg: `${Math.min(9, TRUCK.tank - 1)}` });
+  });
+});
+
+describe('a flashlight left burning', () => {
+  const half = LIGHTS.flashlight.life / 2;
+  const told = (hour: number, charge: number): string[] => {
+    const sim = testSim({}, [clock, needs]);
+    const { s } = sim;
+    s.t = hour;
+    Object.assign(s.player.light, { owned: true, on: true, charge });
+    run(sim, 60, {}, [clock, needs]);
+    return s.news.map(n => n.key).filter(key => key.startsWith('say.battery'));
+  };
+
+  it('is mentioned by day, once half of its battery is gone', () => {
+    const noon = DAY.dawn + 4000;
+    expect(told(noon, half + 0.5)).toEqual(['say.batteryHalf']);
+    expect(told(noon, half - 5)).toEqual([]);
+    // At night it burns for a reason.
+    expect(told(NIGHT_START + 4000, half + 0.5)).toEqual([]);
+    expect(told(noon, 0.5)).toEqual(['say.battery']);
   });
 });

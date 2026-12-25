@@ -271,9 +271,11 @@ export class Screen {
     const { rooms } = this.hud;
     if (!this.stage || !rooms) return null;
     const dot = this.hs / this.dpr;
-    const { news, sounds, goal, signs, up } = rooms;
+    const { news, sounds, beside, goal, signs, up } = rooms;
     const of = (b: Box): Box => scaled(b, dot);
-    return { dot, up, news: of(news), sounds: sounds && of(sounds), goal: goal && of(goal), signs: signs.map(of) };
+    const maybe = (b: Box | null): Box | null => b && of(b);
+    const [more, second, plate] = [sounds, beside, goal].map(maybe);
+    return { dot, up, news: of(news), sounds: more, beside: second, goal: plate, signs: signs.map(of) };
   }
 
   /** 0 for a dark corner, 1 for snow in the beam of a lamp. A few dozen pixels are enough to tell. */

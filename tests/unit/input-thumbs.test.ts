@@ -124,6 +124,39 @@ describe('touch', () => {
     expect(tap(move.x, move.y)).toBe(0);
   });
 
+  it('strikes at somebody under a finger that rests on him, and at nobody else', () => {
+    const p = phone();
+    p.sim.s.t = DAY.dawn + 1000;
+    p.sim.s.player.slots[0] = { id: 'pistol', n: 1, mag: 12 };
+    const rest = (ms: number, x: number, y: number, slip = 0): number => {
+      p.finger('down', 1, x, y);
+      p.t += ms;
+      if (slip > 0) p.finger('move', 1, x + slip, y);
+      p.finger('up', 1, x + slip, y);
+      return edges(p.steps(9), Btn.Fire);
+    };
+    const { player: me } = p.sim.s;
+    const [x, y] = [p.ctx.px + 70, p.ctx.py - 50];
+    expect(rest(450, x, y)).toBe(0);
+    spawnZombie(p.sim, me.x + 70 / p.ctx.scale, me.y - 50 / p.ctx.scale / 0.72, 'walker', ZState.Chase);
+    expect(rest(450, x, y)).toBe(1);
+    expect(p.facing).toBeCloseTo(Math.atan2(-50 / 0.72, 70), 1);
+    // A thumb that has settled there, or that slides, means something else.
+    expect(rest(1200, x, y)).toBe(0);
+    expect(rest(450, x, y, 20)).toBe(0);
+  });
+
+  it('gives both sticks to thumbs that come down a little above their strip', () => {
+    const p = phone();
+    const y = PHONE.h - touchLayout(PHONE, 1, false).band - 2;
+    p.finger('down', 1, 62, y);
+    p.finger('down', 2, 328, y);
+    p.finger('move', 1, 62 - RADIUS * 0.6, y);
+    p.finger('move', 2, 328, y - RADIUS * 0.6);
+    p.frames(20);
+    expect([p.f.mx, p.facing]).toEqual([expect.closeTo(-1, 1), expect.closeTo(-Math.PI / 2, 1)]);
+  });
+
   it('gives quick slots to the canvas at the first touch', () => {
     const p = phone();
     const taps: number[][] = [];
@@ -211,6 +244,13 @@ describe('touch', () => {
     expect(press('weapon')[0]).toBe(Btn.Alt);
     player.slots[0] = { id: 'pistol', n: 1, mag: 3 };
     player.slots[1] = { id: 'ammo9', n: 10 };
+    expect(press('weapon')[0]).toBe(Btn.Reload);
+    // Somebody is one step away and comes nearer. That is the moment for a shove, not for a new magazine.
+    const near = spawnZombie(p.sim, player.x + 36, player.y, 'walker', ZState.Chase);
+    p.frames(40);
+    expect(press('weapon')[0]).toBe(Btn.Alt);
+    p.sim.s.zombies.alive[near] = 0;
+    p.frames(40);
     expect(press('weapon')[0]).toBe(Btn.Reload);
     // Without anything in front of the player there is no context button.
     expect(press('context')[0]).toBe(0);

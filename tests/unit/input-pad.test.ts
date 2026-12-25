@@ -94,9 +94,25 @@ describe('pad', () => {
     p.frames();
     expect(p.f.buttons).toBe(Btn.Roll);
     expect(heard).toEqual([
-      [0, 1, false, false],
-      [0, 0, true, false],
+      [0, 1, false, false, 0, 0],
+      [0, 0, true, false, 0, 0],
     ]);
+  });
+
+  it('hands the right stick to the open page for as long as it is held', () => {
+    const p = new Desk();
+    const heard: unknown[][] = [];
+    onMenu((...a) => heard.push(a));
+    p.input.setMenuMode(true);
+    p.pad([0, 0, 0, 0], { 9: 1 });
+    p.frames();
+    heard.length = 0;
+    p.pad([0, 0, 0, 1]);
+    p.frames(3);
+    p.pad([0, 0, 0, 0]);
+    p.frames(3);
+    const pulled = [0, 0, false, false, 0, 1];
+    expect(heard).toEqual([pulled, pulled, pulled, [0, 0, false, false, 0, 0]]);
   });
 
   it('builds with one button and changes its mind with the other', () => {

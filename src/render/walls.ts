@@ -60,6 +60,8 @@ function pattern(b: Building, s: number, z: number, t: Uint32Array): number {
   }
 }
 
+const leafOf = (b: Building): Color => (b.kind === 'house' ? 'bark' : 'umber');
+
 const GOODS: Color[] = ['leaf', 'red', 'mustard', 'bone', 'orange', 'signgreen'];
 
 /** What fills one tile of wall: solid, or an opening with a window, door or shutter in it. */
@@ -105,7 +107,7 @@ function opening(
       const fr = tones(b.frame, face);
       if (x === 2 || x === 13 || z === 22) return fr[1];
       if (kind === Edge.DoorOpen || kind === Edge.DoorBroken) return 0;
-      const d = tones(b.kind === 'house' ? 'bark' : 'umber', face);
+      const d = tones(leafOf(b), face);
       if (x === 11 && z === 10) return tones('mustard', face)[2];
       if ((x === 4 || x === 10) && z > 3 && z < 19 && z !== 11) return d[1];
       return z === 0 ? d[0] : d[2];
@@ -272,6 +274,12 @@ export function drawEdge(
     base.top(m[0], m[1], m[2], m[3], h - 1, owner, () => capTone);
     base.top(m[4], m[5], m[6], m[7], h - 1, owner, () => capTone);
   } else base.top(x0, y0, x1, y1, h - 1, owner, () => capTone);
+  // Seen from above a shut door would be a piece of wall: its leaf shows in the cut, between the posts.
+  if (kind === Edge.Door || kind === Edge.DoorLocked) {
+    const leaf = flat(leafOf(b), 1.25, 0);
+    const m = north ? [gx + 2, gy - 2, gx + 14, gy + 2] : [gx - 2, gy + 2, gx + 2, gy + 14];
+    base.top(m[0], m[1], m[2], m[3], h - 1, owner, () => leaf);
+  }
   const end: Shader = (_s, _z, f) => tones(partition ? b.inner : b.wall, f)[1];
   if (e0)
     base.face(

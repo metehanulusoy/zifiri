@@ -239,8 +239,8 @@ function simple(e: El, step: string): boolean {
     if (p.startsWith('.')) return e.classList.contains(p.slice(1));
     if (p.startsWith('#')) return e.getAttribute('id') === p.slice(1);
     if (!p.startsWith('[')) return e.tagName === p.toUpperCase();
-    const [, name, , value] = /^\[([\w-]+)(="?([^"]*)"?)?\]$/.exec(p)!;
-    return value === undefined ? e.hasAttribute(name) : e.getAttribute(name) === value;
+    const [, name, value] = /^\[([\w-]+)(?:="?((?:[^"\\]|\\.)*)"?)?\]$/.exec(p)!;
+    return value === undefined ? e.hasAttribute(name) : e.getAttribute(name) === value.replace(/\\(.)/g, '$1');
   });
 }
 
@@ -282,7 +282,7 @@ export class Page {
       ResizeObserver: class {
         observe(): void {}
       },
-      CSS: { escape: (s: string) => s },
+      CSS: { escape: (s: string) => s.replace(/["\\]/g, '\\$&') },
       requestAnimationFrame: (fn: (t: number) => void) => setTimeout(() => fn(performance.now()), 16),
       cancelAnimationFrame: (id: number) => clearTimeout(id),
       addEventListener: (name: string, fn: Listener) => win.addEventListener(name, fn),

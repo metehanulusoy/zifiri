@@ -3,6 +3,7 @@ import { SHOVE } from '../data/weapons.ts';
 import { getLang, t } from '../i18n/index.ts';
 import { countIn } from '../sim/bag.ts';
 import { gunDef } from '../sim/economy/ids.ts';
+import { useless } from '../sim/economy/using.ts';
 import { maxHealth } from '../sim/fitness.ts';
 import { magSize } from '../sim/guns.ts';
 import type { Command } from '../sim/input.ts';
@@ -76,10 +77,13 @@ function wordsOf(l: string, a: string): string {
   return words;
 }
 
+/** So much farther than a shove reaches somebody counts as close: he comes nearer while the thumb is on its way. */
+const COMING = { first: 18, then: 26 } as const;
+
 /** Does somebody stand within reach of a shove? What has been seen that near counts until it is a step away again. */
 function isClose(s: GameState, before: boolean): boolean {
   const { player: p, zombies: z } = s;
-  const reach = SHOVE.reach + (before ? 16 : 8);
+  const reach = SHOVE.reach + (before ? COMING.then : COMING.first);
   for (let i = 0; i < z.n; i++)
     if (z.alive[i] === 1 && (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 < reach * reach) return true;
   return false;
@@ -141,13 +145,15 @@ function readFocus(p: Player, out: Scene): void {
 /**
  * What a touch on a quick slot orders. What is eaten, drunk or put on a wound needs no aim: it is used at once, before
  * whatever the hands are doing, and the weapon stays in the hand. So does the torch, which burns in the other one.
+ * What would be of no use now breaks nothing off, it only says why.
  */
-export function slotOrders({ s }: Sim, i: number): Command[] {
-  const { slots, action } = s.player;
+export function slotOrders(sim: Sim, i: number): Command[] {
+  const { slots, action } = sim.s.player;
   const id = slots[i]?.id;
   if (!id || (ITEMS[id].use === 0 && id !== 'torch')) return [{ type: 'slot', i }];
   if (action?.kind === 'use') return [];
-  return action && id !== 'torch' ? [{ type: 'cancel' }, { type: 'use', i }] : [{ type: 'use', i }];
+  const first = action && id !== 'torch' && !useless(sim, id);
+  return first ? [{ type: 'cancel' }, { type: 'use', i }] : [{ type: 'use', i }];
 }
 
 /**

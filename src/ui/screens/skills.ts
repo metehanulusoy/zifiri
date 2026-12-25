@@ -3,7 +3,7 @@ import { SKILLS, type SkillId, type SkillTree } from '../../data/skills.ts';
 import { hasText, t, upper } from '../../i18n/index.ts';
 import { indexCard } from '../art/machines.ts';
 import { panel } from '../art/panel.ts';
-import { h } from '../dom.ts';
+import { h, only } from '../dom.ts';
 import { ICON_IDS, type IconId } from '../icons/index.ts';
 import { caps, icon, screen } from '../parts/bits.ts';
 import type { MakeScreen } from '../types.ts';
@@ -22,6 +22,10 @@ export const makeSkills: MakeScreen = ui => {
     ui.answered();
     ui.close();
   };
+  const keys = offer.map((_, i) => h('span', { class: 'keycap', at: { 'aria-hidden': 'true' } }, i + 1));
+  /** The numbers help whoever has a keyboard in front of him, and he may take up the pad while he is reading. */
+  const live = (): void => keys.forEach(k => only(k, ui.input.device === 'keyboard'));
+  live();
   const cards = offer.map((id, i) => {
     const tree = (SKILLS as Partial<Record<string, { tree: SkillTree }>>)[id]?.tree;
     const known = (ICON_IDS as string[]).includes(id);
@@ -37,7 +41,7 @@ export const makeSkills: MakeScreen = ui => {
       h('span', 'card-pic', icon((known ? id : 'star') as IconId, 3)),
       h('span', 't1 card-title', t('skill.' + id)),
       h('span', 'card-line', hasText(`skill.${id}.d`) ? t(`skill.${id}.d`) : ''),
-      ui.input.device === 'keyboard' && h('span', { class: 'keycap', at: { 'aria-hidden': 'true' } }, i + 1),
+      keys[i],
     );
     return panel(
       card,
@@ -69,6 +73,7 @@ export const makeSkills: MakeScreen = ui => {
   el.dataset.must = '';
   return {
     el,
+    live,
     key(e) {
       const i = Number(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0) - 1;
       if (i < 0 || i >= offer.length || e.repeat || el.classList.contains('wait')) return false;

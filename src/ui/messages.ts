@@ -57,6 +57,9 @@ function neededOf(page: HTMLElement): Box[] {
   });
 }
 
+/** What a page shows better than the news that led to it. */
+const SHOWN: Readonly<Record<string, readonly string[]>> = { switches: ['say.lampsWait'] };
+
 /** Does more than half of a box look out beside the page that lies over it? */
 const looksOut = (b: Box, page: Box): boolean => under(b, [page]) * 2 < (b[2] - b[0]) * (b[3] - b[1]);
 
@@ -115,13 +118,17 @@ export class Messages {
     const { toasts, captions, rooms } = this;
     const { sim, paused } = ui.app;
     const touch = ui.input.device === 'touch';
+    if (page && page !== this.page) toasts.unsay(SHOWN[page.dataset.screen ?? ''] ?? []);
     this.root.classList.toggle('touch', touch);
     toasts.hold(paused);
     // Nothing makes a sound while the game is held, and what was heard before would only cover the page.
     captions.el.hidden = paused;
     // On a phone two of them would stand where somebody has to see what comes.
     toasts.frame(sim?.s ?? null, dt, page || Math.min(innerWidth, innerHeight) < PHONE ? 1 : 3);
-    const free = page || !rooms ? '' : [rooms.news, rooms.sounds, rooms.goal].map(b => b?.map(Math.round)).join();
+    const free =
+      page || !rooms
+        ? ''
+        : [rooms.news, rooms.sounds, rooms.beside, rooms.goal].map(b => b?.map(Math.round)).join();
     const now = [innerWidth, innerHeight, ui.scale.fp, touch, paused, free].join(' ');
     const same = now === this.last && page === this.page && !toasts.changed && !captions.changed;
     if (same && !(page && this.isInTheWay(page, dt))) return;
@@ -167,19 +174,35 @@ export class Messages {
   /** News and sounds stand in the rooms that the display leaves free. */
   private overGame(rooms: Rooms, px: number, letters: Letters): void {
     const { toasts, captions } = this;
-    const { news, sounds, goal, up } = rooms;
+    const { news, sounds, beside, goal, up } = rooms;
     const gap = 3 * px;
     const side = news[2] < innerWidth / 2 ? 'left' : 'mid';
-    // On a phone lying down all words hang from the upper rim: first the goal, then the news, then the sounds.
-    const below = goal && !up && goal[0] < news[2] && goal[2] > news[0] ? goal[3] + gap - news[1] : 0;
+    // Standing up the sounds have a strip below the news. A long one needs a second line, and the news make room for it.
+    if (up && sounds && sounds[1] >= news[3] - 1) {
+      this.fit(captions, [{ box: sounds, up, side: 'mid' }], letters);
+      const heard = this.lines(captions.el);
+      const over = heard.length > 0 ? Math.max(0, news[3] - around(heard)[1] + gap) : 0;
+      this.fit(toasts, [{ box: cut(news, up, over, 0), up, side }], letters);
+      return;
+    }
+    // On a phone lying down all words hang from the upper rim: first the goal, then the news, then the sounds. Where not
+    // even one small line has room between the goal and the player, the news take its place. It is back right after them.
+    const under = goal && !up && goal[0] < news[2] && goal[2] > news[0] ? goal[3] + gap - news[1] : 0;
+    const below = news[3] - news[1] - under < 13 * letters.least + 5 * px - 1 ? 0 : under;
     // Where both share a room, the news leave one line for the sounds.
-    const line = sounds ? 0 : 13 * letters.most + gap * 2;
+    const line = sounds || beside ? 0 : 13 * letters.most + gap * 2;
     this.fit(toasts, [{ box: cut(news, up, below, line), up, side }], letters);
     const lines = this.lines(toasts.el);
     const own = around(lines);
-    const used = lines.length > 0 ? own[3] - own[1] + gap : 0;
-    const rest = sounds ?? cut(news, up, below + used, 0);
-    this.fit(captions, [{ box: rest, up, side: sounds ? 'mid' : side }], letters);
+    const after = lines.length === 0 ? under : gap + (up ? own[3] - own[1] : own[3] - news[1]);
+    // Sounds come all the time and would hide the goal for good. So they rather stand beside the player, as small as they
+    // can, and only where that is too narrow in the place of the goal.
+    const first: Place = { box: sounds ?? cut(news, up, after, 0), up, side: sounds ? 'mid' : side };
+    const tries: [Place, Letters][] = [[first, letters]];
+    const small = { ...letters, most: letters.least };
+    if (beside) tries.push([{ box: cut(beside, up, after, 0), up, side: 'left' }, small]);
+    if (!sounds && lines.length === 0) tries.push([{ box: news, up, side }, letters]);
+    tries.some(([place, sizes]) => this.fit(captions, [place], sizes));
   }
 
   /**
@@ -209,7 +232,7 @@ export class Messages {
 
   /**
    * Several lines stand together only in letters of the wished size. For a single one they may be smaller, then it moves
-   * to the nearest free place, and at last it comes in two parts.
+   * to the nearest free place, and at last it comes in two parts. False when even that is too much.
    */
   private fit(
     words: Toasts | Captions,
@@ -217,14 +240,15 @@ export class Messages {
     letters: Letters,
     taken: readonly Box[] = [],
     paper?: Box,
-  ): void {
+  ): boolean {
     const { el } = words;
     while (this.settle(el, places, { ...letters, least: letters.most }, taken, paper) > 0) {
       if (words.fewer()) continue;
-      if (this.settle(el, places, letters, taken, paper) === 0) return;
-      if (taken.length > 0 && this.settle(el, places, letters, taken, paper, true) === 0) return;
-      if (words !== this.toasts || !this.toasts.halve()) return;
+      if (this.settle(el, places, letters, taken, paper) === 0) return true;
+      if (taken.length > 0 && this.settle(el, places, letters, taken, paper, true) === 0) return true;
+      if (words !== this.toasts || !this.toasts.halve()) return false;
     }
+    return true;
   }
 
   /**

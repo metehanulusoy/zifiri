@@ -49,6 +49,8 @@ export function useSlot(sim: Sim, i: number): void {
   if (def.use > 0) {
     const why = useless(sim, stack.id);
     if (why) say(sim, why);
+    // Asked for in the middle of a roll, it comes as soon as he is on his feet again.
+    else if (p.mode === 'roll') sim.later.push({ type: 'use', i });
     else begin(sim, 'use', itemIndex(stack.id), def.use, i);
     return;
   }

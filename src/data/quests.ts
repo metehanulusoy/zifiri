@@ -86,11 +86,20 @@ export const STEP = {
   window: 160,
   /** Seconds a hint stays; afterwards it never comes back. */
   shows: 14,
+  /** Only the jobs of the first evening do, for whoever has stood there so long, until he has gone on for so long. */
+  idle: 3,
+  leaves: 4,
   /** So many seconds of a new day belong to the line about the night. See render/hud/morning.ts. */
   morning: 7,
   /** Ticks between two looks at the current step. */
   every: 6,
 } as const;
+
+/** These lead into the most dangerous corners of the town. Until that day they wait in the notebook for whoever dares. */
+export const FAR: { day: number; goals: ReadonlySet<QuestId> } = {
+  day: 5,
+  goals: new Set<QuestId>(['tower', 'operator', 'samples', 'lab']),
+};
 
 /** The tower has to be repaired and somebody who can use it has to live in the base. */
 export const HELPERS = { base: 5, people: 6, samples: 3 } as const;
@@ -106,4 +115,6 @@ export const CHAIN = {
   /** So many are a crowd, and so close they stand within the reach of an arm. */
   crowd: 3,
   reach: 44,
+  /** Blows that took so much health in these seconds ended it, even if the wound took the last drop. */
+  struck: 25,
 } as const;

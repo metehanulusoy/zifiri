@@ -25,10 +25,13 @@ export interface Sim {
 }
 
 /** Something the player can do near a thing in the world. */
+/** What a deed is about. It `calls` when it counts as looked at, wherever the eyes of the player are. */
+export type Target = Focus & { rank: number; calls?: boolean };
+
 export interface Deed {
   kind: string;
   /** Best target in reach, or null. Lower `rank` wins over distance. */
-  find(sim: Sim, x: number, y: number, reach: number): (Focus & { rank: number }) | null;
+  find(sim: Sim, x: number, y: number, reach: number): Target | null;
   /** Called when the hold time is over, at once for instant deeds. */
   done(sim: Sim, id: number): void;
   /** Called every tick while the player holds on. Return false to stop. */

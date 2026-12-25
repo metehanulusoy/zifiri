@@ -58,6 +58,11 @@ function lists<T extends Partial<Record<ActionId, unknown[]>>>(
   for (const a of ACTIONS) {
     const young = a in raw ? undefined : out[a];
     if (!young) continue;
+    // The button for the bandage was free before: whoever has something there has chosen it himself.
+    if (a === 'bandage' && ACTIONS.some(b => b in raw && out[b]?.some(k => young.includes(k)))) {
+      Object.assign(out, { [a]: [] });
+      continue;
+    }
     for (const b of ACTIONS) {
       const had = b in raw ? out[b] : undefined;
       if (!had?.some(k => young.includes(k))) continue;

@@ -45,13 +45,13 @@ No cookies, no tracking. The game never contacts any address but its own, and yo
 | | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
 | Walk, aim | W A S D or arrows, mouse | Left stick, right stick |
-| Hit, shoot | Left button | RT |
-| Throw or use what you hold | Right button | LT |
+| Hit, shoot, use what you hold | Left button | RT |
+| Shove or throw | Right button | LT |
 | Run, crouch, roll | Shift, C, space | L3, B, A |
 | Search, pick up, open doors | E | X |
 | Flashlight | F | D-pad up |
 | Reload | R | Y |
-| Bandage | G | |
+| Bandage | G | R3 |
 | Change what you hold | 1 to 6, wheel | D-pad left, right |
 | Turn the camera | Z, X | LB, RB |
 | Bag, build, map, notebook | Tab, B, M, J | View, then LB and RB |

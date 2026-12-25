@@ -25,7 +25,7 @@ export type AwayReason = 'blur' | 'hidden' | 'fullscreen' | 'pad';
 
 /** What the application wants to hear, see index.ts. */
 export interface Hooks {
-  menu: ((dx: number, dy: number, ok: boolean, back: boolean) => void) | null;
+  menu: ((dx: number, dy: number, ok: boolean, back: boolean, px: number, py: number) => void) | null;
   tap: ((x: number, y: number) => boolean | void) | null;
   away: ((why: AwayReason) => void) | null;
 }
@@ -317,8 +317,8 @@ export class Controls implements Input, MouseListener, PadListener, FingerListen
     this.use('pad', pressed);
   }
 
-  padMenu(dx: number, dy: number, ok: boolean, back: boolean): void {
-    this.hooks.menu?.(dx, dy, ok, back);
+  padMenu(dx: number, dy: number, ok: boolean, back: boolean, px: number, py: number): void {
+    this.hooks.menu?.(dx, dy, ok, back, px, py);
   }
 
   padGone(): void {

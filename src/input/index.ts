@@ -32,7 +32,7 @@ export function createInput(
   return last;
 }
 
-/** The pad in a menu: a direction, confirm and back, every frame for as long as one of them is held. */
+/** The pad in a menu: a direction, confirm, back and the right stick, every frame for as long as one is held. */
 export function onMenu(cb: NonNullable<Hooks['menu']>): void {
   hooks.menu = cb;
 }

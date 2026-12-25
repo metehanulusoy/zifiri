@@ -9,7 +9,7 @@ import { isInner } from './hurt.ts';
 import { nextPlace } from './loot.ts';
 import { isBeset } from './near.ts';
 import { ahead } from './reach.ts';
-import type { Deed, Sim, System } from './sim.ts';
+import type { Deed, Sim, System, Target } from './sim.ts';
 import type { Focus } from './state.ts';
 import { DT } from './time.ts';
 
@@ -50,14 +50,14 @@ const LEISURE: ReadonlySet<string> = new Set([
 function look(sim: Sim): Focus | null {
   const { player: p } = sim.s;
   const danger = isBeset(sim.s, p.x, p.y, DANGER);
-  let best: (Focus & { rank: number }) | null = null;
+  let best: Target | null = null;
   let score = Infinity;
   for (const d of deeds.values()) {
     const f = d.find(sim, p.x, p.y, PLAYER.reach);
     if (!f) continue;
     const dx = f.x - p.x;
     const dy = f.y - p.y;
-    const later = (ahead(sim, f.x, f.y) >= MEANT ? 0 : 1e5) + (danger && LEISURE.has(d.kind) ? 2e5 : 0);
+    const later = (f.calls || ahead(sim, f.x, f.y) >= MEANT ? 0 : 1e5) + (danger && LEISURE.has(d.kind) ? 2e5 : 0);
     const v = later + f.rank * 1000 + Math.sqrt(dx * dx + dy * dy);
     if (v < score) {
       score = v;
@@ -65,7 +65,7 @@ function look(sim: Sim): Focus | null {
     }
   }
   if (!best) return null;
-  const { rank: _rank, ...focus } = best;
+  const { rank: _rank, calls: _calls, ...focus } = best;
   return focus;
 }
 

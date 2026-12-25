@@ -8,13 +8,16 @@ import type { NightResult, Task } from './bot/night.ts';
 const HELP = `Plays the seven games by which the brief judges the balance and prints them as tables for docs/DENGE.md.
 Ends with an error when a goal is missed.
 
-  node tools/goals.ts --runs 200 --workers 8 [--only 1,3]`;
+  node tools/goals.ts --runs 200 --workers 8 [--only 1,3] [--crowd 120]
+
+--crowd is the most zombies at once: 300 on a computer, 120 on a phone.`;
 
 const { values: v } = parseArgs({
   options: {
     runs: { type: 'string', default: '200' },
     workers: { type: 'string', default: String(availableParallelism()) },
     only: { type: 'string', default: '' },
+    crowd: { type: 'string', default: '300' },
     help: { type: 'boolean', default: false },
   },
 });
@@ -62,6 +65,7 @@ const tasks: Task[] = chosen.flatMap(g =>
     habit: g.habit,
     each: false,
     scale: 1,
+    crowd: Number(v.crowd),
   })),
 );
 const started = performance.now();

@@ -44,8 +44,14 @@ export function addXp(sim: Sim, points: number): void {
 /** Three skills the player lacks, or what is left of them. Whoever knows everything chooses small gifts. */
 function deal(sim: Sim): string[] {
   const { s, rng } = sim;
-  const lacks: string[] = SKILL_IDS.filter(id => !hasSkill(s, id));
-  if (lacks.length > 0) return rng.story.shuffle(lacks).slice(0, CARDS.offer);
+  const lacks = rng.story.shuffle(SKILL_IDS.filter(id => !hasSkill(s, id)));
+  if (lacks.length > 0) {
+    // As long as nobody lives in the house one card about people is a promise. Two of them would be no choice.
+    const alone = !s.people.some(q => q.state === 'base');
+    const first = lacks.find(id => SKILLS[id].tree === 'lead');
+    const fit = alone ? lacks.filter(id => SKILLS[id].tree !== 'lead' || id === first) : lacks;
+    return (fit.length < CARDS.offer ? lacks : fit).slice(0, CARDS.offer);
+  }
   return SPARE_GIFTS.filter((_, k) => (s.player.gifts[k] ?? 0) < CARDS.gifts);
 }
 
@@ -100,6 +106,10 @@ export const skills: System = {
     if (p.offer.length === 0) p.picks = 0;
   },
   on: {
+    // Acid, fire or a wound: nobody chooses a card while his health runs down.
+    [Ev.Hurt]({ s }) {
+      s.story.flags[BUSY] = s.tick;
+    },
     [Ev.Killed](sim, e) {
       addXp(sim, ZOMBIES[ZOMBIE_KINDS[sim.bus.b(e)]].cost * XP.perCost);
     },

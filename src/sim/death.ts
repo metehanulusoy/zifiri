@@ -197,22 +197,24 @@ function yard(sim: Sim): { x: number; y: number } | null {
 
 /**
  * Nobody waits at the bed. Whoever stood there has wandered out while the player lay unconscious; some still walk
- * about in the yard, most have lain down in it. None of them is gone.
+ * about in the yard, most have lain down in it. None of them is gone. His own old body went with them and is always
+ * on its feet: beside the bed it would strike him down again before he has looked around.
  */
 function wanderOff(sim: Sim): void {
   const { zombies: z, player: p } = sim.s;
   const { ai } = sim.rng;
   for (let i = 0; i < z.n; i++) {
-    if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Old) !== 0) continue;
-    if ((z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 >= WAKE.clear ** 2) continue;
+    if (z.alive[i] === 0 || (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 >= WAKE.clear ** 2) continue;
+    const old = z.flags[i] & ZFlag.Old;
     const at = yard(sim);
     if (!at) {
-      goHome(sim, i);
+      // Whoever carries the bag must not get lost among the others.
+      if (!old) goHome(sim, i);
       continue;
     }
-    const asleep = ai.chance(POPULATION.asleep);
+    const asleep = !old && ai.chance(POPULATION.asleep);
     z.state[i] = asleep ? ZState.Sleep : ZState.Wander;
-    z.flags[i] = asleep && ai.chance(0.4) ? ZFlag.Lying : 0;
+    z.flags[i] = old | (asleep && ai.chance(0.4) ? ZFlag.Lying : 0);
     z.x[i] = z.px[i] = z.gx[i] = z.tx[i] = at.x;
     z.y[i] = z.py[i] = z.gy[i] = z.ty[i] = at.y;
     for (const a of [z.vx, z.vy, z.t, z.cool, z.push, z.special, z.goal, z.prey, z.stuck]) a[i] = 0;

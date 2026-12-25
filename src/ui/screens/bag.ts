@@ -76,6 +76,8 @@ export const makeBag: MakeScreen = (ui): Screen => {
       }
       cardSign = '';
       update();
+      // With keys or a pad the way to its buttons is long, so the focus goes to the first of them, and back with it.
+      if (chosen && el.closest('.by-keys')) focusOn(cardBody.querySelector<HTMLElement>('button:not([disabled])'));
     },
     quick(at) {
       const stack = stackAt(at);
@@ -375,12 +377,16 @@ export const makeBag: MakeScreen = (ui): Screen => {
     live: update,
     back: putAway,
     key(e) {
-      // A number puts the thing under the focus into that quick slot.
-      const at =
-        document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.slot') : null;
+      // A number puts the thing under the focus, or the one the card is about, into that quick slot.
+      const now = document.activeElement;
+      const at = now instanceof HTMLElement ? now.closest<HTMLElement>('.slot') : null;
       const n = Number(/^Digit([1-6])$/.exec(e.code)?.[1] ?? 0);
-      if (!at || n === 0 || e.repeat) return false;
-      const from: SlotRef = { place: at.dataset.place as 'bag' | 'box', i: Number(at.dataset.i) };
+      const from: SlotRef | null = at
+        ? { place: at.dataset.place as 'bag' | 'box', i: Number(at.dataset.i) }
+        : card.contains(now)
+          ? chosen
+          : null;
+      if (!from || n === 0 || e.repeat) return false;
       const stack = stackAt(from);
       if (!stack || (from.place === 'bag' && from.i === n - 1)) return true;
       send({ type: 'move', from: from.place, i: from.i, to: 'bag', j: n - 1 });

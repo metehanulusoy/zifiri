@@ -12,6 +12,7 @@ import { flareHeat } from './glare.ts';
 import { blast, By, hurtPerson, hurtPlayer, hurtStructure, hurtZombie } from './hurt.ts';
 import { isIndoors } from './light.ts';
 import { From, makeNoise } from './noise.ts';
+import { sayRarely } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import { ZState, type Patch, type Shot } from './state.ts';
 import { GRAVITY } from './throw.ts';
@@ -175,7 +176,10 @@ function soak(sim: Sim): void {
   if (tick % 15 !== 0 || !patches.some(q => q.kind === 'acid')) return;
   const wet = (x: number, y: number): boolean => patches.some(q => q.kind === 'acid' && inside(q, x, y, 1));
   const bite = SPECIAL.acidDamage * 0.25;
-  if (p.mode !== 'roll' && wet(p.x, p.y)) hurtPlayer(sim, bite, Cause.Acid);
+  if (p.mode !== 'roll' && p.mode !== 'dead' && wet(p.x, p.y)) {
+    sayRarely(sim, 'say.acid');
+    hurtPlayer(sim, bite, Cause.Acid);
+  }
   scald(sim, bite, wet);
 }
 

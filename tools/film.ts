@@ -19,6 +19,7 @@ import { Stage, Stock, type StageView } from '../src/render/stage.ts';
 import { NIGHT_SYSTEMS, openNight } from './bot/night.ts';
 import type { Level } from './bot/skill.ts';
 import { flatten } from './lib/photo.ts';
+import { keyName } from './lib/keys.ts';
 import { openYard } from './lib/yard.ts';
 import { act, arrive } from './lib/scene.ts';
 
@@ -139,7 +140,7 @@ async function take(text: string): Promise<void> {
             time: k / 60,
             placing: false,
             bright: 0,
-            key: a => (a === 'interact' ? 'E' : a === 'reload' ? 'R' : a),
+            key: keyName,
           });
         const px = flatten(stage, q.has('hud') ? hud : null);
         if (!film.stdin.write(new Uint8Array(px.buffer.slice(0)))) await once(film.stdin, 'drain');

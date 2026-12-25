@@ -26,6 +26,12 @@ function closed(sim: Sim, key: number): boolean {
   return EDGE_BLOCKS[kind] === 1;
 }
 
+const SHUT_DOORS = new Set<number>([Edge.Door, Edge.DoorLocked, Edge.Garage]);
+
+/** Is this a door that stands shut behind the player's own boards? Neither a blow nor a bullet gets past it. */
+export const keptIn = (sim: Sim, key: number): boolean =>
+  key >= 0 && sim.grid.edge[key] !== 0 && SHUT_DOORS.has(edgeKind(sim.world, key));
+
 /** Can a blow get from one point to another a few steps away? */
 export function strikes(sim: Sim, x0: number, y0: number, x1: number, y1: number): boolean {
   return march(x0, y0, x1, y1, (a, b) => !closed(sim, edgeBetween(a, b)));

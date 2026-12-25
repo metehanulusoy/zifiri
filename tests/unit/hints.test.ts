@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { defaultSettings, type ActionId } from '../../src/app/settings.ts';
 import { LESSON_IDS } from '../../src/data/lessons.ts';
 import { QUEST_IDS, QUESTS, type QuestId } from '../../src/data/quests.ts';
 import { hintKey, setLang, t } from '../../src/i18n/index.ts';
 import { touchLayout } from '../../src/input/layout.ts';
-import { nameFor, RING } from '../../src/input/names.ts';
+import { nameFor } from '../../src/input/names.ts';
 import { Camera } from '../../src/render/camera.ts';
 import type { Surface } from '../../src/render/font.ts';
 import type { Box } from '../../src/render/hud/edges.ts';
@@ -13,17 +13,15 @@ import { Hud, type HudView } from '../../src/render/hud/hud.ts';
 import { INK } from '../../src/render/hud/ink.ts';
 import { drawMorning } from '../../src/render/hud/morning.ts';
 import { touch } from '../../src/render/hud/places.ts';
+import { nextDoor } from '../../src/render/hud/way.ts';
 import { sizesFor } from '../../src/render/size.ts';
 import { createState, openSim } from '../../src/sim/create.ts';
 import { edgeCentre } from '../../src/sim/gridmap.ts';
 import { NOW, questView } from '../../src/sim/quest/view.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
-import type { ScreenId } from '../../src/ui/types.ts';
 import { MAP, TILE } from '../../src/world/grid.ts';
 import { generateTown } from '../../src/world/town.ts';
-import { testSim } from '../helpers.ts';
-import { Booth, type El } from './page-kit.ts';
 
 const PAD = 'Xbox 360 Controller';
 const FIRST = QUEST_IDS.filter(id => QUESTS[id].part === 'first' && QUESTS[id].key);
@@ -74,95 +72,6 @@ describe('the control that a hint names', () => {
   });
 });
 
-describe('the pages on a pad', () => {
-  beforeEach(() => void vi.useFakeTimers());
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  /** The interface with names as they stand on a pad. */
-  function booth(): Booth {
-    const b = new Booth(testSim());
-    b.ui.input.labelOf = a => nameFor(b.device, a, b.settings, false, PAD);
-    b.device = 'pad';
-    return b;
-  }
-  const bar = (b: Booth): El => b.page.querySelector('.ring')!;
-
-  it('are reached by the very buttons that the hint names', () => {
-    const buttons: Record<string, ActionId> = { Select: 'bag', LB: 'turnLeft', RB: 'turnRight' };
-    for (const page of RING) {
-      const b = booth();
-      for (const label of b.ui.input.labelOf(page).split('\n')) {
-        b.ui.onAction(buttons[label]);
-        vi.advanceTimersByTime(1000);
-      }
-      expect(b.ui.current).toBe(page);
-    }
-  });
-
-  it('stand by name between the two buttons that leaf through them', () => {
-    const b = booth();
-    b.ui.frame(0.02);
-    expect(bar(b).hidden, 'no page is open').toBe(true);
-    b.ui.open('bag');
-    b.ui.frame(0.02);
-    expect(bar(b).children.map(e => e.textContent)).toEqual([
-      'LB',
-      'Harita',
-      'Defter',
-      'Çanta',
-      'İnşa',
-      'Sigorta panosu',
-      'RB',
-    ]);
-    expect(bar(b).hidden).toBe(false);
-    b.ui.open('settings' as ScreenId);
-    b.ui.frame(0.02);
-    expect(bar(b).hidden, 'the settings are no part of the ring').toBe(true);
-  });
-
-  it('name the control of the goal in the notebook, where a hint can be read again', () => {
-    for (const [device, id, words] of [
-      ['keyboard', 'board', 'B Ahşap barikatı'],
-      ['pad', 'board', 'Select RB Ahşap barikatı'],
-      ['touch', 'board', 'İnşa Ahşap barikatı'],
-      ['touch', 'hit', 'Sağ çubuk Halkanın dışına'],
-      ['pad', 'grocery', 'Bakkal karşıda.'],
-    ] as const) {
-      const b = booth();
-      b.device = device;
-      b.sim!.s.story.quest = QUEST_IDS.indexOf(id);
-      b.ui.open('notebook');
-      const now = b.page.querySelector('.book-part')!;
-      expect(now.children.map(e => e.textContent).find(line => line.startsWith(words))).toBeTruthy();
-    }
-  });
-
-  it('number the cards of a new skill only for somebody with number keys', () => {
-    for (const device of ['keyboard', 'pad', 'touch'] as const) {
-      const b = booth();
-      b.device = device;
-      b.sim!.s.player.offer = ['quickHands', 'coldEye', 'shove'];
-      b.ui.open('skills');
-      const cards = b.page.html.querySelectorAll('.card.on-paper');
-      expect(cards.map(c => c.querySelectorAll('.keycap').length)).toEqual(
-        device === 'keyboard' ? [1, 1, 1] : [0, 0, 0],
-      );
-    }
-  });
-
-  it('show no bar to somebody with a key for each of them', () => {
-    const b = booth();
-    b.device = 'keyboard';
-    b.ui.frame(0.02);
-    b.ui.open('bag');
-    b.ui.frame(0.02);
-    expect(bar(b).hidden).toBe(true);
-  });
-});
-
 describe('the goal at the upper rim', () => {
   const town = generateTown(1234);
   /** The step with the broken window, the player this far beside it, and the picture around him. */
@@ -200,8 +109,8 @@ describe('the goal at the upper rim', () => {
     return { sim, v: { ...v, ...more }, s: { w: 479, h: 269, px: new Uint32Array(479 * 269) }, asked };
   }
   /** Golden dots within a box round a place of the world. */
-  function gold({ v, s }: { v: HudView; s: Surface }, x: number, y: number): number {
-    const [cx, cy] = [Math.round(v.cam.sx(x, y)), Math.round(v.cam.sy(x, y, 34))];
+  function gold({ v, s }: { v: HudView; s: Surface }, x: number, y: number, up = 34): number {
+    const [cx, cy] = [Math.round(v.cam.sx(x, y)), Math.round(v.cam.sy(x, y, up))];
     let n = 0;
     for (let j = cy - 14; j < cy + 4; j++)
       for (let i = cx - 8; i < cx + 8; i++) if (s.px[j * s.w + i] === INK.gold) n++;
@@ -234,6 +143,19 @@ describe('the goal at the upper rim', () => {
     expect(drawn(), 'a night that was not held').toBe(0);
   });
 
+  it('writes the won night smaller rather than under the buttons of a small phone', () => {
+    const { sim, v, s } = lesson('board', 0, { touch: true, corner: { w: 72, h: 50 } });
+    Object.assign(sim.s, { day: 11, t: 60 });
+    Object.assign(sim.s.story.flags, { won: 10, fell: 9 });
+    const glass = { ...s, w: 333 };
+    const [x0, , x1] = drawMorning(glass, v)!;
+    // Beside the right thumb, where the last letter would come to lie.
+    const eye: Box = [x1 - 12, 75, x1 + 10, 97];
+    const small = drawMorning(glass, { ...v, bow: [eye] })!;
+    expect(small[2] - small[0]).toBeLessThan(x1 - x0);
+    expect(touch(small, eye)).toBe(false);
+  });
+
   it('explains the buttons for a structure in the hand only where they carry no words', () => {
     for (const touch of [false, true]) {
       const q = lesson('grocery', 0, { touch, placing: true });
@@ -254,6 +176,26 @@ describe('the goal at the upper rim', () => {
     beside.sim.s.player.focus = { kind: 'search', x: x - 8, y, id: 0, key: '', hold: 0 } as never;
     drawGoal(beside.s, beside.v);
     expect(gold(beside, x, y)).toBe(0);
+  });
+
+  it('hangs it over the next door while the goal lies in another room, whatever else is in reach there', () => {
+    const bed = town.spots.find(k => k.kind === 'start')!;
+    const stars = (focus?: object): number => {
+      const q = lesson('grocery', 0);
+      const { player: p } = q.sim.s;
+      const { x, y } = questView(q.sim);
+      [p.x, p.y] = [bed.x, bed.y];
+      const door = nextDoor(q.sim, x, y)!;
+      p.x += (door.x - p.x) * 0.6;
+      p.y += (door.y - p.y) * 0.6;
+      q.v.cam.follow(p.x, p.y, 0, 0, 0, true);
+      if (focus) p.focus = { x: door.x, y: door.y, id: 0, key: '', hold: 0, ...focus } as never;
+      drawGoal(q.s, q.v);
+      return gold(q, door.x, door.y, 12);
+    };
+    expect(stars()).toBeGreaterThan(20);
+    expect(stars({ kind: 'search', label: 'act.search' }), 'drawers beside it').toBeGreaterThan(20);
+    expect(stars({ kind: 'door', label: 'act.open' }), 'the words open this very door').toBe(0);
   });
 
   it('hangs the star beside a button that lies over its place, in the picture and at the rim', () => {

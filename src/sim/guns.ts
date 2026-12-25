@@ -11,7 +11,8 @@ import { Ev, HitKind } from './bus.ts';
 import { condition } from './fitness.ts';
 import { By, hurtEdge, hurtZombie } from './hurt.ts';
 import { From, makeNoise } from './noise.ts';
-import { say } from './say.ts';
+import { keptIn } from './reach.ts';
+import { say, sayRarely } from './say.ts';
 import type { Sim } from './sim.ts';
 import type { Stack } from './state.ts';
 import { DT } from './time.ts';
@@ -132,6 +133,24 @@ function spreadOf(sim: Sim, def: GunDef, stack: Stack, steady: boolean): number 
   return def.spread * k * (2 - condition(stack)) + tired;
 }
 
+/** So far off a shut door explains itself, and so far behind it somebody has to stand. */
+const DOOR_NEAR = 60;
+const DOOR_BEHIND = 34;
+
+/** Shots into a door that stands shut behind his own boards hit nobody: once in a while he hears why. */
+function tellShut(sim: Sim, ux: number, uy: number): void {
+  const { player: p, zombies: z } = sim.s;
+  const d = castRay(sim.world, p.x, p.y, ux, uy, DOOR_NEAR, EDGE_BULLET);
+  if (!keptIn(sim, rayHit.edge)) return;
+  for (let i = 0; i < z.n; i++) {
+    const [dx, dy] = [z.x[i] - p.x, z.y[i] - p.y];
+    const t = dx * ux + dy * uy;
+    if (z.alive[i] === 0 || t < d || t > d + DOOR_BEHIND || Math.abs(dx * uy - dy * ux) > DOOR_BEHIND / 2) continue;
+    sayRarely(sim, 'say.shut');
+    return;
+  }
+}
+
 export function fire(sim: Sim, stack: Stack, steady: boolean, pressed: boolean): void {
   const { s, rng } = sim;
   const { player: p } = s;
@@ -157,6 +176,7 @@ export function fire(sim: Sim, stack: Stack, steady: boolean, pressed: boolean):
   const spread = spreadOf(sim, def, stack, steady);
   const muffled = (stack.mods?.includes('silencer') ?? false) && (stack.left ?? 0) > 0;
   sim.bus.emit(Ev.Shot, x, y, weapon, p.angle, muffled ? 1 : 0);
+  tellShut(sim, ux, uy);
   if (stack.id === 'flamer') flame(sim, x, y, def);
   else if (def.flight > 0) {
     const a = p.angle + rng.ai.range(-spread, spread);

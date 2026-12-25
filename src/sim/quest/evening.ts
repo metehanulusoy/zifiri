@@ -1,6 +1,7 @@
 import { NIGHT_CANS } from '../../data/quests.ts';
 import { Edge, MAP, TILE, type Building } from '../../world/grid.ts';
-import { countIn } from '../bag.ts';
+import { canPay, countIn } from '../bag.ts';
+import { recipeOf } from '../economy/making.ts';
 import { isHome, midX, midY } from '../economy/places.ts';
 import { edgeCentre, edgeKind, edgeStructure, WEST } from '../gridmap.ts';
 import { powerReport } from '../power.ts';
@@ -10,7 +11,7 @@ import { dayLength, DT } from '../time.ts';
 
 /** One thing to get ready before the first night. */
 export interface Chore {
-  id: 'wood' | 'fuel' | 'bandage' | 'shut';
+  id: 'wood' | 'fuel' | 'bandage' | 'cloth' | 'shut';
   /** Action whose key does it, one of ACTIONS in app/settings.ts; empty when no single key does. */
   key: string;
   have: number;
@@ -60,10 +61,17 @@ export function chores(sim: Sim): Chore[] {
     s.structures.find((st): st is Structure => st?.kind === kind && isHome(s, st));
   const engine = own('generator');
   const healing = countIn(s.player.slots, 'bandage') + countIn(s.player.slots, 'medkit');
+  const hasCloth = canPay(s, recipeOf('bandage')!.cost);
   const list: Chore[] = [
     { id: 'wood', key: 'build', have: doors.length - thin.length, need: doors.length, at: centre(thin[0]) },
     { id: 'fuel', key: '', have: engine && lasts(s, engine) ? 1 : 0, need: engine ? 1 : 0, at: lies(engine) },
-    { id: 'bandage', key: 'bag', have: Math.min(1, healing), need: 1, at: null },
+    {
+      id: hasCloth ? 'bandage' : 'cloth',
+      key: hasCloth ? 'bag' : '',
+      have: Math.min(1, healing),
+      need: 1,
+      at: null,
+    },
     { id: 'shut', key: '', have: hole === undefined ? 1 : 0, need: edges.length > 0 ? 1 : 0, at: centre(hole) },
   ];
   return list.filter(c => c.need > 0);

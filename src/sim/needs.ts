@@ -1,6 +1,6 @@
 import { clamp } from '../core/dmath.ts';
 import { DAY, TICKS } from '../data/game.ts';
-import { DIMMED, NEEDS, PLAYER } from '../data/player.ts';
+import { DIMMED, LIGHTS, NEEDS, PLAYER } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
 import { TILE } from '../world/grid.ts';
 import { hasSkill, inBase } from './bag.ts';
@@ -16,6 +16,9 @@ import { daylight, DT } from './time.ts';
 
 /** Share of a day in one tick; needs are given per day in the tables. */
 const PER_DAY = 1 / DAY.total;
+
+/** Half a battery. */
+const HALF = LIGHTS.flashlight.life / 2;
 
 type Need = 'food' | 'water' | 'sleep';
 const LOW: Record<Need, string> = { food: 'say.hungry', water: 'say.thirsty', sleep: 'say.sleepy' };
@@ -140,7 +143,10 @@ function hands(sim: Sim): void {
     }
   }
   if (light.on && !inCab(s)) {
+    const before = light.charge;
     light.charge -= DT * (light.dim ? DIMMED.drain : 1);
+    // By day nobody sees that it burns, and at dusk it is empty.
+    if (before > HALF && light.charge <= HALF && daylight(s) > 0.5) say(sim, 'say.batteryHalf');
     if (light.charge <= 0) {
       light.charge = 0;
       light.on = false;

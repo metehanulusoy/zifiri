@@ -35,4 +35,8 @@ export const uiPower: Record<keyof typeof reference, string> = {
   'ui.power.down': 'move down',
   'ui.power.fuse': 'The fuse has blown. Go to the generator and change it by hand.',
   'ui.power.none': 'There is no generator at the base. You can build one from the plan.',
+  'ui.map.pull': 'The right stick moves the map.',
+  'ui.build.sure': 'Take it down?',
+  // The main menu on a first visit.
+  'menu.choose': 'Difficulty',
 };

@@ -131,6 +131,22 @@ describe('whoever stands behind a roof', () => {
     expect(before).toBeGreaterThan(35);
   });
 
+  it('is still shown low in the picture once the screen was turned', () => {
+    const { sim, stage, behind } = scene(0);
+    // The player has walked on behind the house, so that the other one stands below him in the picture.
+    const [x, y] = behind(110);
+    Object.assign(sim.s.player, { x, y, px: x, py: y });
+    stage.cam.jump(x, y);
+    spawnZombie(sim, ...behind(9), 'walker', ZState.Chase);
+    draw(stage);
+    const lying = count(stage, COLOURS.hunts);
+    expect(lying).toBeGreaterThan(35);
+    stage.resize(H, W);
+    draw(stage);
+    expect(stage.behind.shown).toBe(1);
+    expect(count(stage, COLOURS.hunts)).toBeGreaterThan(lying * 0.8);
+  });
+
   it('is left alone when he can be seen, or stands in a crowd', () => {
     const { sim, stage } = scene(0);
     const { player: p } = sim.s;

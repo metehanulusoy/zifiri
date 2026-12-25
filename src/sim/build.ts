@@ -6,11 +6,21 @@ import { BUILD, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { MAP } from '../world/grid.ts';
 import { canPay, pay } from './bag.ts';
 import { Ev } from './bus.ts';
-import { acting, advance, begin } from './economy/acts.ts';
+import { acting, advance, begin, cancel } from './economy/acts.ts';
 import { handOver, layDown } from './economy/drops.ts';
 import { distance2, midX, midY, reaches, structure } from './economy/places.ts';
 import { canBuild, costOf, siteMiddle, WALLS } from './economy/site.ts';
-import { cropOf, handBack, lacksFor, mend, noteBuilt, raise, refundOf, repairRate } from './economy/works.ts';
+import {
+  cropOf,
+  handBack,
+  isFresh,
+  lacksFor,
+  mend,
+  noteBuilt,
+  raise,
+  refundOf,
+  repairRate,
+} from './economy/works.ts';
 import { edgeStructure, TILES } from './gridmap.ts';
 import { KIND_LIST, removeStructure } from './hurt.ts';
 import { isBeset } from './near.ts';
@@ -20,7 +30,7 @@ import type { Deed, Sim, System } from './sim.ts';
 import type { Focus, GameState, Structure } from './state.ts';
 import { DT } from './time.ts';
 
-export { canBuild, costOf, refundOf };
+export { canBuild, costOf, isFresh, refundOf };
 
 /** A building site as one number, so that it fits into the running action. */
 const pack = (kind: StructureKind, x: number, y: number, rot: number): number =>
@@ -166,6 +176,8 @@ const mending: Deed = {
       arg: `@build.${st.kind}`,
       hold: Math.max(0.1, (hp - st.hp) / repairRate(sim.s, st)),
       rank: first ? 1 : 4,
+      // They are hammering at it. Nobody means the cupboard beside it then.
+      calls: place === 'edge' && isBeset(sim.s, midX(st), midY(st)),
     };
   },
   during(sim, id) {
@@ -199,6 +211,16 @@ const mending: Deed = {
 
 /** Work on something that already stands. */
 const LATER_WORK = ['dismantle', 'upgrade'] as const;
+/** Whoever was still walking when the order was given has so many seconds to stop. */
+const HALT = 0.25;
+
+/** Does the player turn his back on it and go? Walking breaks off all work of the hands. */
+function leaves({ s, input }: Sim, st: Structure): boolean {
+  const { player: p } = s;
+  const dx = midX(st) - p.x;
+  const dy = midY(st) - p.y;
+  return input.mx * dx + input.my * dy < -0.3 * Math.sqrt(dx * dx + dy * dy);
+}
 
 /** Putting up, mending and taking down what the player builds. */
 export const build: System = {
@@ -214,7 +236,8 @@ export const build: System = {
     for (const kind of LATER_WORK) {
       const a = acting(sim, kind);
       const st = a && structure(s, a.id);
-      if (a && st) hammer(sim, midX(st), midY(st), a.t, NOISE.build);
+      if (a && st && a.t > HALT && leaves(sim, st)) cancel(sim);
+      else if (a && st) hammer(sim, midX(st), midY(st), a.t, NOISE.build);
     }
     const built = advance(sim, 'build');
     if (built) finishBuilding(sim, built.id);

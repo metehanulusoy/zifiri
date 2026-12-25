@@ -55,7 +55,7 @@ test('a new game never takes the place of one from another tab', async ({ page, 
   await expect(page.getByRole('button', { name: tr['menu.play'] }).first()).toBeVisible();
   const third = await context.newPage();
   await third.goto('./?seed=33&debug=1');
-  await press(third, tr['menu.new'], hasTouch);
+  await press(third, tr['menu.choose'], hasTouch);
   await expect(third.locator('.place', { hasText: tr['ui.new.free'] })).toHaveCount(3);
 
   const second = await context.newPage();

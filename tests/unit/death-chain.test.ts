@@ -235,6 +235,29 @@ describe('the last seconds on the leaf', () => {
     }
   });
 
+  it('does not call it bleeding when a crowd has just struck him down', () => {
+    const sim = meadow();
+    const { player: p } = sim.s;
+    p.hp = 60;
+    ring(sim, 4, 14, 'walker', ZState.Attack);
+    for (let k = 0; k < 30 * TICKS && p.hp > 12; k++) run(sim, 1);
+    // The last of them is gone and the wound takes what is left.
+    sim.s.zombies.n = 0;
+    Object.assign(p, { hp: 2, bleed: 20 });
+    untilDead(sim, 4);
+    const told = lastWords(sim.s);
+    expect(deathKeys(Number(told.cause)).name).toBe('walker');
+    expect(told.tip).not.toBe('hadBandage');
+    // A single blow and a wound that nobody looked after is another story.
+    const other = meadow();
+    const [i] = ring(other, 1, 20, 'walker', ZState.Stun);
+    zombieStrikes(other, i, 10);
+    Object.assign(other.s.player, { hp: 3, bleed: 20 });
+    other.s.zombies.n = 0;
+    untilDead(other, 5);
+    expect(deathKeys(Number(lastWords(other.s).cause)).name).toBe('bleeding');
+  });
+
   it('forgets what is longer ago than eight seconds', () => {
     const sim = meadow();
     const { player: p } = sim.s;

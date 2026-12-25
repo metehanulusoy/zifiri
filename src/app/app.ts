@@ -105,7 +105,7 @@ export class Game implements App {
       aim: null,
       fire: 0,
     };
-    onMenu((dx, dy, ok, back) => this.ui.padFocus(dx, dy, ok, back));
+    onMenu((...held) => this.ui.padFocus(...held));
     onTap((x, y) => this.tapped(x, y));
     // A hidden page is handled below; this is for a lost window, a lost full screen or a pad without power.
     onAway(why => {

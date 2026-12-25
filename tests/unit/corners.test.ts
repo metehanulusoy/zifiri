@@ -107,9 +107,27 @@ describe('a player who walks against an edge', () => {
     const w = plain(undefined, Edge.Wall);
     w.edgeN[100 * MAP + 100] = Edge.DoorOpen;
     const sim = testSim({}, [player], w);
-    put(sim, 101 * TILE + 5, WALL_Y - 10);
+    put(sim, 102 * TILE + 5, WALL_Y - 10);
     run(sim, 120, { my: 1 }, [player]);
-    expect(sim.s.player.x).toBeCloseTo(101 * TILE + 5, 1);
+    expect(sim.s.player.x).toBeCloseTo(102 * TILE + 5, 1);
+  });
+
+  it('is drawn into an open door by the wall right beside it, but not into a hole that is no door', () => {
+    const through = (kind: number, off: number, a = 0): boolean => {
+      const w = plain(undefined, Edge.Wall);
+      w.edgeN[100 * MAP + 100] = kind;
+      const sim = testSim({}, [player], w);
+      put(sim, 100.5 * TILE + off, WALL_Y - 9);
+      run(sim, 60, { mx: dsin(a * RAD), my: dcos(a * RAD) }, [player]);
+      return sim.s.player.y > WALL_Y + 8;
+    };
+    for (const off of [-16, -12, -8, 0, 8, 12, 16]) {
+      expect(through(Edge.DoorOpen, off), `${off}`).toBe(true);
+      expect(through(Edge.Door, off), `shut, ${off}`).toBe(false);
+      // Whoever pushes away from it slides along the wall and is not held back.
+      expect(through(Edge.DoorOpen, off, off < 0 ? -40 : 40), `${off}, away`).toBe(Math.abs(off) < 5);
+    }
+    expect(through(Edge.None, 16)).toBe(false);
   });
 
   it('finds no way where two things meet at their corners, nor through a gap thinner than himself', () => {

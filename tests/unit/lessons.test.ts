@@ -13,6 +13,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { ZState } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
+import { TILE } from '../../src/world/grid.ts';
 import { HOUSE, place, run, testSim } from '../helpers.ts';
 
 const SYSTEMS = [quest];
@@ -93,6 +94,22 @@ describe('what is told only once', () => {
     expect(questView(sim).action).toBe('alt');
   });
 
+  it('takes the words of a fight away with its reason, once they could be read', () => {
+    const sim = atHome();
+    sim.s.story.seen.push('tip.run');
+    for (const [dx, dy] of [
+      [18, 0],
+      [-18, 0],
+      [0, 20],
+    ])
+      hunter(sim, dx, dy);
+    expect(look(sim)).toBe('roll');
+    sim.s.zombies.n = 0;
+    expect(look(sim)).toBe('roll');
+    seconds(sim, LESSON.read + 0.5);
+    expect(lessonNow(sim.s)).toBe(null);
+  });
+
   it('says nothing to whoever does it without being told', () => {
     const sim = atHome();
     sim.s.story.seen.push('tip.run');
@@ -102,6 +119,27 @@ describe('what is told only once', () => {
     expect(look(sim)).toBe(null);
     // A third one: now it is about getting out.
     hunter(sim, 0, 20);
+    expect(look(sim)).toBe('roll');
+  });
+
+  it('surrounds nobody who stands behind his own walls', () => {
+    const sim = atHome();
+    const { player: p } = sim.s;
+    Object.assign(p, { x: (HOUSE.x + 3.5) * TILE, y: (HOUSE.y + HOUSE.l) * TILE - 9 });
+    place(sim, 'barricade', HOUSE.x + 3, HOUSE.y + HOUSE.l);
+    for (const dx of [-6, 0, 6]) hunter(sim, dx, 18);
+    expect(look(sim)).toBe(null);
+    for (const dx of [-14, 14]) hunter(sim, dx, 0);
+    hunter(sim, 0, -14);
+    expect(look(sim)).toBe('roll');
+  });
+
+  it('does not tell a driver what only feet can do, nor take his brake for a roll', () => {
+    const sim = atHome();
+    sim.s.player.mode = 'drive';
+    for (const dx of [15, -15, 20]) hunter(sim, dx);
+    expect(look(sim, Btn.Roll)).toBe(null);
+    sim.s.player.mode = 'free';
     expect(look(sim)).toBe('roll');
   });
 
@@ -139,6 +177,20 @@ describe('what is told only once', () => {
     for (const x of [18, -18, 24]) hunter(sim, x);
     look(sim);
     expect(questView(sim).tip).toBe('tip.roll');
+  });
+
+  it('speaks of a sleeper only when the player can see him', () => {
+    const sim = atHome();
+    const { player: p, zombies: z } = sim.s;
+    sim.s.story.quest = QUEST_IDS.indexOf('grocery');
+    sim.s.story.seen.push('tip.eyes');
+    // Beyond the wall of the house, and as far away inside of it.
+    const wall = (HOUSE.x + HOUSE.w) * TILE;
+    [p.x, p.y] = [wall - 24, (HOUSE.y + HOUSE.l / 2) * TILE + 8];
+    const i = spawnZombie(sim, wall + 24, p.y, 'walker', ZState.Sleep);
+    expect(look(sim), 'behind the wall').not.toBe('sneak');
+    z.x[i] = p.x - 48;
+    expect(look(sim), 'in sight').toBe('sneak');
   });
 
   it('tells on a quiet way by day how to look behind a wall', () => {

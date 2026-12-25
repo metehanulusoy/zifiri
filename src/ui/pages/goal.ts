@@ -21,7 +21,7 @@ import {
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState } from '../../sim/state.ts';
 import { clockText, isFinal, isRed } from '../../sim/time.ts';
-import { button, h, type Child } from '../dom.ts';
+import { button, h, setText, type Child } from '../dom.ts';
 import { num } from '../format.ts';
 import { sign } from '../parts/bits.ts';
 import { freshButton } from '../parts/device.ts';
@@ -168,7 +168,10 @@ function behind(s: GameState): HTMLElement | null {
 /** First page: what to do now, what the board says and what the day has brought. */
 export function goalPage(ui: Ui, sim: Sim): Page {
   const { s } = sim;
+  const date = h('span');
+  const live = (): void => setText(date, t('ui.book.date', { n: s.day, clock: clockText(s) }));
   const draw = (): HTMLElement => {
+    live();
     const red = redIn(s.day);
     const jobs = jobsOf(s);
     const news = s.story.events.filter(
@@ -180,7 +183,7 @@ export function goalPage(ui: Ui, sim: Sim): Page {
       h(
         'p',
         'book-date',
-        t('ui.book.date', { n: s.day, clock: clockText(s) }),
+        date,
         isFinal(s) ? h('span', 'book-red', sign('warn'), ' ', t('ui.book.final')) : null,
         !isFinal(s) && red >= 0
           ? h(
@@ -238,10 +241,11 @@ export function goalPage(ui: Ui, sim: Sim): Page {
   };
   return {
     draw,
+    live,
     sign: () =>
       [
+        ui.input.device,
         s.day,
-        clockText(s),
         currentQuest(s),
         questView(sim).have,
         eveningOf(sim)

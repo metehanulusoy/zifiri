@@ -5,12 +5,13 @@ import { ICON_INKS, SKILL_ICONS, SKILL_ICON_SIZE } from '../../src/data/skill-ic
 import { BASE } from '../../src/data/palette.ts';
 import { BAG } from '../../src/data/items.ts';
 import { QUEST_IDS, QUESTS } from '../../src/data/quests.ts';
-import { SKILL_IDS, SPARE_GIFTS, xpForLevel } from '../../src/data/skills.ts';
+import { SKILL_IDS, SKILLS, SPARE_GIFTS, xpForLevel, type SkillId } from '../../src/data/skills.ts';
 import { CARDS } from '../../src/data/who.ts';
 import { ZOMBIE_KINDS } from '../../src/data/zombies.ts';
-import { Ev } from '../../src/sim/bus.ts';
-import { By } from '../../src/sim/hurt.ts';
+import { Cause, Ev } from '../../src/sim/bus.ts';
+import { By, hurtPlayer } from '../../src/sim/hurt.ts';
 import { Btn } from '../../src/sim/input.ts';
+import { createPerson } from '../../src/sim/people/roster.ts';
 import { addXp, levelShare, skills, skillValue } from '../../src/sim/skills.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZState } from '../../src/sim/state.ts';
@@ -125,6 +126,25 @@ describe('the offer', () => {
     expect(seen.size).toBe(24);
   });
 
+  it('shows whoever lives alone at most one skill that needs other people', () => {
+    const lead = (id: string): boolean => SKILLS[id as SkillId].tree === 'lead';
+    let two = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const sim = testSim({ seed }, SYSTEMS);
+      const p = sim.s.player;
+      p.picks = 1;
+      wait(sim);
+      expect(p.offer.length).toBe(CARDS.offer);
+      expect(p.offer.filter(lead).length).toBeLessThanOrEqual(1);
+      const full = testSim({ seed }, SYSTEMS);
+      createPerson(full, 0, 0, 0)!.state = 'base';
+      full.s.player.picks = 1;
+      wait(full);
+      if (full.s.player.offer.filter(lead).length > 1) two++;
+    }
+    expect(two).toBeGreaterThan(0);
+  });
+
   it('turns to small gifts once everything is learned', () => {
     const sim = start();
     const p = sim.s.player;
@@ -166,6 +186,19 @@ describe('the offer', () => {
     for (let k = 0; k < 6; k++) {
       run(sim, 3, { buttons: k % 2 === 0 ? Btn.Fire : Btn.Alt }, SYSTEMS);
       run(sim, 50, {}, SYSTEMS);
+    }
+    expect(p.offer).toEqual([]);
+    run(sim, CARDS.quiet * TICKS, {}, SYSTEMS);
+    expect(p.offer.length).toBe(3);
+  });
+
+  it('waits while acid, fire or a wound eats his health', () => {
+    const sim = start();
+    const p = sim.s.player;
+    p.picks = 1;
+    for (let k = 0; k < 6; k++) {
+      hurtPlayer(sim, 1, Cause.Acid);
+      run(sim, 60, {}, SYSTEMS);
     }
     expect(p.offer).toEqual([]);
     run(sim, CARDS.quiet * TICKS, {}, SYSTEMS);

@@ -22,6 +22,8 @@ export function arrive(sim: Sim): void {
   Object.assign(p, { hp: 96, stamina: 100, level: 11, xp: 0 });
   p.light.on = false;
   p.slots[PISTOL]!.mag = 12;
+  // Friends would go inside, and through the wall of the house they are green shapes in the middle of the film.
+  s.people.length = 0;
   crowd(sim, 152.5, 133, 3.5, 6, 46, ['walker', 'walker', 'walker', 'runner', 'armored']);
   crowd(sim, 140, 149, 7, 3, 30, ['walker', 'walker', 'walker', 'runner']);
   spawnZombie(sim, 151 * T, 133.5 * T, 'boomer', ZState.Chase);

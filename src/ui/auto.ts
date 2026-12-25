@@ -37,8 +37,8 @@ export class Calls {
   private open = '';
   private answered = '';
 
-  /** The screen to open now, or null. `current` is the screen on top. */
-  next(s: GameState, current: ScreenId | null): Call | null {
+  /** The screen to open now, or null. `current` is the screen on top, `placing` a plan in the hand. */
+  next(s: GameState, current: ScreenId | null, placing = false): Call | null {
     const call = wanted(s);
     const mark = call ? `${call.screen} ${call.mark}` : '';
     if (mark !== this.answered) this.answered = '';
@@ -50,6 +50,8 @@ export class Calls {
     if (mark === this.answered) return null;
     // A menu the player opened on purpose may finish first, except when the story ends.
     if (s.over === '' && (current === 'pause' || current === 'settings')) return null;
+    // Between two waves one builds: a skill can wait until the hands are empty.
+    if (call.screen === 'skills' && mark !== this.open && (placing || s.player.action)) return null;
     this.open = mark;
     return call;
   }

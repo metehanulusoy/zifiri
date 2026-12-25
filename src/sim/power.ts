@@ -3,11 +3,12 @@ import { TICKS } from '../data/game.ts';
 import { HOME } from '../data/loot.ts';
 import { HEAT, NOISE } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
-import { BUILD, POWER_ORDER, STRUCTURES } from '../data/structures.ts';
+import { BUILD, POWER_ORDER, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { hasSkill } from './bag.ts';
 import { Ev } from './bus.ts';
 import { deviceCommands, deviceDeeds, streetSwitch, TURNING } from './economy/devices.ts';
 import { isHome, midX, midY } from './economy/places.ts';
+import { KIND_LIST } from './hurt.ts';
 import { addHeat, From, makeNoise } from './noise.ts';
 import { say } from './say.ts';
 import type { Sim, System } from './sim.ts';
@@ -122,16 +123,33 @@ function hum(sim: Sim): void {
  * They beat the generator until it is quiet: with half its strength gone it stalls, and whoever came for the noise
  * loses interest. It can be started again, but from then on every blow brings its end nearer.
  */
-function beaten(sim: Sim, st: Structure, damage: number): void {
+function beaten(sim: Sim, st: Structure, lost: number): void {
   if (!st.on || !st.powered) return;
   const half = STRUCTURES.generator.hp * BUILD.stallsAt;
-  if (st.hp <= half && st.hp + damage > half) {
+  if (st.hp <= half && st.hp + lost > half) {
     st.on = false;
     say(sim, 'say.stalled');
   } else if (sim.s.tick - warned > BUILD.beatenEvery * TICKS) {
     warned = sim.s.tick;
     say(sim, 'say.beaten');
   }
+}
+
+/** What the night hangs on, and when the player last heard that one of them is gone. */
+const LOSSES: Partial<Record<StructureKind, string>> = {
+  generator: 'say.lost.generator',
+  projector: 'say.lost.projector',
+  turret: 'say.lost.turret',
+};
+const mourned = new Map<string, number>();
+
+/** Without a word the light would simply be out. Several in a row are one piece of news. */
+function lose(sim: Sim, kind: StructureKind): void {
+  const key = LOSSES[kind];
+  const { tick } = sim.s;
+  if (!key || tick - (mourned.get(key) ?? -1e9) < BUILD.beatenEvery * TICKS) return;
+  mourned.set(key, tick);
+  say(sim, key);
 }
 
 /** Floodlights warm up and cool down, and turn towards the point they were told to look at. */
@@ -171,6 +189,7 @@ export const power: System = {
     const { base, structures } = sim.s;
     cut = -1;
     warned = -1e9;
+    mourned.clear();
     live = structures.some(st => st?.kind === 'generator' && st.powered);
     for (const kind of POWER_ORDER) if (!base.order.includes(kind)) base.order.push(kind);
   },
@@ -185,6 +204,9 @@ export const power: System = {
     [Ev.StructureHit](sim, e) {
       const st = sim.s.structures[sim.bus.a(e)];
       if (st?.kind === 'generator') beaten(sim, st, sim.bus.b(e));
+    },
+    [Ev.StructureBroken](sim, e) {
+      lose(sim, KIND_LIST[sim.bus.b(e)]);
     },
   },
   commands: deviceCommands,

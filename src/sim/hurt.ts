@@ -162,10 +162,11 @@ export function zombieStrikes(sim: Sim, i: number, damage: number): void {
 
 export function hurtStructure(sim: Sim, st: Structure, damage: number, byZombie = true): void {
   if (st.hp <= 0) return;
-  st.hp -= damage * (byZombie ? DIFFICULTY[sim.s.difficulty].harm : 1);
+  const lost = damage * (byZombie ? DIFFICULTY[sim.s.difficulty].harm : 1);
+  st.hp -= lost;
   const x = st.x * 16 + (st.rot & 1 ? 0 : 8);
   const y = st.y * 16 + (st.rot & 1 ? 8 : 0);
-  sim.bus.emit(Ev.StructureHit, x, y, st.id, damage);
+  sim.bus.emit(Ev.StructureHit, x, y, st.id, lost);
   if (st.hp <= 0) removeStructure(sim, st, true);
   else if (damage >= 40) sim.grid.version++;
 }

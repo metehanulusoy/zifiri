@@ -1,9 +1,10 @@
 import { DAY } from '../data/game.ts';
-import { QUEST_IDS, QUESTS, STEP, type QuestId } from '../data/quests.ts';
+import { LESSON } from '../data/lessons.ts';
+import { FAR, QUEST_IDS, QUESTS, STEP, type QuestId } from '../data/quests.ts';
 import { Ev } from './bus.ts';
 import { traces } from './quest/chain.ts';
 import { chooseEnding, lastDawn, tellLoss } from './quest/endings.ts';
-import { teach } from './quest/lessons.ts';
+import { hunters, teach } from './quest/lessons.ts';
 import { noteDeed } from './quest/notes.ts';
 import { plantDeed } from './quest/plant.ts';
 import { listen, radioDeed } from './quest/radio.ts';
@@ -14,7 +15,10 @@ import {
   DID,
   hasDone,
   isOpen,
+  JOB,
+  jobNow,
   lessonNow,
+  NAMED,
   NIGHT,
   otherGoals,
   STORY,
@@ -37,6 +41,7 @@ function turnTo(s: GameState, quest: number): void {
   story.quest = quest;
   delete story.flags[WAITED];
   delete story.flags[CHOSEN];
+  delete story.flags[JOB];
 }
 
 function cross(s: GameState, quest: number): void {
@@ -80,7 +85,8 @@ function firstDay(sim: Sim): boolean {
 
 /**
  * The goal for the screen: the present one as long as it can be done, then the next that can. A house full of people is
- * the work of many days, so it only comes to the front when nothing else is left, or when the player wants it there.
+ * the work of many days, so it only comes to the front when nothing else is left, or when the player wants it there. In
+ * the first days that is the case sooner: nobody is sent to the far end of the town before he has a few nights behind him.
  */
 function front(sim: Sim): number {
   const { s } = sim;
@@ -89,7 +95,8 @@ function front(sim: Sim): number {
   const fits = (id: QuestId): boolean => !hasDone(s, id) && isOpen(sim, id);
   if (quest < LAST && (quest !== HOME || flags[CHOSEN]) && fits(QUEST_IDS[quest])) return quest;
   const from = quest < HOME ? STORY.indexOf(QUEST_IDS[quest]) + 1 : 0;
-  const next = [...STORY.slice(from, -1), ...STORY.slice(0, from), STORY[STORY.length - 1]].find(fits);
+  const order = [...STORY.slice(from, -1), ...STORY.slice(0, from), STORY[STORY.length - 1]].filter(fits);
+  const next = order.find(id => s.day >= FAR.day || !FAR.goals.has(id)) ?? order[0];
   return next ? QUEST_IDS.indexOf(next) : s.mode === 'endless' ? LAST + 1 : LAST;
 }
 
@@ -140,6 +147,28 @@ function wait(sim: Sim): void {
   if (t + STEP.every * DT >= patience + STEP.shows) story.seen.push(key);
 }
 
+/**
+ * Names the next job of the first evening for a while and then lets the words go: he has to see what comes from there.
+ * Whoever stands about in peace is told again.
+ */
+function remind(sim: Sim): void {
+  const { s } = sim;
+  const { flags } = s.story;
+  const { vx, vy, mode } = s.player;
+  const job = lessonNow(s) ? 0 : jobNow(sim);
+  if (job === 0) return;
+  if (flags[JOB] !== job) {
+    flags[JOB] = job;
+    flags[NAMED] = 0;
+    return;
+  }
+  const wonders = mode === 'free' && vx * vx + vy * vy < 100 && hunters(s, 0, LESSON.hunted) === 0;
+  const to = wonders ? STEP.shows - STEP.leaves : STEP.shows + STEP.idle;
+  const step = STEP.every * DT;
+  const t = flags[NAMED] ?? 0;
+  flags[NAMED] = t + Math.max(-step, Math.min(step, to - t));
+}
+
 function dawn(sim: Sim): void {
   openLab(sim);
   mindSamples(sim);
@@ -158,6 +187,7 @@ export const quest: System = {
     if (s.player.crouch && low < STEP.low && sleeperNear(s)) s.story.flags[LOW] = low + STEP.every * DT;
     if (!firstDay(sim)) follow(sim);
     wait(sim);
+    remind(sim);
     teach(sim);
   },
   on: {

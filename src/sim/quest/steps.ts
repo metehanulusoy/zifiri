@@ -2,6 +2,7 @@ import { angleDiff } from '../../core/dmath.ts';
 import type { ItemId } from '../../data/items.ts';
 import { HELPERS, STEP, type QuestId } from '../../data/quests.ts';
 import { TRUCK } from '../../data/vehicles.ts';
+import { sees } from '../../world/cast.ts';
 import { Edge, MAP, TILE, type World } from '../../world/grid.ts';
 import { countIn, inBase } from '../bag.ts';
 import { household, isHome, midX, midY } from '../economy/places.ts';
@@ -80,6 +81,13 @@ const asleep =
 
 /** Somebody sleeps so near that a loud step would wake him. */
 export const sleeperNear = (s: GameState): boolean => anyNear(s, STEP.sleeper, asleep(s));
+
+/** Such a one the player can see. Words about somebody behind a wall only make him look for a riddle. */
+export function sleeperInSight({ s, world }: Sim): boolean {
+  const { zombies: z, player: p } = s;
+  const sleeps = asleep(s);
+  return anyNear(s, STEP.sleeper, i => sleeps(i) && sees(world, p.x, p.y, z.x[i], z.y[i]));
+}
 
 const kills = (s: GameState): number => s.player.stats.kills ?? 0;
 const leftStation = (sim: Sim): boolean => far(sim.s, spot(sim, 'start')) > STEP.left;
@@ -256,7 +264,7 @@ export const STEPS: Record<QuestId, Step> = {
   grocery: { skip: noShop, done: inShop, target: shop },
   sneak: {
     // On the way a lesson tells how it is done. Here it is a goal only while somebody sleeps beside the shelves.
-    skip: sim => !sleeperNear(sim.s) || searchedShop(sim),
+    skip: sim => !sleeperInSight(sim) || searchedShop(sim),
     when: ({ s }) => !s.player.crouch,
     done: ({ s }) => (s.story.flags[LOW] ?? 0) >= STEP.low,
     target: shop,
@@ -297,7 +305,11 @@ export const STEPS: Record<QuestId, Step> = {
     // Until dark the list of the evening stands in the place of the hint.
     when: sim => isNight(sim.s),
     done: sim => (sim.s.story.flags[WON] ?? 0) > 0,
-    target: sim => (isNight(sim.s) ? null : chores(sim).find(c => !isReady(c))?.at) ?? sim.s.base,
+    // A job that can be done anywhere has no star: it would only lead home.
+    target: sim => {
+      const next = isNight(sim.s) ? undefined : chores(sim).find(c => !isReady(c));
+      return next ? next.at : sim.s.base;
+    },
   },
   battery: {
     skip: sim => truck(sim.s) === null,

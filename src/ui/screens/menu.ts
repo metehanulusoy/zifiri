@@ -213,8 +213,12 @@ export const makeMenu: MakeScreen = ui => {
     if (!available) fill(note, sign('warn'), ' ', t('menu.noStorage'));
     else if (save) note.hidden = true;
     if (save && warnOfForgetting()) ui.say('menu.forgets');
-    // Nothing to look at yet on a first visit; the fewer doors, the sooner somebody plays.
-    if (!save) post.querySelector('[data-key="achievements"]')?.remove();
+    // Nothing to look at yet on a first visit; the fewer doors, the sooner somebody plays. The big button begins
+    // a new game as well, so the sign says what else lies behind it.
+    if (!save) {
+      post.querySelector('[data-key="achievements"]')?.remove();
+      post.querySelector('[data-key="newgame"]')?.replaceChildren(caps('menu.choose'));
+    }
     ready(save);
   });
 
