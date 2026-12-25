@@ -34,7 +34,17 @@ export function watch(page: Page, home: string): Watch {
   return w;
 }
 
+/** What stands on a drawn background and has lost it, because something replaced all that it held. */
+const bare = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.has-art')]
+      .filter(e => !e.querySelector(':scope > .art'))
+      .map(e => e.textContent),
+  );
+
+/** Takes a picture. Whatever is on it has to stand on its background. */
 export async function shoot(page: Page, info: TestInfo, w: Watch, name: string): Promise<void> {
+  expect(await bare(page), `without a background: ${name}`).toEqual([]);
   w.deaf = true;
   const body = await page.screenshot({ path: info.outputPath(`${name}.png`) });
   await info.attach(name, { body, contentType: 'image/png' });

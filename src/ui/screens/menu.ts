@@ -217,7 +217,8 @@ export const makeMenu: MakeScreen = ui => {
     // a new game as well, so the sign says what else lies behind it.
     if (!save) {
       post.querySelector('[data-key="achievements"]')?.remove();
-      post.querySelector('[data-key="newgame"]')?.replaceChildren(caps('menu.choose'));
+      // Only the words: the board they stand on is a child of the button too.
+      post.querySelector('[data-key="newgame"] .caps')?.replaceWith(caps('menu.choose'));
     }
     ready(save);
   });
