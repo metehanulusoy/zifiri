@@ -4,6 +4,12 @@ Everything players or contributors may notice is listed here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+### Fixed
+
+- On the first visit the board under the "Difficulty" sign of the title page was missing.
+
 ## [1.0.0] - 2026-12-26
 
 The first complete version. The versions 0.1.0 to 0.9.0 before it mark the phases of `SPEC.md`. They were tagged one after the other at the end, once every criterion had been checked on the finished game; `docs/KABUL.md` holds the results.
@@ -24,5 +30,6 @@ The first complete version. The versions 0.1.0 to 0.9.0 before it mark the phase
 - Three save slots with older copies, a save that continues where the tab was closed, and saves as files.
 - Installable, and playable without a network after the first visit.
 
-[Unreleased]: https://github.com/metehanulusoy/zifiri/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/metehanulusoy/zifiri/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/metehanulusoy/zifiri/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/metehanulusoy/zifiri/releases/tag/v1.0.0

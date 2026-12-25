@@ -4,7 +4,7 @@ export const GAME = {
   subtitle: { tr: 'Son Şalter', en: 'The Last Switch' },
   /** Written by hand: lower-casing the title would give i with an extra dot. */
   slug: 'zifiri',
-  version: '1.0.0',
+  version: '1.0.1',
   town: 'Karasis',
   repo: 'https://github.com/metehanulusoy/zifiri',
   author: 'Metehan Ulusoy',
