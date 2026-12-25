@@ -118,8 +118,9 @@ for (const { goal, nights } of lines)
 if (timed) {
   const [ninth, last] = timed.nights.slice(-2);
   const fine = last.share <= ninth.share;
+  const tenth = (n: number): string => n.toFixed(1).replace('.', ',');
   console.log(
-    `\nOrtalama botta 10. gece yüzde ${last.share.toFixed(1)}, 9. gece yüzde ${ninth.share.toFixed(1)}: ${verdict(fine)}`,
+    `\nOrtalama botta 10. gece yüzde ${tenth(last.share)}, 9. gece yüzde ${tenth(ninth.share)}: ${verdict(fine)}`,
   );
 }
 console.error(`${Math.round((performance.now() - started) / 1000)} s`);
