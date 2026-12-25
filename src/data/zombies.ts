@@ -115,9 +115,11 @@ export const SPECIAL = {
   /** More than this many gobs are never on their way at once, however many spitters there are. */
   spitsAtOnce: 2,
   acidRadius: 12,
+  /** The gob itself hits a little wider than the puddle it leaves. */
+  acidSplash: 17,
   acidTime: 4,
   acidDamage: 8,
-  /** Share of it for the player's people, who see no gob coming and only step out of the puddle. */
+  /** Share of it for the player's people, who see a gob only at the last moment (PEOPLE.heed). */
   acidPeople: 0.5,
   boomRadius: 48,
   boomZombie: 60,
@@ -147,6 +149,11 @@ export const SPECIAL = {
   mercyTime: 90,
   mercyHealth: 40,
   maxPerEdge: 3,
+  /** So far around them they look for what has called them, and so many seconds they hold the horn against a truck. */
+  sourceRange: 90,
+  hornGrudge: 12,
+  /** Each of those who stand on an alarm clock makes it run out this much faster. */
+  clockTread: 0.33,
 } as const;
 
 /** Tempo of the days: how the director lets danger rise and fall while the player is out. */

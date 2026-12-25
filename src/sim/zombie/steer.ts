@@ -16,7 +16,7 @@ import {
 } from '../gridmap.ts';
 import { openLine } from '../reach.ts';
 import type { Sim } from '../sim.ts';
-import { ZFlag } from '../state.ts';
+import { ZFlag, type Vehicle } from '../state.ts';
 import { DT } from '../time.ts';
 
 const CRAWLER = ZOMBIE_KINDS.indexOf('crawler');
@@ -35,7 +35,17 @@ export function countClaims(sim: Sim): void {
     if (z.alive[i] === 1 && z.goal[i] !== 0) claims.set(z.goal[i], (claims.get(z.goal[i]) ?? 0) + 1);
 }
 
-function take(sim: Sim, i: number, goal: number): boolean {
+/** Below this a goal stands for a vehicle, further up for a structure. */
+const CARS = -60000;
+
+export const carGoal = (id: number): number => CARS - id;
+
+/** The vehicle somebody wants to break, or undefined when he is after something else. */
+export const carOf = (sim: Sim, goal: number): Vehicle | undefined =>
+  goal > CARS ? undefined : sim.s.vehicles.find(v => v.id === CARS - goal);
+
+/** One of the three places at a thing to break. False when all are taken. */
+export function take(sim: Sim, i: number, goal: number): boolean {
   const { goal: goals } = sim.s.zombies;
   if (goals[i] === goal) return true;
   const n = claims.get(goal) ?? 0;

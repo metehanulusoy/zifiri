@@ -13,12 +13,10 @@ import { openLine } from '../reach.ts';
 import type { Sim } from '../sim.ts';
 import { ZState, type Person } from '../state.ts';
 import { DT } from '../time.ts';
+import { isFoul } from './ground.ts';
 import type { Hearth, Mind } from './mind.ts';
 import { buildingAt } from './roster.ts';
 import { paceOf, walkTo } from './walk.ts';
-
-/** Pixels everybody keeps between himself and acid on the floor. */
-const SHUN = 20;
 
 /** Can it come at him without breaking anything first: in the same house, or with nothing but air between them? */
 function isLoose(sim: Sim, p: Person, i: number): boolean {
@@ -90,6 +88,7 @@ function shelter(sim: Sim, h: Hearth, p: Person, aim = -1, range = 0): void {
     const x = h.spots[k];
     const y = h.spots[k + 1];
     let v = worth(p, x, y);
+    if (isFoul(sim, x, y, PACE.radius)) v -= PACE.risk;
     // Everybody takes a place of his own, or they would jostle for it.
     for (const q of people) if (q !== p && q.tx === x && q.ty === y && q.state === 'base') v -= PACE.wide;
     if (aim >= 0) {
@@ -106,7 +105,8 @@ function shelter(sim: Sim, h: Hearth, p: Person, aim = -1, range = 0): void {
 /** On the run, or already in the corner that seemed best a moment ago. */
 function dash(sim: Sim, h: Hearth, p: Person, m: Mind, speed: number): void {
   m.doing = 'stand';
-  if (m.moving && walkTo(sim, h, p, m, p.tx, p.ty, speed)) m.moving = false;
+  if (!m.moving) stepOut(sim, p, m);
+  else if (walkTo(sim, h, p, m, p.tx, p.ty, speed)) m.moving = false;
 }
 
 function rethink(sim: Sim, m: Mind): boolean {
@@ -150,10 +150,6 @@ function raider(sim: Sim, h: Hearth, p: Person): number {
   return best;
 }
 
-/** Is there acid on the floor within so many pixels of this spot? */
-const isWet = (sim: Sim, x: number, y: number, range: number): boolean =>
-  sim.s.patches.some(q => q.kind === 'acid' && (q.x - x) ** 2 + (q.y - y) ** 2 < (q.radius + range) ** 2);
-
 /** The nearest dry place in the same room, first of all behind his back. */
 function dryPlace(sim: Sim, p: Person): { x: number; y: number } | null {
   const house = buildingAt(sim.world, p.x, p.y);
@@ -162,7 +158,7 @@ function dryPlace(sim: Sim, p: Person): { x: number; y: number } | null {
       const a = p.angle + PI + (((k + 1) >> 1) * (k % 2 === 0 ? -TAU : TAU)) / 12;
       const x = p.x + dcos(a) * r;
       const y = p.y + dsin(a) * r;
-      if (isWet(sim, x, y, PACE.radius) || buildingAt(sim.world, x, y) !== house) continue;
+      if (isFoul(sim, x, y, PACE.radius) || buildingAt(sim.world, x, y) !== house) continue;
       if (isFree(sim, x, y, PACE.radius, Who.Friend) && openLine(sim, p.x, p.y, x, y, Who.Friend, PACE.radius))
         return { x, y };
     }
@@ -170,15 +166,14 @@ function dryPlace(sim: Sim, p: Person): { x: number; y: number } | null {
 }
 
 /**
- * Acid on the floor: he steps out of it with his eyes where they were, and waits there until it has dried up.
- * Returns false when there is none near him.
+ * Acid or fire under his feet, or a gob just about to land on him: he steps aside with his eyes where they were.
+ * Returns false when the ground is clean, or when there is nowhere to go.
  */
-export function leaveAcid(sim: Sim, p: Person, m: Mind): boolean {
-  if (m.through || !isWet(sim, p.x, p.y, SHUN)) return false;
-  if (m.doing !== 'guard') m.doing = 'stand';
-  if (!isWet(sim, p.x, p.y, PACE.radius)) return true;
+export function stepOut(sim: Sim, p: Person, m: Mind): boolean {
+  if (m.through || !isFoul(sim, p.x, p.y, PACE.radius)) return false;
   const at = dryPlace(sim, p);
   if (!at) return false;
+  if (m.doing !== 'guard') m.doing = 'stand';
   const d = Math.sqrt((at.x - p.x) ** 2 + (at.y - p.y) ** 2);
   const step = Math.min(1, (paceOf(p, true) * DT) / d);
   settle(sim, p.x + (at.x - p.x) * step, p.y + (at.y - p.y) * step, PACE.radius, Who.Friend);

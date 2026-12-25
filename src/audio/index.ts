@@ -21,7 +21,7 @@ import { Memory, type Stage } from './stage.ts';
 import { Store } from './store.ts';
 import { Voices } from './voices.ts';
 
-export { wordsOf, type Caption } from './captions.ts';
+export type { Caption } from './captions.ts';
 export type { UiSound } from './menus.ts';
 
 /** What a machine can carry. A phone gets half the voices and fewer takes of each sound. */
@@ -249,10 +249,10 @@ export class Sound {
     if (this.ctx?.state !== 'running') void this.ctx?.resume().catch(() => undefined);
   }
 
-  /** Captions since the last call, from now on only the dangerous ones when not `all`. See captions.ts. */
-  captions(all = true): Caption[] {
+  /** The captions that stand now, from now on only the dangerous ones when not `all`. See captions.ts. */
+  captions(all = true): readonly Caption[] {
     this.words.all = all;
-    return this.words.take();
+    return this.words.standing;
   }
 
   dispose(): void {

@@ -54,6 +54,8 @@ export interface App {
   send(cmd: Command): void;
   start(options: NewGame, slot: number): Promise<void>;
   resume(slot: number): Promise<boolean>;
+  /** From an ending into the endless game: the same town on the same morning. */
+  goOn(): Promise<void>;
   saveNow(): Promise<boolean>;
   toMenu(): void;
   setPaused(on: boolean): void;

@@ -25,8 +25,8 @@ function atHome(): Sim {
   sim.debug.god = true;
   sim.s.story.quest = NIGHT;
   sim.s.t = NOON;
-  // The goal has no hint of its own at this hour.
-  sim.s.story.seen.push('tip.prepare');
+  // Said first of all in this house and in the yard.
+  sim.s.story.seen.push('tip.bench', 'tip.turn');
   return sim;
 }
 
@@ -129,8 +129,8 @@ describe('what is told only once', () => {
 
   it('does not talk over the hint of the goal, but over it when three stand around the player', () => {
     const sim = atHome();
-    // The goal has something to say about the evening.
-    sim.s.t = NIGHT_START - 60;
+    // The goal has something to say about the night.
+    sim.s.t = NIGHT_START + 60;
     seconds(sim, 5);
     expect(questView(sim).tip).toBe('tip.night');
     sim.s.player.infection = 10;
@@ -139,6 +139,19 @@ describe('what is told only once', () => {
     for (const x of [18, -18, 24]) hunter(sim, x);
     look(sim);
     expect(questView(sim).tip).toBe('tip.roll');
+  });
+
+  it('tells on a quiet way by day how to look behind a wall', () => {
+    const sim = atHome();
+    const { s } = sim;
+    s.story.seen = ['tip.bench', 'tip.map'];
+    // Not while somebody is after him.
+    const i = hunter(sim, 200);
+    expect(look(sim)).toBe('eyes');
+    s.zombies.alive[i] = 0;
+    seconds(sim, LESSON.shows + LESSON.pause + 1);
+    expect(lessonNow(s)).toBe('turn');
+    expect(questView(sim).action).toBe('turnRight');
   });
 
   it('tells by day when the first night falls, and the clock agrees', () => {

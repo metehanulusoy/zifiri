@@ -4,23 +4,34 @@ import { CHEST } from '../input/math.ts';
 import type { Sim } from '../sim/sim.ts';
 import { cursorCss, type CursorKind } from './cursor.ts';
 import type { Box } from './hud/edges.ts';
-import { Hud } from './hud/hud.ts';
-import type { Rooms } from './hud/places.ts';
+import { Hud, SLOTS } from './hud/hud.ts';
+import { freeMiddle, type Rooms } from './hud/places.ts';
 import { sizesFor } from './size.ts';
 import { Stage, type StageView, type Stock } from './stage.ts';
 
 /** The display is redrawn this often, and at once when something important changed. */
 const HUD_EVERY = 1 / 24;
+/** Up to this height of the page, in CSS pixels, menu.css puts the words of the title into two columns. */
+const LOW = 480;
 
 export interface Layout {
   touch: boolean;
+  holds?: boolean;
   textSize: 0 | 1 | 2;
   /** CSS pixels at the bottom that belong to the thumbs and not to the picture. */
   band: number;
   /** CSS pixels that the small buttons take in the upper right corner, 0 without them. */
   corner: { w: number; h: number };
-  /** The large buttons round the thumb, CSS pixels. */
-  bow?: readonly { x: number; y: number; w: number; h: number }[];
+  /** The large buttons round the thumbs, and the ring of the stick that walks, CSS pixels. */
+  bow?: readonly Rect[];
+  walk?: Rect | null;
+}
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 interface Layer {
@@ -48,6 +59,7 @@ function layer(el: HTMLCanvasElement, opaque: boolean): Layer {
 }
 
 const scaled = (b: Box, k: number): Box => [b[0] * k, b[1] * k, b[2] * k, b[3] * k];
+const boxOf = ({ x, y, w, h }: Rect, k: number): Box => [x * k, y * k, (x + w) * k, (y + h) * k];
 
 /** Copies pixels to a canvas; the ImageData is only a window onto the renderer's own memory. */
 function show(l: Layer, px: Uint32Array, w: number, h: number): void {
@@ -78,6 +90,7 @@ export class Screen {
   private dpr = 1;
   private w = 480;
   private h = 270;
+  private low = false;
   private readonly world: Layer;
   private readonly hero: Layer;
   private readonly glass: Layer;
@@ -136,6 +149,7 @@ export class Screen {
     const pose = !lying ? 'standing' : layout.touch ? 'thumbs' : 'lying';
     const { world: k, display: hs } = sizesFor(W, H, dpr, pose, layout.textSize);
     this.dpr = dpr;
+    this.low = root.clientHeight <= LOW;
     this.k = k;
     this.w = Math.ceil(W / k) + 1;
     this.h = Math.ceil(H / k) + 1;
@@ -176,6 +190,8 @@ export class Screen {
     if (!stage) return;
     const { signs = [], goal } = this.rooms ?? {};
     view.taken = [...this.words, ...signs, ...(goal ? [goal] : [])].map(b => scaled(b, dpr / k));
+    view.low = this.low;
+    this.lean(stage);
     stage.draw(view, alpha, dt);
     this.over?.(stage);
     const { cam, out, hero } = stage;
@@ -189,6 +205,20 @@ export class Screen {
       style.transform = `translate(${Math.round(hero.x * k) / dpr}px, ${Math.round(hero.y * k) / dpr}px)`;
       style.display = '';
     } else style.display = 'none';
+  }
+
+  /** A phone lying down has its thumbs and quick slots over the picture. The player stands in the middle of the rest. */
+  private lean({ cam }: Stage): void {
+    const { layout, hud, hs, k, dpr } = this;
+    const { bow = [], walk } = layout;
+    if (!layout.touch || layout.band > 0 || !walk) cam.offX = cam.offY = 0;
+    // Nothing is written for the dead. The picture stays where it was, or it would jump as he falls.
+    else if (hud.rooms) {
+      const thumbs = [walk, ...bow].map(b => boxOf(b, dpr / hs));
+      const at = freeMiddle(hud.s.w, hud.s.h, hud.rooms.signs[SLOTS][1], thumbs);
+      cam.offX = Math.round((at.x * hs) / k);
+      cam.offY = Math.round((at.y * hs) / k);
+    }
   }
 
   /**
@@ -205,12 +235,12 @@ export class Screen {
     this.hudKey = now;
     this.hudT = 0;
     const { cam } = stage;
-    const { touch } = layout;
+    const { touch, holds } = layout;
     this.bright += (this.behindLetters(stage) - this.bright) * 0.15;
     const { bright, inset } = this;
     const css = this.hs / this.dpr;
     const corner = { w: Math.ceil(this.layout.corner.w / css), h: Math.ceil(this.layout.corner.h / css) };
-    const bow = layout.bow?.map(({ x, y, w, h }): Box => [x / css, y / css, (x + w) / css, (y + h) / css]);
+    const bow = layout.bow?.map(b => boxOf(b, 1 / css));
     const words = this.words.map(b => scaled(b, 1 / css));
     const { covered } = this;
     const { x, y, w, h } = stage.signs.plate;
@@ -219,6 +249,7 @@ export class Screen {
       sim,
       cam,
       touch,
+      holds,
       css,
       corner,
       bow,
@@ -311,8 +342,10 @@ export class Screen {
     const s = Math.max(w / (out.w - 1), h / (out.h - 1));
     const sw = w / s;
     const sh = h / s;
-    const x0 = Math.floor((out.w - sw) / 2);
-    const y0 = Math.floor((out.h - sh) / 2);
+    // Round the player, wherever the thumbs have moved him to.
+    const { offX, offY } = stage.cam;
+    const x0 = Math.floor(Math.max(0, Math.min(out.w - sw, (out.w - sw) / 2 + offX)));
+    const y0 = Math.floor(Math.max(0, Math.min(out.h - sh, (out.h - sh) / 2 + offY)));
     g.imageSmoothingEnabled = s < 1;
     g.drawImage(world.el, x0, y0, sw, sh, 0, 0, w, h);
     if (stage.hero.shown) {

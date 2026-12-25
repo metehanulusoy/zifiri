@@ -1,20 +1,17 @@
-import { t, type TextArgs } from '../i18n/index.ts';
+import type { Caption } from '../audio/captions.ts';
+import { t } from '../i18n/index.ts';
 import { h, setText } from './dom.ts';
 
-const STAY = 2;
-const REPEAT = 3;
-/** More than this at once nobody can follow. */
-const MOST = 2;
-
-interface Line {
+/** A caption on the page. */
+interface Row {
   el: HTMLElement;
-  text: HTMLElement;
   arrow: HTMLElement;
-  count: HTMLElement;
-  key: string;
-  n: number;
-  left: number;
-  age: number;
+  /** The direction in words, for whoever has the page read aloud. */
+  where: HTMLElement;
+  how: Record<How, HTMLElement>;
+  /** What stands there now. */
+  dir: number;
+  words: string;
 }
 
 /** Eight directions, clockwise from the right, as people say them. */
@@ -29,8 +26,11 @@ export const DIRECTIONS = [
   'ui.dir.upRight',
 ] as const;
 
-/** What the sound tells about its distance, each with a text of its own. */
+/** What a caption tells about the distance, each with a text of its own. */
 const HOW = ['near', 'far', 'behind'] as const;
+type How = (typeof HOW)[number];
+/** An arrow turns when its source has gone so far into the next eighth, in radians. It would tremble at the border. */
+const TURNS = Math.PI / 8 + 0.12;
 
 /** Index into DIRECTIONS for an angle on the screen, 0 = right, growing downwards. */
 export function directionOf(angle: number): number {
@@ -38,61 +38,73 @@ export function directionOf(angle: number): number {
 }
 
 /**
- * Sounds in words, with an arrow that points to them. `angle` is a direction on the screen; without one
- * the sound is all around. Every caption also names the direction, because the arrow is only a picture.
+ * Sounds in words, with an arrow that points to them. The sound engine says which lines stand and where their sources are
+ * now, see audio/captions.ts. Every line also names the direction, because the arrow is only a picture.
  */
 export class Captions {
-  readonly el = h('div', { class: 'captions', at: { role: 'log', 'aria-live': 'polite' } });
-  /** Lines came, grew or went since somebody last looked. */
+  readonly el = h('div', {
+    class: 'captions',
+    at: { role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions' },
+  });
+  /** Lines came, changed or went since somebody last looked. */
   changed = false;
-  private readonly lines: Line[] = [];
+  private readonly rows = new Map<Caption, Row>();
 
-  say(key: string, args: TextArgs = {}): void {
-    this.changed = true;
-    const angle = typeof args.angle === 'number' ? args.angle : null;
-    const dir = angle === null ? -1 : directionOf(angle);
-    const id = `${key} ${dir}`;
-    const again = this.lines.find(l => l.key === id && l.age < REPEAT);
-    if (again) {
-      again.n++;
-      again.left = STAY;
-      again.age = 0;
-      setText(again.count, `×${again.n}`);
-      return;
+  show(lines: readonly Caption[]): void {
+    for (const [c, row] of this.rows) if (!lines.includes(c)) this.drop(c, row);
+    for (const c of lines) {
+      let row = this.rows.get(c);
+      if (!row) {
+        this.rows.set(c, (row = this.write(c)));
+        this.el.append(row.el);
+      }
+      this.turn(row, c);
     }
-    const arrow = h('span', { class: 'cap-arrow', at: { 'aria-hidden': 'true' }, data: { dir } });
-    const text = h('span', 'cap-text', t(key, args));
-    const count = h('span', 'cap-count');
-    const where = dir >= 0 ? h('span', 'sr', ', ' + t(DIRECTIONS[dir])) : null;
-    const how = HOW.filter(k => args[k] === 1).map(k => h('span', `cap-how ${k}`, t('sub.' + k)));
-    const el = h('p', 'caption', dir >= 0 && arrow, text, where, ...how, count);
-    this.el.append(el);
-    this.lines.push({ el, text, arrow, count, key: id, n: 1, left: STAY, age: 0 });
-    if (this.lines.length > MOST) this.fewer();
   }
 
-  /** Forgets the older one of two lines. False when there is only one. */
+  private write(c: Caption): Row {
+    const arrow = h('span', { class: 'cap-arrow', at: { 'aria-hidden': 'true' } });
+    const where = h('span', 'sr');
+    const how = { near: h('span', 'cap-how near'), far: h('span', 'cap-how'), behind: h('span', 'cap-how behind') };
+    for (const k of HOW) setText(how[k], t(`sub.${k}`));
+    const el = h('p', 'caption', arrow, h('span', 'cap-text', t(c.key)), where, how.near, how.far, how.behind);
+    return { el, arrow, where, how, dir: -1, words: '' };
+  }
+
+  /** Where the sound is now. */
+  private turn(row: Row, c: Caption): void {
+    let { dir } = row;
+    if (c.angle === null) dir = -1;
+    else {
+      const off = c.angle - dir * (Math.PI / 4);
+      if (dir < 0 || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > TURNS) dir = directionOf(c.angle);
+    }
+    const words = [dir, c.near, c.far, c.behind].join();
+    if (words === row.words) return;
+    Object.assign(row, { dir, words });
+    row.arrow.hidden = dir < 0;
+    row.arrow.dataset.dir = String(dir);
+    setText(row.where, dir < 0 ? '' : ', ' + t(DIRECTIONS[dir]));
+    for (const k of HOW) row.how[k].hidden = !c[k];
+    row.el.classList.toggle('walled', c.behind);
+    this.changed = true;
+  }
+
+  private drop(c: Caption, row: Row): void {
+    row.el.remove();
+    this.rows.delete(c);
+    this.changed = true;
+  }
+
+  /** There is room for one line only: the older one leaves the page. False when there is no second one. */
   fewer(): boolean {
-    if (this.lines.length < 2) return false;
-    this.lines.shift()!.el.remove();
+    const { children } = this.el;
+    if (children.length < 2) return false;
+    children[0].remove();
     return true;
   }
 
-  frame(dt: number): void {
-    for (let i = this.lines.length - 1; i >= 0; i--) {
-      const l = this.lines[i];
-      l.age += dt;
-      l.left -= dt;
-      if (l.left > 0) continue;
-      l.el.remove();
-      this.lines.splice(i, 1);
-      this.changed = true;
-    }
-  }
-
   clear(): void {
-    for (const l of this.lines) l.el.remove();
-    this.lines.length = 0;
-    this.changed = true;
+    for (const [c, row] of this.rows) this.drop(c, row);
   }
 }

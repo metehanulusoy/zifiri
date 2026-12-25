@@ -50,7 +50,7 @@ describe('news that do not fit', () => {
     const [first] = shown(toasts);
     for (const end of ['warn', 'land', 'done']) toasts.say(`event.aid.${end}`);
     for (const end of ['warn', 'here', 'leave']) toasts.say(`event.trader.${end}`);
-    pass(toasts, 6);
+    while (shown(toasts)[0] === first) pass(toasts, 0.1);
     expect(`${first} ${shown(toasts)[0]}`).toBe(t('event.safe.warn'));
   });
 

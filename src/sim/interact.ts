@@ -1,10 +1,12 @@
 import { clamp } from '../core/dmath.ts';
+import { TICKS } from '../data/game.ts';
 import { PLAYER } from '../data/player.ts';
 import { sees } from '../world/cast.ts';
 import { EDGE_BLOCKS } from '../world/grid.ts';
 import { Btn } from './input.ts';
 import { Ev } from './bus.ts';
 import { isInner } from './hurt.ts';
+import { nextPlace } from './loot.ts';
 import { isBeset } from './near.ts';
 import { ahead } from './reach.ts';
 import type { Deed, Sim, System } from './sim.ts';
@@ -67,6 +69,28 @@ function look(sim: Sim): Focus | null {
   return focus;
 }
 
+/** Searching goes on from one place to the next for as long as the key is held. */
+const SERIES: ReadonlySet<string> = new Set(['search', 'body']);
+/** Games in which the key is still held after such a search. */
+const searching = new WeakSet<Sim>();
+
+function begin(sim: Sim, f: Focus): void {
+  const { player: p, story } = sim.s;
+  const keeps = deeds.get(f.kind)?.keeps ?? '';
+  p.focus = f;
+  p.action = { kind: 'deed:' + f.kind, id: f.id, t: (story.flags[keeps] ?? 0) / TICKS, total: f.hold, slot: -1 };
+  p.mode = 'act';
+  if (f.kind === 'search') sim.bus.emit(Ev.SearchStart, f.x, f.y);
+}
+
+/** On to the next place, unless there is something to look at, no room left in the bag, or one of the dead is near. */
+function goOn(sim: Sim, kind: string): void {
+  const { player: p } = sim.s;
+  if (p.box || !p.slots.includes(null) || isBeset(sim.s, p.x, p.y, DANGER)) return;
+  const f = nextPlace(sim, kind);
+  if (f && withinReach(sim, f.x, f.y, PLAYER.reach + 10)) begin(sim, f);
+}
+
 /** The interact key: finds what is near, counts the holding time and does the deed. */
 export const interact: System = {
   name: 'interact',
@@ -78,6 +102,8 @@ export const interact: System = {
     const { player: p } = s;
     const free = p.mode === 'free' && p.vehicle < 0;
     const working = p.action?.kind.startsWith('deed:') ?? false;
+    const held = (input.buttons & Btn.Interact) !== 0;
+    if (!held) searching.delete(sim);
     if (!free && !working) {
       p.focus = null;
       return;
@@ -85,7 +111,6 @@ export const interact: System = {
     if (working) {
       const a = p.action!;
       const deed = deeds.get(a.kind.slice(5));
-      const held = (input.buttons & Btn.Interact) !== 0;
       const f = p.focus;
       if (
         !deed ||
@@ -99,13 +124,18 @@ export const interact: System = {
         return;
       }
       a.t = clamp(a.t + DT, 0, a.total);
+      if (deed.keeps) s.story.flags[deed.keeps] = Math.round(a.t * TICKS);
       if (a.t < a.total) return;
       p.action = null;
       p.mode = 'free';
       deed.done(sim, a.id);
+      if (!SERIES.has(deed.kind)) return;
+      searching.add(sim);
+      goOn(sim, deed.kind);
       return;
     }
     if (s.tick % 4 === 0 || (sim.pressed & Btn.Interact) !== 0) p.focus = look(sim);
+    if (searching.has(sim) && s.tick % 4 === 0) goOn(sim, 'body');
     if ((sim.pressed & Btn.Interact) === 0 || !p.focus) return;
     const f = p.focus;
     const deed = deeds.get(f.kind);
@@ -114,9 +144,7 @@ export const interact: System = {
       deed.done(sim, f.id);
       return;
     }
-    p.action = { kind: 'deed:' + f.kind, id: f.id, t: 0, total: f.hold, slot: -1 };
-    p.mode = 'act';
-    if (f.kind === 'search') sim.bus.emit(Ev.SearchStart, f.x, f.y);
+    begin(sim, f);
   },
   on: {
     [Ev.Hurt](sim, e) {

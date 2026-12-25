@@ -162,7 +162,8 @@ const smash: Deed = {
   kind: 'smash',
   find(sim, _x, _y, reach) {
     const key = findEdge(sim, reach, (kind, k) => EDGE_IS_GLASS[kind] === 1 && sim.grid.edge[k] === 0);
-    return key < 0 ? null : focusOn(key, 'smash', 'act.smash', 3);
+    // It wakes the street and cannot be undone: first whatever else lies there.
+    return key < 0 ? null : focusOn(key, 'smash', 'act.smash', 5.8);
   },
   done(sim, key) {
     hurtEdge(sim, key, 999);

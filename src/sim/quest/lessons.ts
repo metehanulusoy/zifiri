@@ -1,6 +1,6 @@
 import { LESSON, LESSON_IDS, LESSONS, type LessonId } from '../../data/lessons.ts';
 import { HEAT, NEEDS, PLAYER } from '../../data/player.ts';
-import { STEP } from '../../data/quests.ts';
+import { QUEST_IDS, STEP } from '../../data/quests.ts';
 import { SHOVE } from '../../data/weapons.ts';
 import { MAP, TILE } from '../../world/grid.ts';
 import { inBase } from '../bag.ts';
@@ -10,6 +10,7 @@ import { Btn } from '../input.ts';
 import type { Sim } from '../sim.ts';
 import { ZState, type GameState } from '../state.ts';
 import { DT, isNight, Part, partOf } from '../time.ts';
+import { LOW, sleeperNear } from './steps.ts';
 import { currentQuest, lessonKey, lessonNow, NOW, showsTip } from './view.ts';
 
 /** Flag: seconds the lesson of the moment has been on the screen; below zero the silence after it. */
@@ -43,6 +44,12 @@ const isDay = (s: GameState): boolean => partOf(s.t) === Part.Day;
 const isDarkForThem = (s: GameState): boolean =>
   isNight(s) && s.base.resting.length > 0 && !s.base.fuse && hasPower(s) && inBase(s) && !yardIsEmpty(s);
 
+const DOOR = QUEST_IDS.indexOf('door');
+
+/** Somebody sleeps beside the way. The one in the garage is there for a lesson of another kind. */
+const isPassing = ({ s }: Sim): boolean =>
+  s.story.quest > DOOR && sleeperNear(s) && !s.player.crouch && (s.story.flags[LOW] ?? 0) < STEP.low;
+
 /** The moment in which each of them helps. */
 const WHEN: Record<LessonId, (sim: Sim) => boolean> = {
   roll: ({ s }) => s.player.stamina >= PLAYER.rollCost && hunters(s, 0, LESSON.around) >= 3,
@@ -53,10 +60,14 @@ const WHEN: Record<LessonId, (sim: Sim) => boolean> = {
   bite: ({ s }) => s.player.infection >= NEEDS.biteInfection,
   eyes: ({ s }) => hunters(s, ...LESSON.rim) > 0,
   ear: ({ s }) => heatHere(s) >= HEAT.calls * 0.6,
-  prepare: ({ s }) => isDay(s) && currentQuest(s) === 'night',
+  bench: ({ s }) => isDay(s) && inBase(s) && currentQuest(s) === 'night',
   engine: ({ s }) => isDay(s) && hasPower(s) && inBase(s) && (s.day > 1 || currentQuest(s) === 'night'),
   panel: ({ s }) => partOf(s.t) === Part.Dusk && hasPower(s) && inBase(s),
   map: ({ s }) => isDay(s) && (s.player.x - s.base.x) ** 2 + (s.player.y - s.base.y) ** 2 > LESSON.far ** 2,
+  sneak: sim => isPassing(sim) && hunters(sim.s, 0, LESSON.rim[1]) === 0,
+  // On a quiet way, so that he knows it by the time somebody beats at the back of the house.
+  turn: sim =>
+    sim.s.story.quest > DOOR && isDay(sim.s) && isOutdoors(sim) && hunters(sim.s, 0, LESSON.rim[1]) === 0,
 };
 
 /** Who does it without having been told needs no words later. */

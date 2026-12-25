@@ -3,10 +3,16 @@ export const ends = {
   'event.ending': 'Onuncu şafak',
   'event.ending.d': 'Gece bitti, önünde birden fazla yol var. Hangisine yürüyeceksin?',
 
+  'ending.ways': 'Zora giren çıkış yolları',
+  'ending.onward': 'Sonsuz oyunda sürdür',
+  'ending.onward.d': 'Aynı kasaba on birinci sabahtan sürer, son gün olmaz.',
+  'ending.eve': 'Ana menüye dönersen kayıt onuncu akşamda kalır.',
+
   'ending.evacuation': 'Tahliye',
   'ending.evacuation.d':
     'Şafak sökerken telsiz önce cızırdadı, sonra konuştu: Kule, sizi görüyoruz. Pervane sesi vadiyi doldurduğunda kimse kaçmadı, herkes başını kaldırdı. Helikopter kapının önüne indi, toz, yaprak ve on gecenin külü havaya kalktı. Önce herkesi bindirdin, en son sen bindin. Yükselirken kasabaya bir daha baktın: barikatlar, söndürülmüş projektörler, kapısı açık bırakılmış bakkal. Kule arkanızda küçücük kaldı ama lambası yanıyordu, çünkü bu defa onu gören doğru kişilerdi. Pilot dönüp sordu: Orada başka kimse kaldı mı? Telsizi eline aldın, cevap vermeden önce uzun uzun dinledin. Ses yoktu. Döneceğiz, dedin. Işığı açık bırakın.',
   'ending.evacuation.line': 'Kule onarıldı, telsizci üste.',
+  'ending.evacuation.gone': 'Telsizci yok artık. Helikopteri çağırabilecek kimse kalmadı.',
   'ending.evacuation.cook': '{name} kampın mutfağına ilk gün girdi. Akşama sıra uzadı, kimse şikâyet etmedi.',
   'ending.evacuation.farmer': '{name} tohum kavanozlarını kucağında taşıdı. İlk filiz baharda bir pencerede çıktı.',
   'ending.evacuation.mechanic': '{name} uçuş boyunca motoru dinledi. İnince pilota bir ayar önerdi.',
@@ -35,6 +41,8 @@ export const ends = {
   'ending.stay.d':
     'Işık ne kadar tek başınaysa o kadar tehlikeli. Bunu öğrenmek on gecenizi aldı. Sabaha karşı her sokağa biri gitti: birinin elinde anahtar, birinde kablo, birinde yalnız umut vardı. Sen göl kıyısındaki santrale girdin. Ceket hâlâ askıdaydı, şalterin kolu yağlanmıştı. İki elinle tutup kaldırdın. Önce türbin uyandı, sonra duvarlar, sonra bütün kasaba aynı anda aydınlandı: fırının tabelası, okulun koridoru, kimsenin oturmadığı evlerin mutfakları. Sürü koşacak bir yer aradı, bulamadı, her sokakta biraz daha ağırlaştı ve durdu. Direkteki hoparlör cızırdadı: Dikkat, dikkat. Kasabamıza elektrik verilmiştir. Günaydın. Telsizden yaşlı bir ses ekledi: Gördüm. Yandı.',
   'ending.stay.line': 'Üs beşinci seviyede, yanında altı kişi var. Her sokağa biri düşüyor.',
+  'ending.stay.few': 'Kasabada altı kişi kalmadı. Burada kalmak istersen yoldan geçenlere kapını aç.',
+  'ending.stay.gone': 'Kasabanın ışıklarını yakmaya yetecek kişi kalmadı.',
   'ending.stay.cook': '{name} lokantayı yeniden açtı. İlk gün kimseden hesap almadı.',
   'ending.stay.farmer': '{name} sebze tarhlarını meydana kadar uzattı.',
   'ending.stay.mechanic': '{name} türbinin sesini duyunca ağladı. Sonra yağını kontrol etti.',

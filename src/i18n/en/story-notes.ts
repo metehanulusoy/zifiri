@@ -27,7 +27,7 @@ export const notes: Record<keyof typeof reference, string> = {
     "If you come in, dear, do not switch on a light. I left by the back window, and my shoes are on the step so they think I'm home. In the old days the whole street groaned together when the power failed, and cheered together when it returned. Now one lit window is trouble for everybody. Either all our lamps are on, or none. Pickles in the cupboard, tight lid.",
   'note.9': "From the shepherd's daughter",
   'note.9.d':
-    'Every autumn my father brings the flock to the square and everybody counts their own. This year he did not. Two men went to look and never returned. Last night I heard the bell, ran to the window. It was him, I knew his felt cloak. What followed was not sheep. I called. The bell stopped, then rang again. He heard me. I believe my father is still in there.',
+    'Every autumn my father brings the flock to the square and everybody counts their own. This year he did not. Two men went looking and never returned. Last night I heard the bell and ran to the window. It was him, I knew his felt cloak. What followed was not sheep. I called. The bell stopped, then rang again. He heard me. I believe my father is still in there.',
   'note.10': 'Class register',
   'note.10.d':
     "THE BUSES LEFT AT 14.30. Thirty-four children, thirty-four signatures, nobody missing. The last bus had no seat left, so I stayed. The science cupboard is open, the spirit and the cotton may help you. Today's lesson was electricity. One of them asked: Miss, does the whole town have only one switch? Yes, I said, at the hydro plant. I wish I had made that lesson longer.",

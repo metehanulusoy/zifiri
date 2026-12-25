@@ -144,7 +144,7 @@ export const TRADER = {
   /** Seconds he waits at the base. */
   stays: 130,
   offers: 6,
-  /** He buys at full worth and sells dearer. */
+  /** He sells dearer than a thing is worth, and gives no more for what was made at home than its parts are worth. */
   margin: 1.25,
   walk: 46,
   /** Tiles he can be seen walking before he stops. */

@@ -1,3 +1,6 @@
+import type { Color } from '../../data/palette.ts';
+import type { Role } from '../../data/people.ts';
+import type { WhoLook } from '../../data/who.ts';
 import type { Recolor } from '../color.ts';
 import type { Look } from './person.ts';
 
@@ -12,8 +15,9 @@ export const PLAYER: Look = {
   shoes: 'soot',
 };
 
-export const SURVIVORS: Record<string, Look> = {
-  cook: { skin: 'skin1', hair: 'soot', hairStyle: 'bun', shirt: 'brick', apron: 'bone', pants: 'navy' },
+/** The survivors with a name, the trader, and whoever has no clothes of his own in data/who.ts. Portraits use them too. */
+export const SURVIVORS: Record<Role | 'trader', WhoLook & { pack?: Color }> = {
+  cook: { skin: 'skin1', hair: 'ash', hairStyle: 'bun', shirt: 'brick', apron: 'bone', pants: 'navy' },
   farmer: {
     skin: 'skin2',
     hair: 'ash',
@@ -23,7 +27,7 @@ export const SURVIVORS: Record<string, Look> = {
     pants: 'bark',
     beard: 'ash',
   },
-  mechanic: { skin: 'skin2', hair: 'hair1', hairStyle: 'short', shirt: 'blue', sleeve: 'skin2', pants: 'navy' },
+  mechanic: { skin: 'skin2', hair: 'hair2', hairStyle: 'bun', shirt: 'blue', sleeve: 'skin2', pants: 'navy' },
   doctor: { skin: 'skin1', hair: 'hair2', hairStyle: 'long', shirt: 'snow', pants: 'jean', coat: true },
   marksman: { skin: 'skin3', hair: 'hair1', hairStyle: 'beanie', hat: 'olive', shirt: 'signblue', pants: 'soot' },
   radio: { skin: 'skin1', hair: 'tile', hairStyle: 'messy', shirt: 'mustard', pants: 'jean' },
@@ -40,12 +44,15 @@ export const SURVIVORS: Record<string, Look> = {
   stranger: { skin: 'skin1', hair: 'hair2', hairStyle: 'long', shirt: 'rose', pants: 'navy' },
 };
 
-/** Clothes for the common dead. Each entry recolours the same baked sprites. */
+/**
+ * Clothes for the common dead. Each entry recolours the same baked sprites. None of them wears the orange of the player
+ * or the mustard of his coat, or he would be looked for in the crowd.
+ */
 export const WALKER_CLOTHES = [
   { shirt: 'plum', pants: 'navy', hair: 'hair1' },
   { shirt: 'signblue', pants: 'soot', hair: 'hair2' },
   { shirt: 'olive', pants: 'jean', hair: 'hair1' },
-  { shirt: 'mustard', pants: 'navy', hair: 'hair2' },
+  { shirt: 'teal', pants: 'soot', hair: 'hair1' },
   { shirt: 'felt', pants: 'soot', hair: 'ash' },
   { shirt: 'brick', pants: 'jean', hair: 'hair1' },
   { shirt: 'bone', pants: 'bark', hair: 'hair2' },
@@ -166,11 +173,11 @@ export const ZOMBIES: Record<string, Look> = {
 
 /** Other clothes for the special ones, so that two of a kind rarely look the same. */
 export const SPECIAL_CLOTHES: Record<string, readonly Recolor[]> = {
-  runner: [{}, { shirt: 'mustard', pants: 'soot' }, { shirt: 'signgreen', pants: 'navy' }, { shirt: 'blue' }],
+  runner: [{}, { shirt: 'bone', pants: 'soot' }, { shirt: 'signgreen', pants: 'navy' }, { shirt: 'blue' }],
   crawler: [{}, { shirt: 'brick' }, { shirt: 'felt' }],
   screamer: [{}, { shirt: 'rose', pants: 'rose' }, { shirt: 'mint', pants: 'mint' }],
   spitter: [{}, { shirt: 'umber', pants: 'navy' }],
-  boomer: [{}, { shirt: 'mustard' }, { shirt: 'blue' }],
+  boomer: [{}, { shirt: 'olive' }, { shirt: 'blue' }],
   armored: [{}, { shirt: 'iron' }],
   giant: [{}, { shirt: 'felt' }],
 };

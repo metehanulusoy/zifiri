@@ -7,6 +7,7 @@ import { contact, settle } from './collide.ts';
 import { Who } from './gridmap.ts';
 import { Btn } from './input.ts';
 import { From, makeNoise } from './noise.ts';
+import { sayRarely } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import type { Vehicle } from './state.ts';
 import { DT } from './time.ts';
@@ -60,6 +61,14 @@ export function hurtVehicle(sim: Sim, v: Vehicle, damage: number): void {
   condition(sim, v);
 }
 
+/** From the seat the own barricade looks like any other shadow: whoever goes on pushing at it is told. */
+function lean(sim: Sim, v: Vehicle, m: Mind): void {
+  const { mx, my } = sim.input;
+  const pushes = m.own && m.along > 0 && mx * m.wallX + my * m.wallY < -0.5 && Math.abs(v.speed) < DRIVING.getOut;
+  m.held = Math.max(0, m.held + (pushes ? DT : -DT));
+  if (m.held > 1) sayRarely(sim, 'say.ownWall');
+}
+
 function atTheWheel(sim: Sim, v: Vehicle, m: Mind): void {
   const { s, input } = sim;
   if ((input.buttons & Btn.Roll) !== 0) m.brake = DRIVING.handbrake;
@@ -80,6 +89,7 @@ function atTheWheel(sim: Sim, v: Vehicle, m: Mind): void {
   const before = Math.abs(v.speed);
   gauge(v);
   if (truck) {
+    lean(sim, v, m);
     hum(sim, v, m, load);
     battery(sim, v, m);
   } else {

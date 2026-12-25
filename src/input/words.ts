@@ -38,6 +38,13 @@ function fit(text: string, { unit, words: room }: TouchLayout, dot: number, left
   return breakLines(text, Math.floor((room.w - (left + RIGHT) * unit) / dot), most);
 }
 
+/** One word in the letters of the display, and how large a dot of it is on the page. */
+export function namePlate(word: string, dpr: number): { p: Paint; dot: number } {
+  const p = new Paint(textWidth(word) + 2, LINE + 2);
+  drawText(p, word, 1, 2, ink('cream'), 1, ink('ink'));
+  return { p, dot: Math.ceil(1.4 * dpr) / dpr };
+}
+
 /** The words on the context button, in the letters of the display. */
 export class Words {
   readonly el = document.createElement('canvas');

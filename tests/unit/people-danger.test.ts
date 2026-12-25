@@ -163,7 +163,7 @@ describe('somebody without a weapon', () => {
     const all = [0, 6, 7].map(who => resident(sim, who, 'rest'));
     shut(sim);
     nightfall(sim, NIGHT);
-    const i = spawnZombie(sim, at(101), at(102), 'giant', ZState.Wander);
+    const i = spawnZombie(sim, at(101), at(101), 'giant', ZState.Wander);
     const h = hearthOf(sim);
     const wall = 104 * TILE;
     let doors = 0;

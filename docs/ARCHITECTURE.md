@@ -72,7 +72,10 @@ import carries its `.ts` ending. Use `const X = { ... } as const` for enumeratio
   (`hurt.ts`).
 - Randomness: `sim.rng.ai`, `.loot`, `.wave`, `.story`. Never create other generators in `step`.
 - No new objects per tick in hot paths. Zombies live in typed arrays (`ZombiePool`).
-- Messages for the player: `say(sim, key, args)` in `sim/say.ts`. Texts never live in the simulation, only keys.
+- Messages for the player: `say(sim, key, args)` in `sim/say.ts`. Texts never live in the simulation, only keys. `sayRarely` is for small
+  things that keep happening, at most once in 75 seconds each.
+- `breach.ts` names the holes in the outer wall of the base and tells of each once, and again in the pause between two waves. `sight.ts`
+  tells how much of the ground before a turret is lit; it only reads.
 - Questions to the player: set `s.dialog = { kind, id, options, data }`; the answer arrives as the command `answer`. The system that opened
   a dialog checks `s.dialog.kind`, acts and sets it back to null.
 - What the interact key does is found in `reach.ts` and `interact.ts`: every deed near the player is asked for its label, then the thing he
@@ -82,10 +85,15 @@ import carries its `.ts` ending. Use `const X = { ... } as const` for enumeratio
 
 ### Story (`sim/quest/`)
 
-- `steps.ts` is the list of goals: when one is skipped, when it is done, where its star stands. `view.ts` turns it into what the display and
-  the notebook show, `chain.ts` names the way from a goal to the end for the question after a death.
+- `steps.ts` is the list of goals: when one is skipped, when it is done, where its star stands. `sim/quest.ts` leads the first day from one to
+  the next (`firstDay`); those of the story stand side by side, and the command `goal` puts one of them in front (`follow`).
+- `view.ts` turns the goals into what the display and the notebook show and says which others are open. `only.ts` knows where a thing lies of
+  which there is only one, `chain.ts` names what led to a death.
+- `evening.ts` works out what is still to do before the first night. It looks at what stands now and keeps nothing, so it does not matter
+  who did the work.
 - `lessons.ts` teaches what the goals do not say (`data/lessons.ts`): each once, at the first moment in which it helps, never two at a time.
-- `notes.ts` owns the papers, `radio.ts` and `tower.ts` the voices, `plant.ts` the switch of the whole town, `endings.ts` the five ends.
+- `notes.ts` owns the papers, `radio.ts` and `tower.ts` the voices, `plant.ts` the switch of the whole town. `endings.ts` has the ways out and
+  tells when one of them has closed (`closedWays`).
 - Small numbers of the story live in `s.story.flags` and need no new version of the save.
 
 ### Light, sight and glare
@@ -117,6 +125,8 @@ import carries its `.ts` ending. Use `const X = { ... } as const` for enumeratio
 - An old save climbs one version at a time through `LIFTS`.
 - `app/keeper.ts` writes at dawn and when the player asks for it. `app/suspend.ts` puts the running game aside every ten seconds and when
   the page goes away, so that closing the tab costs nothing. It is not a save to go back to: death removes it.
+- `app/open.ts` opens new, saved and continued games. `onward` turns an ending into an endless game, which is then opened like a saved one, so
+  that every system starts afresh.
 - `app/claim.ts`: a game goes on in the tab that opened it last. The other one goes to its menu, or it would write older moments over newer.
 
 ## Picture (`render/`)
@@ -138,9 +148,14 @@ Everything is drawn in software into a low-resolution buffer (about 480 x 270) a
 - `fx/prints.ts` keeps prints and wheel tracks in the snow in world coordinates and presses them into the ground of every finished picture.
   `fx/blows.ts` works out from which side a blow came that nobody could see. The Shepherd of the ninth night (`sim/happenings/omen.ts`) is
   no body in the pool: the picture reads him through `omenOf(sim)`.
+- `actors/behind.ts` draws a flat shape of whoever a roof, a wall or a tree hides. It only looks up how much is hidden; who may be shown is
+  decided by `horde.ts`, `stage.ts` and `actors/things.ts`.
+- `mood.ts` `shine` is the daylight for the eye and follows the clock, `daylight` in `sim/time.ts` is the rule.
 - `size.ts` works out how many pixels the picture and the display get from the window, its dots and the chosen size of the text.
 - The display is drawn, news and captions are HTML over it. `hud/places.ts` works out the boxes where words have room beside the bars, the
   thumbs and the player. `ui/messages.ts` fills them and tells which it uses; the goal, the star and the prompts then give way.
+- `Perch` in the same file moves words that belong to something in the world out of everybody's way, `freeMiddle` is the middle of what the
+  thumbs leave free: there stands the player on a phone held sideways. `hud/edges.ts` puts the signs of the rim over everything else.
 - `hud/morning.ts` writes for seven seconds which night has been held. The goal stands back for it.
 - One frame: chunks, then everything that moves (`actors/`), then light and weather, then the figure of the player on a layer of its own that
   may stand between two pixels, then the display (`hud/`). `stage.ts` puts it together and also runs in Node: the tools draw with it.
@@ -151,7 +166,8 @@ Everything is drawn in software into a low-resolution buffer (about 480 x 270) a
 
 Nothing is recorded. `make-*.ts` compute every sound as numbers, a worker bakes them in the background, `bank.ts` says how often,
 how loud and on which bus they play. `events-*.ts` turn events of the bus into sounds; an event without one stands in the silent list, or a
-test fails. `score.ts`, `compose.ts` and `conductor.ts` make the music. Every sound that matters has words for the captions.
+test fails. `score.ts`, `compose.ts` and `conductor.ts` make the music. Every sound that matters has words for the captions:
+`captions.ts` keeps a line for each source and moves it along, `ui/captions.ts` only draws them.
 
 ## Interface (`ui/`)
 
@@ -176,6 +192,7 @@ test fails. `score.ts`, `compose.ts` and `conductor.ts` make the music. Every so
 - `names.ts` names every control on the device in the hand (`nameFor`). Hints, prompts and the notebook take their caps from there; a text
   never names a key itself. On glass a hint may have words of its own, under the same key with `.touch`.
 - `layout.ts` places the sticks and buttons, `thumbRoom()` in `view.ts` tells the display how much room the thumbs need.
+- `thin.ts` lets the picture through where one of the dead stands under a control of a phone lying down.
 - `app/placer.ts` holds the structure in the hand. With a mouse it stands where the pointer is and a wall jumps into the hole beside it,
   without one a wall looks for the hole in front of the player.
 - `scene.ts` reads what the hands are for at the moment. `thumbs.ts` gives the buttons their meaning from it and lets them sleep for a
@@ -185,7 +202,7 @@ test fails. `score.ts`, `compose.ts` and `conductor.ts` make the music. Every so
 
 Flat keys, one file per area and language (`tr/ui.ts`, `en/ui.ts`, ...). Turkish defines the keys, English must have exactly the same;
 the compiler checks it. Prefixes: `ui.` `menu.` `set.` (ui), `item.` `build.` `do.` `say.` (things), `region.` `bld.` `room.` (town),
-`role.` `who.` `job.` `skill.` (people), `note.` `event.` `ending.` `quest.` `tip.` `death.` `ach.` (story), `sub.` (sound). A long text
+`ui.power.` (fuse board, in `ui-power.ts`), `role.` `who.` `job.` `skill.` (people), `note.` `event.` `ending.` `quest.` `tip.` `death.` `ach.` (story), `sub.` (sound). A long text
 adds `.d` to the key of its title.
 
 ## Tests and tools
@@ -197,6 +214,7 @@ in Chromium, on a phone and in WebKit, on GitHub in Firefox as well (`FIREFOX=1`
 |---|---|
 | `sim.ts`, `goals.ts` | how often do bots of different skill live through ten nights, and are the goals of the balance met |
 | `play.ts` | can the first day be played from the menu to the next morning with keys, with a pad and by touch |
+| `story.ts` | can the rest of the story be played with real keys: truck, rescue, tower, samples, laboratory, the four endings, the last night once more, the endless mode |
 | `towns.ts` | are a hundred towns still what `tests/towns.json` says, in Node and in every browser |
 | `perf.ts`, `budget.ts`, `drive.ts` | milliseconds per picture with a horde, the whole table of limits, and the truck at full speed |
 | `look.ts`, `cover.ts`, `film.ts` | pictures and films of the game without a browser |

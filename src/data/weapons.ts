@@ -209,6 +209,8 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
 export const FISTS: MeleeDef = { ...melee(9, 1.9, 5, 17, 0.5, 60, 30), targets: 1, wear: 0 };
+/** Over a wall of his own the player leans, for he cannot step closer: every arm reaches this much further there. */
+export const LEAN = 8;
 /** Pushing the crowd away with whatever is in the hands. */
 export const SHOVE = { stamina: 10, reach: 21, arc: 0.3, push: 190, stun: 0.45, rate: 1.7, targets: 4 } as const;
 

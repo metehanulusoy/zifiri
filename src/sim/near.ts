@@ -13,6 +13,19 @@ export function isBeset({ zombies: z }: GameState, x: number, y: number, r = AT_
   return false;
 }
 
+/** Is one of them after the player and nearer than this? */
+export function isHunted({ zombies: z, player: p }: GameState, r: number): boolean {
+  for (let i = 0; i < z.n; i++)
+    if (
+      z.alive[i] === 1 &&
+      z.prey[i] === 0 &&
+      (z.state[i] === ZState.Chase || z.state[i] === ZState.Attack) &&
+      (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 < r * r
+    )
+      return true;
+  return false;
+}
+
 const CELL = 64;
 const COLS = SIZE / CELL;
 

@@ -1,8 +1,8 @@
 import { BASE_LEVELS } from '../../data/structures.ts';
 import { PACE } from '../../data/who.ts';
-import { MAP, TILE } from '../../world/grid.ts';
+import { Edge, MAP, TILE } from '../../world/grid.ts';
 import { isFree } from '../collide.ts';
-import { Who } from '../gridmap.ts';
+import { edgeKind, edgeStructure, TILES, Who } from '../gridmap.ts';
 import type { Sim } from '../sim.ts';
 import type { Person } from '../state.ts';
 import { DT, isNight } from '../time.ts';
@@ -16,6 +16,13 @@ import { isLost, walkTo } from './walk.ts';
 const HOME = 10;
 /** Body radius that a comfortable place leaves free. */
 const ELBOW = 6;
+const DOORS = new Set<number>([Edge.Door, Edge.DoorOpen, Edge.DoorLocked]);
+
+/** Does a door open onto this tile? Nobody settles there, in everybody's way. */
+const isDoorway = (sim: Sim, t: number): boolean =>
+  [t, t + MAP, TILES + t, TILES + t + 1].some(
+    key => DOORS.has(edgeKind(sim.world, key)) || edgeStructure(sim, key)?.kind === 'gate',
+  );
 
 /** Looks over the house again after something was built, broken or moved. */
 export function survey(sim: Sim, h: Hearth): void {
@@ -38,8 +45,8 @@ export function survey(sim: Sim, h: Hearth): void {
       if (sim.world.building[j * MAP + i] !== home) continue;
       const px = i * TILE + TILE / 2;
       const py = j * TILE + TILE / 2;
-      if (isFree(sim, px, py, ELBOW - 2, Who.Friend) && (px - x) ** 2 + (py - y) ** 2 > 14 * 14)
-        h.spots.push(px, py);
+      const free = isFree(sim, px, py, ELBOW - 2, Who.Friend) && !isDoorway(sim, j * MAP + i);
+      if (free && (px - x) ** 2 + (py - y) ** 2 > 14 * 14) h.spots.push(px, py);
       if (home !== 0) openings(sim, h, i, j, home);
     }
   if (h.posts.length === 0) ring(sim, h);

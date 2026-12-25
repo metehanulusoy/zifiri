@@ -9,16 +9,15 @@ import { drawText, textWidth, type Surface } from '../font.ts';
 import { ART, type Art } from './art.ts';
 import { INK, stick } from './ink.ts';
 import type { HudView } from './hud.ts';
+import { freeNear } from './places.ts';
 import { iconPixels, ICON_SIZE } from '../../ui/icons/index.ts';
 
 /** From how far off a hunter that is out of the picture is still announced. */
-const NEAR = 260;
+export const NEAR = 260;
 const MOST = 6;
 const MARGIN = 13;
 /** Left, top, right, bottom of a part of the display that has something else to say. */
 export type Box = readonly [number, number, number, number];
-/** Half of the room a sign needs. */
-const ROOM = 9;
 /** Depth of the arc of a blow in its middle, and how wide it is: half a radian to each side. */
 const DEEP = 12;
 const WIDE = 1 - Math.cos(0.5);
@@ -33,43 +32,59 @@ interface Group {
   sure: boolean;
 }
 
+/** Where the player stands on the display. */
+export function middleOf(s: Surface, cam: Camera): { x: number; y: number } {
+  const k = s.h / cam.h;
+  return { x: s.w / 2 + cam.offX * k, y: s.h / 2 + cam.offY * k };
+}
+
+/** Where a direction from the player leaves the display, a little inside of its border. */
+function rimOf(s: Surface, cam: Camera, dx: number, dy: number, margin: number): { x: number; y: number } {
+  const { x, y } = middleOf(s, cam);
+  const w = dx < 0 ? x - margin : s.w - margin - x;
+  const h = dy < 0 ? y - margin : s.h - margin - y;
+  const k = Math.min(w / Math.max(0.001, Math.abs(dx)), h / Math.max(0.001, Math.abs(dy)));
+  return { x: Math.round(x + dx * k), y: Math.round(y + dy * k) };
+}
+
+const isAway = ({ sim }: HudView): boolean => sim.s.player.mode === 'dead' || sim.s.player.mode === 'sleep';
+
 /** What is going on outside the picture, shown at its rim: hunters, the next wave, the way home. */
 export class Edges {
   private readonly groups: Group[] = Array.from({ length: 16 }, () => ({ n: 0, x: 0, y: 0, sure: false }));
-  private taken: readonly Box[] = [];
+  /** What the display shows already. Every sign adds its own place. */
+  private taken: Box[] = [];
 
+  /** The rim lights up under everything else. */
+  glow(s: Surface, v: HudView): void {
+    if (isAway(v)) return;
+    this.wave(s, v);
+    this.blows(s, v.cam);
+  }
+
+  /** The signs come last: they look for a place that is not `taken`. */
   draw(s: Surface, v: HudView, taken: readonly Box[]): void {
     const { sim, cam } = v;
-    this.taken = taken;
-    const { player: p } = sim.s;
-    if (p.mode === 'dead' || p.mode === 'sleep') return;
-    this.wave(s, v);
-    this.blows(s, cam);
+    if (isAway(v)) return;
+    this.taken = [...taken];
+    this.waves(s, v);
     this.hunters(s, sim, cam);
     this.home(s, sim, cam);
   }
 
-  /** Where a direction leaves the picture, a little inside of its border. */
-  private rim(s: Surface, dx: number, dy: number, margin: number): { x: number; y: number } {
-    const w = s.w / 2 - margin;
-    const h = s.h / 2 - margin;
-    const k = Math.min(w / Math.max(0.001, Math.abs(dx)), h / Math.max(0.001, Math.abs(dy)));
-    return { x: Math.round(s.w / 2 + dx * k), y: Math.round(s.h / 2 + dy * k) };
-  }
-
-  /** The same for signs: they make room for whatever the corners show. */
-  private place(s: Surface, dx: number, dy: number, margin: number): { x: number; y: number } {
-    const at = this.rim(s, dx, dy, margin);
-    for (const [x0, y0, x1, y1] of this.taken) {
-      if (at.x <= x0 - ROOM || at.x >= x1 + ROOM || at.y <= y0 - ROOM || at.y >= y1 + ROOM) continue;
-      // Out by the shorter way, always towards the middle of the picture.
-      const x = (x0 + x1) / 2 < s.w / 2 ? x1 + ROOM : x0 - ROOM;
-      const y = (y0 + y1) / 2 < s.h / 2 ? y1 + ROOM : y0 - ROOM;
-      const wide = x0 > 0 && x1 < s.w;
-      if (wide || Math.abs(y - at.y) < Math.abs(x - at.x)) at.y = y;
-      else at.x = x;
-    }
-    return at;
+  /** Where a sign for this direction stands: its middle, with so much room to the sides and below. */
+  private place(
+    s: Surface,
+    cam: Camera,
+    d: { x: number; y: number },
+    margin: number,
+    wide: number,
+    low: number,
+  ): { x: number; y: number } {
+    const { x, y } = rimOf(s, cam, d.x, d.y, margin);
+    const at = freeNear([x - wide, y - 8, x + wide, y + low], this.taken, s.w, s.h);
+    this.taken.push(at);
+    return { x: at[0] + wide, y: at[1] + 8 };
   }
 
   private direction(cam: Camera, x: number, y: number): { x: number; y: number } {
@@ -102,12 +117,12 @@ export class Edges {
     }
     const list = this.groups.filter(g => g.n > 0).sort((a, b) => Number(b.sure) - Number(a.sure) || b.n - a.n);
     for (const g of list.slice(0, MOST)) {
-      const at = this.place(s, g.x / g.n, g.y / g.n, MARGIN);
+      const text = g.n > 1 ? String(g.n) : '';
+      const w = textWidth(text);
+      const at = this.place(s, cam, { x: g.x / g.n, y: g.y / g.n }, MARGIN, text ? 8 + w : 8, 8);
       const a: Art = g.sure ? ART.eye : ART.eyeOpen;
       stick(s, a.px, a.w, a.h, at.x - (a.w >> 1), at.y - (a.h >> 1));
-      if (g.n > 1) {
-        const text = String(g.n);
-        const w = textWidth(text);
+      if (text) {
         const left = at.x > s.w - 30 ? at.x - 7 - w : at.x + 7;
         drawText(s, text, left, at.y - 3, g.sure ? INK.gold : INK.clock, 1, INK.dark);
       }
@@ -125,7 +140,7 @@ export class Edges {
       for (let k = -26; k <= 26; k++) {
         if ((k & 3) === 3) continue;
         const a = mid + (k / 26) * 0.42;
-        const at = this.rim(s, Math.cos(a), Math.sin(a), 3);
+        const at = rimOf(s, v.cam, Math.cos(a), Math.sin(a), 3);
         const deep = Math.round((1 - Math.abs(k) / 28) * (3 + beat * 3));
         for (let q = 0; q < deep; q++) {
           const x = Math.round(at.x - Math.cos(a) * q);
@@ -133,14 +148,22 @@ export class Edges {
           if (x >= 0 && y >= 0 && x < s.w && y < s.h) s.px[y * s.w + x] = q === 0 ? INK.red : INK.wave;
         }
       }
-      if (w.state !== 1) continue;
-      const at = this.place(s, c.x, c.y, MARGIN + 6);
+    }
+  }
+
+  /** While it comes, a red sign says so as well. */
+  private waves(s: Surface, { sim, cam }: HudView): void {
+    const w = nextWave(sim.s);
+    if (w?.state !== 1) return;
+    for (const way of w.ways) {
+      const at = this.place(s, cam, this.direction(cam, Math.cos(way), Math.sin(way)), MARGIN + 6, 8, 8);
       stick(s, iconPixels('bang'), ICON_SIZE, ICON_SIZE, at.x - 8, at.y - 8);
     }
   }
 
   /** A blow from outside the picture: that side of the rim glows red and sinks back. */
   private blows(s: Surface, cam: Camera): void {
+    const mid = middleOf(s, cam);
     for (const b of cam.blows) {
       const c = this.direction(cam, b.x, b.y);
       const left = b.t / BLOW_TIME;
@@ -151,8 +174,8 @@ export class Edges {
         const across = y < DEEP || y >= s.h - DEEP;
         for (let x = 0; x < s.w; x++) {
           if (!across && x === DEEP) x = s.w - DEEP;
-          const dx = x - s.w / 2;
-          const dy = y - s.h / 2;
+          const dx = x - mid.x;
+          const dy = y - mid.y;
           // One in the middle of the arc, nothing at its ends.
           const near = 1 - (1 - (dx * c.x + dy * c.y) / Math.sqrt(dx * dx + dy * dy)) / wide;
           if (near <= 0) continue;
@@ -173,12 +196,11 @@ export class Edges {
     const dy = g.base.y - g.player.y;
     const far = Math.hypot(dx, dy);
     if (far < HOME || cam.sees(g.base.x, g.base.y, 0, 0)) return;
-    const d = this.direction(cam, dx, dy);
-    const at = this.place(s, d.x, d.y, MARGIN + 4);
-    stick(s, iconPixels('home'), ICON_SIZE, ICON_SIZE, at.x - 8, at.y - 8);
     // Sixteen pixels are a metre in this town.
     const text = `${Math.round(far / 16)} m`;
     const w = textWidth(text);
-    drawText(s, text, Math.max(2, Math.min(s.w - w - 2, at.x - (w >> 1))), at.y + 9, INK.text, 1, INK.dark);
+    const at = this.place(s, cam, this.direction(cam, dx, dy), MARGIN + 4, Math.max(8, (w + 1) >> 1), 18);
+    stick(s, iconPixels('home'), ICON_SIZE, ICON_SIZE, at.x - 8, at.y - 8);
+    drawText(s, text, at.x - (w >> 1), at.y + 9, INK.text, 1, INK.dark);
   }
 }

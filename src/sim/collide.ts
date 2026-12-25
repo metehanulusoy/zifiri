@@ -140,3 +140,70 @@ export function isFree(sim: Sim, x: number, y: number, r: number, who: WhoId): b
   settle(sim, x, y, r, who);
   return Math.abs(contact.x - x) < 0.01 && Math.abs(contact.y - y) < 0.01;
 }
+
+/** A body is led aside this far at most, and out of a niche no wider than that. */
+const LEAD = 7;
+const NICHE = 9;
+/** Round something no wider than himself he gets from anywhere: from side to side it takes him this much. */
+const POST = 18;
+/** Beside the edge it has to be free this far ahead, or he would only be led into the next niche. */
+const BEYOND = 9;
+/** Whoever slides along the wall faster than this share of his push does not mean what lies behind him. */
+const SLANT = 0.45;
+
+/** Steps to one side until the way ahead is free, and until that side itself is closed; 0 for not within reach. */
+const side = { open: 0, end: 0 };
+
+/** Feels along the wall in steps of (sx, sy) for a place from which it goes on towards (ax, ay). */
+function feel(
+  sim: Sim,
+  x: number,
+  y: number,
+  sx: number,
+  sy: number,
+  ax: number,
+  ay: number,
+  r: number,
+  who: WhoId,
+): void {
+  side.open = side.end = 0;
+  for (let k = 1; k <= POST; k++) {
+    settle(sim, x + sx, y + sy, r, who);
+    // A corner gives way a little, a wall does not.
+    if ((contact.x - x) * sx + (contact.y - y) * sy < 0.2) {
+      side.end = k;
+      return;
+    }
+    x = contact.x;
+    y = contact.y;
+    let open = true;
+    for (let d = BEYOND / 3; open && d <= BEYOND; d += BEYOND / 3)
+      open = isFree(sim, x + ax * d, y + ay * d, r, who);
+    if (open) {
+      side.open = k;
+      return;
+    }
+  }
+}
+
+/**
+ * Somebody at (x, y) pushes towards (wx, wy) against the edge of an opening, a post or a corner. Returns the way round
+ * it across the axis he pushes along most, in pixels with their sign, or 0 when it takes more than a small step.
+ */
+export function wayRound(sim: Sim, x: number, y: number, wx: number, wy: number, r: number, who: WhoId): number {
+  const level = Math.abs(wx) > Math.abs(wy);
+  const across = level ? wy : wx;
+  const ahead = level ? wx : wy;
+  const by = across < 0 ? -1 : 1;
+  const on = ahead < 0 ? -1 : 1;
+  const [sx, sy, ax, ay] = level ? [0, by, on, 0] : [by, 0, 0, on];
+  feel(sim, x, y, sx, sy, ax, ay, r, who);
+  const { open, end } = side;
+  feel(sim, x, y, -sx, -sy, ax, ay, r, who);
+  const back = side.open;
+  // Against his push only when that is nearly straight, for a hair's breadth, or out of a niche that would hold him.
+  const may =
+    Math.abs(across) <= SLANT * Math.abs(ahead) || (back > 0 && back <= 2) || (end > 0 && end + back <= NICHE);
+  const way = back > 0 && may && (open === 0 || back < open) ? -back : open;
+  return Math.abs(way) <= LEAD || (open > 0 && back > 0 && open + back <= POST) ? way * by : 0;
+}

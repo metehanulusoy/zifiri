@@ -57,7 +57,9 @@ describe('getting the truck going', () => {
     expect(isReady(sim.s, v)).toBe(false);
     go(sim, 120, { buttons: Btn.Interact });
     go(sim, 5);
-    expect(v.fuel).toBe(4);
+    // Held on long enough for a fourth, but it takes no more than it needs to start. The rest is for the generator.
+    expect(v.fuel).toBe(TRUCK.needsFuel);
+    expect(countIn(sim.s.player.slots, 'fuel')).toBe(1);
     expect(sim.s.news.map(n => n.key)).toContain('say.truckReady');
     // There is room for more in the tank, but the big moment belongs to the key.
     pack(sim, 'fuel', 4);

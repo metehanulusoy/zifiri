@@ -16,7 +16,8 @@ import { MAX_ZOMBIES, ZFlag, ZState } from './state.ts';
 import { DT } from './time.ts';
 import { crowd } from './zombie/crowd.ts';
 import { defOf, engage, preyOf, swingArm } from './zombie/fight.ts';
-import { gather, hunt } from './zombie/horde.ts';
+import { gather, hunt, pickUpTrail } from './zombie/horde.ts';
+import { honk, strikeSource } from './zombie/racket.ts';
 import { exposure, feelLight, search, sleeper, watch } from './zombie/senses.ts';
 import { breakRoar, trick } from './zombie/special.ts';
 import { countClaims, follow, roam, stride, walker } from './zombie/steer.ts';
@@ -27,6 +28,8 @@ const BEAT_T = BEAT * DT;
 const SHADE = ZOMBIE_KINDS.indexOf('shade');
 const SHEPHERD = ZOMBIE_KINDS.indexOf('shepherd');
 const BOOMER = ZOMBIE_KINDS.indexOf('boomer');
+/** Whoever has so short a way left, in tenths of a tile, stands at the bed. */
+const AT_BED = 15;
 
 const pace = new Float32Array(MAX_ZOMBIES);
 
@@ -79,8 +82,9 @@ function investigate(sim: Sim, i: number): void {
   z.t[i] += BEAT_T;
   const x = z.tx[i];
   const y = z.ty[i];
-  const near = (z.x[i] - x) ** 2 + (z.y[i] - y) ** 2 < 20 * 20;
-  if (near && z.t[i] < GAIT.giveUp) z.t[i] = GAIT.giveUp;
+  const d2 = (z.x[i] - x) ** 2 + (z.y[i] - y) ** 2;
+  if ((d2 < 60 * 60 || z.t[i] >= GAIT.giveUp) && strikeSource(sim, i)) return;
+  if (d2 < 20 * 20 && z.t[i] < GAIT.giveUp) z.t[i] = GAIT.giveUp;
   if (z.t[i] >= GAIT.giveUp) {
     // Here it was. It sniffs about and loses interest.
     if (z.t[i] > GAIT.giveUp + GAIT.searchTime) {
@@ -97,8 +101,8 @@ function investigate(sim: Sim, i: number): void {
   roam(sim, i, x, y);
 }
 
-/** With nobody in sight, those inside the base take it out on the furniture. */
-function ravage(sim: Sim, i: number): void {
+/** With nobody in sight, those inside the base take it out on the furniture. `d` is their way to the bed. */
+function ravage(sim: Sim, i: number, d: number): void {
   const { zombies: z, structures } = sim.s;
   let best = 0;
   let score = 90 * 90;
@@ -113,7 +117,8 @@ function ravage(sim: Sim, i: number): void {
     best = st.id + 1;
   }
   if (best === 0) {
-    stroll(sim, i);
+    if (d > AT_BED && follow(sim, i, sim.flow.base)) return;
+    if (!pickUpTrail(sim, i)) stroll(sim, i);
     return;
   }
   const st = structures[best - 1]!;
@@ -156,8 +161,10 @@ function wander(sim: Sim, i: number): void {
   else if ((f & ZFlag.Hunter) !== 0) {
     if (hunt(sim, i)) stroll(sim, i);
   } else if ((f & ZFlag.Wave) !== 0) {
+    // Without a bed this is nobody's home any more, and not worth the way.
+    if (base.bed < 0 && pickUpTrail(sim, i)) return;
     const d = sim.flow.base.at(Math.floor(z.x[i] / TILE), Math.floor(z.y[i] / TILE));
-    if (d < 40) ravage(sim, i);
+    if (d < 40) ravage(sim, i, d);
     else if (!follow(sim, i, sim.flow.base)) roam(sim, i, base.x, base.y);
   } else if ((f & ZFlag.Migrating) !== 0) {
     const there = (z.tx[i] - z.x[i]) ** 2 + (z.ty[i] - z.y[i]) ** 2 < 60 * 60;
@@ -218,6 +225,8 @@ function afterBlow(sim: Sim, i: number): void {
   z.t[i] = 0;
   // Whoever was called to a place goes on when the door on the way is down.
   const called = (z.flags[i] & ZFlag.Lured) !== 0;
+  // Before the next blow he listens whether the thing is still at it.
+  if (called && z.goal[i] < 0) z.goal[i] = 0;
   z.state[i] = z.lost[i] < SENSES.loseAfter ? ZState.Chase : called ? ZState.Investigate : ZState.Wander;
 }
 
@@ -273,6 +282,9 @@ export const zombies: System = {
     },
     [Ev.Landed](sim, e) {
       if (sim.bus.a(e) === LANDED.flare) breakRoar(sim, sim.bus.x(e), sim.bus.y(e));
+    },
+    [Ev.Horn](sim, e) {
+      honk(sim, sim.bus.x(e), sim.bus.y(e));
     },
   },
 };

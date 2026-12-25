@@ -12,7 +12,7 @@ import { Btn } from '../../src/sim/input.ts';
 import { interact } from '../../src/sim/interact.ts';
 import { createPerson } from '../../src/sim/people/roster.ts';
 import { quest } from '../../src/sim/quest.ts';
-import { currentQuest, goalList, questView } from '../../src/sim/quest/view.ts';
+import { currentQuest, DID, goalList, questView } from '../../src/sim/quest/view.ts';
 import type { Sim, System } from '../../src/sim/sim.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZState } from '../../src/sim/state.ts';
@@ -27,6 +27,13 @@ const crossed = ({ s }: Sim): QuestId[] =>
   goalList(s)
     .filter(g => g.state === 2)
     .map(g => g.id);
+
+/** Puts this goal on the screen, with everything before it done. */
+function turn(sim: Sim, id: QuestId): void {
+  const { story } = sim.s;
+  story.quest = QUEST_IDS.indexOf(id);
+  story.flags[DID] = (1 << story.quest) - 1;
+}
 
 /** Middle of the house a piece of furniture stands in. */
 function insideOf(sim: Sim, prop: number): { x: number; y: number } {
@@ -151,6 +158,11 @@ describe('first day', () => {
   }
 
   it('passes over no step for which there is something to do', () => {
+    const ready: Partial<Record<QuestId, (sim: Sim) => void>> = {
+      sneak: sim => spawnZombie(sim, sim.s.base.x + 60, sim.s.base.y, 'walker', ZState.Sleep),
+      drive: ({ s }) => s.player.slots.splice(2, 2, makeStack('carBattery'), makeStack('tyre')),
+      lab: ({ s }) => Object.assign(s.story.flags, { labOpen: 1, sample1: 1, sample2: 1, sample3: 1 }),
+    };
     for (const id of QUEST_IDS) {
       const { part } = QUESTS[id];
       const sim = inTown(SYSTEMS, {
@@ -158,7 +170,8 @@ describe('first day', () => {
         day: part === 'first' ? 1 : 2,
         mode: id === 'onward' ? 'endless' : 'story',
       });
-      sim.s.story.quest = QUEST_IDS.indexOf(id);
+      turn(sim, id);
+      ready[id]?.(sim);
       const seen = play(sim, 14, SYSTEMS);
       expect(currentQuest(sim.s)).toBe(id);
       expect(
@@ -331,6 +344,7 @@ describe('story goals', () => {
   it('counts the samples and ends at a full house', () => {
     const sim = at('samples', { day: 8 });
     const { s } = sim;
+    turn(sim, 'samples');
     s.story.flags.sample2 = 1;
     expect([questView(sim).have, questView(sim).need]).toEqual([1, 3]);
     s.story.flags.sample1 = s.story.flags.sample3 = 1;
@@ -357,6 +371,7 @@ describe('story goals', () => {
     expect(currentQuest(late.s)).toBe('last');
     expect(crossed(late)).toEqual(['tower']);
     const endless = at('last', { mode: 'endless', day: 10 });
+    turn(endless, 'last');
     play(endless, 8, QUEST);
     expect(currentQuest(endless.s)).toBe('onward');
     expect(goalList(story.s).map(g => g.id)).not.toContain('onward');

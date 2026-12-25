@@ -1,4 +1,4 @@
-import type { Settings } from '../app/settings.ts';
+import type { Caption } from '../audio/captions.ts';
 import type { TextArgs } from '../i18n/index.ts';
 import type { Box } from '../render/hud/edges.ts';
 import { freeNear, type Rooms } from '../render/hud/places.ts';
@@ -27,6 +27,8 @@ const PHONE = 480;
 const TINY = 1.4;
 /** Widest line over an open page, in pixels of the drawings. */
 const WIDEST = 240;
+/** Seconds between two looks at the page under the words: a tab or a card brings other buttons. */
+const LOOK = 0.1;
 
 /** How much of a box lies under others, square CSS pixels. Neighbours may share a border. */
 function under(a: Box, others: readonly Box[]): number {
@@ -44,9 +46,9 @@ const boxOf = (e: Element): Box => {
   return [left, top, right, bottom];
 };
 
-/** Everything on a page that can be pressed. Of a list only the part that can be seen counts. */
-function buttonsOf(page: HTMLElement): Box[] {
-  const seen = [...page.querySelectorAll('button, input, a')].filter(e => e.getClientRects().length > 0);
+/** The titles of a page and everything on it that can be pressed. Of a list only the part that can be seen counts. */
+function neededOf(page: HTMLElement): Box[] {
+  const seen = [...page.querySelectorAll('h1, h2, button, input, a')].filter(e => e.getClientRects().length > 0);
   return seen.map(e => {
     const b = boxOf(e);
     const list = e.closest('[data-scroll]');
@@ -54,6 +56,9 @@ function buttonsOf(page: HTMLElement): Box[] {
     return [Math.max(b[0], c[0]), Math.max(b[1], c[1]), Math.min(b[2], c[2]), Math.min(b[3], c[3])];
   });
 }
+
+/** Does more than half of a box look out beside the page that lies over it? */
+const looksOut = (b: Box, page: Box): boolean => under(b, [page]) * 2 < (b[2] - b[0]) * (b[3] - b[1]);
 
 /** The box around all lines of a list. */
 const around = (lines: readonly Box[]): Box => [
@@ -78,15 +83,24 @@ export class Messages {
   private rooms: Rooms | null = null;
   private page: HTMLElement | null = null;
   private last = '';
+  /** Where the buttons of the page lay at the last look, and where they lay when that was last judged. */
+  private lay = '';
+  private judged = '';
+  /** Seconds until the next look. */
+  private wait = 0;
 
   constructor(root: HTMLElement) {
     this.root = root;
     root.append(this.el);
   }
 
-  say(key: string, args: TextArgs | undefined, subtitles: Settings['subtitles']): void {
-    if (!key.startsWith('sub.')) this.toasts.say(key, args);
-    else if (subtitles !== 'off') this.captions.say(key, args);
+  say(key: string, args?: TextArgs): void {
+    this.toasts.say(key, args);
+  }
+
+  /** The sounds that have words at this moment. */
+  hear(lines: readonly Caption[]): void {
+    this.captions.show(lines);
   }
 
   /** What the display of the game leaves free. */
@@ -105,12 +119,12 @@ export class Messages {
     toasts.hold(paused);
     // Nothing makes a sound while the game is held, and what was heard before would only cover the page.
     captions.el.hidden = paused;
-    const phone = Math.min(innerWidth, innerHeight) < PHONE;
-    toasts.frame(sim?.s ?? null, dt, page ? 1 : !phone ? 3 : innerWidth > innerHeight ? 2 : 1);
-    captions.frame(dt);
+    // On a phone two of them would stand where somebody has to see what comes.
+    toasts.frame(sim?.s ?? null, dt, page || Math.min(innerWidth, innerHeight) < PHONE ? 1 : 3);
     const free = page || !rooms ? '' : [rooms.news, rooms.sounds, rooms.goal].map(b => b?.map(Math.round)).join();
     const now = [innerWidth, innerHeight, ui.scale.fp, touch, paused, free].join(' ');
-    if (now === this.last && page === this.page && !toasts.changed && !captions.changed) return;
+    const same = now === this.last && page === this.page && !toasts.changed && !captions.changed;
+    if (same && !(page && this.isInTheWay(page, dt))) return;
     this.last = now;
     this.page = page;
     const step = 1 / (devicePixelRatio || 1);
@@ -129,23 +143,49 @@ export class Messages {
     if (s) this.toasts.skip(s);
   }
 
+  /** What the words over a page must not hide: its buttons, and on a pad the strip with the names of its neighbours. */
+  private takenBy(page: HTMLElement): Box[] {
+    const strips = [...this.root.querySelectorAll('.ring')].filter(e => e.getClientRects().length > 0);
+    return [...neededOf(page), ...strips.map(boxOf)];
+  }
+
+  /** Has the page come to lie differently under the words, and do they hide something now? */
+  private isInTheWay(page: HTMLElement, dt: number): boolean {
+    this.wait -= dt;
+    if (this.boxes.length === 0 || this.wait > 0) return false;
+    this.wait = LOOK;
+    const taken = this.takenBy(page);
+    const lies = taken.join();
+    const rests = lies === this.lay;
+    this.lay = lies;
+    // Not while a list glides along below them, and only once: where nothing better is free, the words stay.
+    if (!rests || lies === this.judged) return false;
+    this.judged = lies;
+    return this.boxes.some(b => under(b, taken) > 0);
+  }
+
   /** News and sounds stand in the rooms that the display leaves free. */
   private overGame(rooms: Rooms, px: number, letters: Letters): void {
     const { toasts, captions } = this;
     const { news, sounds, goal, up } = rooms;
     const gap = 3 * px;
     const side = news[2] < innerWidth / 2 ? 'left' : 'mid';
+    // On a phone lying down all words hang from the upper rim: first the goal, then the news, then the sounds.
+    const below = goal && !up && goal[0] < news[2] && goal[2] > news[0] ? goal[3] + gap - news[1] : 0;
     // Where both share a room, the news leave one line for the sounds.
     const line = sounds ? 0 : 13 * letters.most + gap * 2;
-    this.fit(toasts, [{ box: cut(news, up, 0, line), up, side }], letters);
+    this.fit(toasts, [{ box: cut(news, up, below, line), up, side }], letters);
     const lines = this.lines(toasts.el);
     const own = around(lines);
-    const used = lines.length > 0 ? own[3] - own[1] : goal && !up ? goal[3] - news[1] : 0;
-    const rest = sounds ?? cut(news, up, used > 0 ? used + gap : 0, 0);
+    const used = lines.length > 0 ? own[3] - own[1] + gap : 0;
+    const rest = sounds ?? cut(news, up, below + used, 0);
     this.fit(captions, [{ box: rest, up, side: sounds ? 'mid' : side }], letters);
   }
 
-  /** While a page is open the words stand at its rim: a title can be missed for a moment, a button cannot. */
+  /**
+   * While a page is open the words stand at its rim, clear of its titles and buttons, and of what still looks out of the
+   * display beside it: the clock runs on, and it is the reason why many a page is closed again.
+   */
   private overPage(page: HTMLElement, px: number, letters: Letters): void {
     const { offsetLeft: x, offsetTop: y, clientWidth: w, clientHeight: tall } = this.el;
     const thin = innerWidth < PHONE;
@@ -159,7 +199,9 @@ export class Messages {
     const news = ends.flatMap(up => (['mid', 'right', 'left'] as const).map(side => rim(up, side)));
     const sounds = thin ? news : ends.flatMap(up => (['right', 'left', 'mid'] as const).map(side => rim(up, side)));
     const paper = boxOf(page.firstElementChild ?? page);
-    const taken = buttonsOf(page);
+    const { signs = [], goal = null } = this.rooms ?? {};
+    const taken = this.takenBy(page);
+    taken.push(...[...signs, ...(goal ? [goal] : [])].filter(b => looksOut(b, paper)));
     this.fit(this.toasts, news, letters, taken, paper);
     taken.push(...this.lines(this.toasts.el));
     this.fit(this.captions, sounds, letters, taken, paper);
@@ -167,7 +209,7 @@ export class Messages {
 
   /**
    * Several lines stand together only in letters of the wished size. For a single one they may be smaller, then it moves
-   * away from the rim of the page, and at last it comes in two parts.
+   * to the nearest free place, and at last it comes in two parts.
    */
   private fit(
     words: Toasts | Captions,
@@ -205,16 +247,16 @@ export class Messages {
         this.put(el, { box: [l, t, r, b], up, side }, size);
         const lines = this.lines(el);
         const own = around(lines);
-        const far = slides ? freeNear(own, taken, innerWidth, innerHeight, false)[1] - own[1] : 0;
-        const place: Place = { box: [l, t + far, r, b + far], up, side };
+        const [dx, dy] = slides ? freeNear(own, taken, innerWidth, innerHeight).map((v, i) => v - own[i]) : [0, 0];
+        const place: Place = { box: [l + dx, t + dy, r + dx, b + dy], up, side };
         let wrong = Math.max(0, own[3] - own[1] - (b - t) - 1) * (r - l);
         let less = 0;
         for (const q of lines) {
-          const line: Box = [q[0], q[1] + far, q[2], q[3] + far];
+          const line: Box = [q[0] + dx, q[1] + dy, q[2] + dx, q[3] + dy];
           wrong += under(line, taken);
           if (paper) less += under(line, [paper]);
         }
-        return { place, size, wrong, less, far: Math.abs(far) };
+        return { place, size, wrong, less, far: Math.abs(dx) + Math.abs(dy) };
       });
       tried.sort((x, y) => x.wrong - y.wrong || x.less - y.less || x.far - y.far);
       if (tried[0].wrong < best.wrong) best = tried[0];

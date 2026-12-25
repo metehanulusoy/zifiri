@@ -92,10 +92,10 @@
 .cap-how {
   color: var(--sand);
 }
-.cap-how.near,
-.cap-count {
+.cap-how:is(.near, .behind) {
   color: var(--gold);
 }
-.cap-count:empty {
+/* Right behind the wall is close enough, one word says both. */
+.zui:is(:not(.touch), .open) .caption.walled .near {
   display: none;
 }

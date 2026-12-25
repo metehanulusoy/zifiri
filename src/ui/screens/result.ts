@@ -3,7 +3,7 @@ import { ACHIEVEMENT_IDS } from '../../data/achievements.ts';
 import { GAME } from '../../data/game.ts';
 import { t } from '../../i18n/index.ts';
 import { deathKeys } from '../../sim/quest/death.ts';
-import { epilogue } from '../../sim/quest/endings.ts';
+import { canGoOn, epilogue, possibleEndings } from '../../sim/quest/endings.ts';
 import type { GameState } from '../../sim/state.ts';
 import { isRed } from '../../sim/time.ts';
 import { nightsHeld } from '../../sim/waves.ts';
@@ -95,6 +95,9 @@ function ledger(s: GameState): HTMLElement {
   );
 }
 
+/** With several ways out the morning was saved along with the question, and a single life is saved nowhere. */
+const isEve = (s: GameState): boolean => !s.oneLife && possibleEndings(s).length === 1;
+
 /** For none and for one night. */
 const LASTED = ['ui.result.lost.first', 'ui.result.lost.one'];
 
@@ -113,6 +116,7 @@ function story(s: GameState): HTMLElement {
           h('li', 'after-row', e.who >= 0 ? photo(e.who) : dogPicture(), h('p', 'grow', t(e.key, e.args))),
         ),
       ),
+      canGoOn(s) && h('p', 'sheet-text', t('ending.onward.d'), isEve(s) && ' ' + t('ending.eve')),
     );
   const nights = s.mode === 'endless' ? nightsHeld(s) : s.report.length;
   const best = s.mode === 'endless' && nights > 0 && nights >= records.nights;
@@ -226,6 +230,15 @@ export const makeResult: MakeScreen = ui => {
           'notices-foot',
           CARD !== undefined && card,
           button([sign('home'), t('ui.toMenu')], () => ui.toMenu(), { kind: 'dark', key: 'menu', first: true }),
+          canGoOn(s) &&
+            button(
+              [sign('sun'), t('ending.onward')],
+              () => {
+                void ui.app.goOn();
+                ui.closeAll();
+              },
+              { kind: 'red', key: 'onward' },
+            ),
           note,
         ),
       ),

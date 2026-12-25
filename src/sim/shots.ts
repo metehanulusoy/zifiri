@@ -13,7 +13,7 @@ import { blast, By, hurtPerson, hurtPlayer, hurtStructure, hurtZombie } from './
 import { isIndoors } from './light.ts';
 import { From, makeNoise } from './noise.ts';
 import type { Sim, System } from './sim.ts';
-import type { Patch, Shot } from './state.ts';
+import { ZState, type Patch, type Shot } from './state.ts';
 import { GRAVITY } from './throw.ts';
 import { DT } from './time.ts';
 
@@ -111,9 +111,9 @@ function lob(sim: Sim, q: Shot): boolean {
 }
 
 /** Acid eats at the player's people as well, at everybody the zombies hunt. */
-function scald(sim: Sim, x: number, y: number, radius: number, damage: number): void {
+function scald(sim: Sim, damage: number, wet: (x: number, y: number) => boolean): void {
   for (const q of sim.s.people)
-    if ((q.state === 'base' || q.state === 'follow') && (q.x - x) ** 2 + (q.y - y) ** 2 < radius * radius)
+    if ((q.state === 'base' || q.state === 'follow') && wet(q.x, q.y))
       hurtPerson(sim, q, damage * SPECIAL.acidPeople);
 }
 
@@ -123,10 +123,9 @@ function touchDown(sim: Sim, q: Shot): void {
   switch (q.kind) {
     case 'acid': {
       const { player: p } = sim.s;
-      const splash = SPECIAL.acidRadius + 5;
       const d2 = (p.x - x) ** 2 + (p.y - y) ** 2;
-      if (d2 < splash ** 2) hurtPlayer(sim, q.damage, Cause.Acid, datan2(p.y - y, p.x - x), q.from - 1);
-      scald(sim, x, y, splash, q.damage);
+      if (d2 < SPECIAL.acidSplash ** 2) hurtPlayer(sim, q.damage, Cause.Acid, datan2(p.y - y, p.x - x), q.from - 1);
+      scald(sim, q.damage, (a, b) => (a - x) ** 2 + (b - y) ** 2 < SPECIAL.acidSplash ** 2);
       addPatch(sim, 'acid', x, y, SPECIAL.acidRadius, SPECIAL.acidTime);
       makeNoise(sim, x, y, NOISE.acid, From.Zombie);
       return;
@@ -170,24 +169,37 @@ function burn(sim: Sim, q: Patch): void {
       hurtStructure(sim, st, FIRE.wood * part, false);
 }
 
+/** The ground burns whoever stands in acid. It hurts once, however many puddles have run together under his feet. */
+function soak(sim: Sim): void {
+  const { patches, player: p, tick } = sim.s;
+  if (tick % 15 !== 0 || !patches.some(q => q.kind === 'acid')) return;
+  const wet = (x: number, y: number): boolean => patches.some(q => q.kind === 'acid' && inside(q, x, y, 1));
+  const bite = SPECIAL.acidDamage * 0.25;
+  if (p.mode !== 'roll' && wet(p.x, p.y)) hurtPlayer(sim, bite, Cause.Acid);
+  scald(sim, bite, wet);
+}
+
+/** How many of those it has called stand on it by now; there is room for three. */
+function trodden(sim: Sim, q: Patch): number {
+  const { zombies: z } = sim.s;
+  let n = 0;
+  for (let i = 0; i < z.n; i++)
+    if (z.alive[i] === 1 && z.state[i] === ZState.Investigate && inside(q, z.x[i], z.y[i], 16)) n++;
+  return Math.min(SPECIAL.maxPerEdge, n);
+}
+
 /** Lets a patch work for a tick. Returns false when it is over. */
 function patch(sim: Sim, q: Patch, k: number): boolean {
   const { s } = sim;
   const outdoors = !isIndoors(sim, q.x, q.y);
   const flame = q.kind === 'fire' || q.kind === 'candle';
   q.t -= DT * (flame && outdoors ? weather(s, 'fire') : 1);
-  const beat = (s.tick + k * 5) % 15 === 0;
   switch (q.kind) {
     case 'fire':
-      if (beat) burn(sim, q);
-      break;
-    case 'acid':
-      if (!beat) break;
-      if (inside(q, s.player.x, s.player.y, 1) && s.player.mode !== 'roll')
-        hurtPlayer(sim, SPECIAL.acidDamage * 0.25, Cause.Acid);
-      scald(sim, q.x, q.y, q.radius + 1, SPECIAL.acidDamage * 0.25);
+      if ((s.tick + k * 5) % 15 === 0) burn(sim, q);
       break;
     case 'clock':
+      q.t -= DT * trodden(sim, q) * SPECIAL.clockTread;
       if (s.tick % TICKS === 0) makeNoise(sim, q.x, q.y, THROWN.clock.noise, From.Lure);
       break;
     case 'bomb':
@@ -234,6 +246,7 @@ export const shots: System = {
       return !(q.kind === 'arrow' ? arrow(sim, q) : lob(sim, q) || q.t <= 0);
     });
     if (s.patches.length > 0) {
+      soak(sim);
       const old = s.patches;
       s.patches = [];
       const alive = old.filter((q, k) => patch(sim, q, k));

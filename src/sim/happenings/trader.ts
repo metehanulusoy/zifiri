@@ -1,6 +1,7 @@
 import { datan2 } from '../../core/dmath.ts';
 import { TRADER, WARES, WORTH } from '../../data/happenings.ts';
-import { ITEMS } from '../../data/items.ts';
+import { ITEMS, type ItemId } from '../../data/items.ts';
+import { RECIPES } from '../../data/recipes.ts';
 import { BASE_LEVELS } from '../../data/structures.ts';
 import { MAP, TILE } from '../../world/grid.ts';
 import { handOver } from '../economy/drops.ts';
@@ -120,15 +121,31 @@ export function tradeOffers(s: GameState): ({ stack: Stack; price: number } | nu
   return out;
 }
 
-/** Worth of a stack in points. Worn weapons are worth less, things of the story cannot be sold. */
-export function worth(stack: Stack): number {
-  const each = WORTH[stack.id] ?? 0;
+const valueOf = (id: ItemId): number => WORTH[id] ?? 0;
+
+/** What goes into one piece of everything that can be made at home, in points. */
+const inIt = new Map(
+  RECIPES.map(({ makes, n, cost, from }) => {
+    const parts = Object.entries(cost).reduce((a, [id, k]) => a + valueOf(id as ItemId) * k, 0);
+    return [makes, (parts + (from ? valueOf(from) : 0)) / n];
+  }),
+);
+
+/** Points for a whole stack. Worn weapons are worth less. */
+function points(stack: Stack, each: number): number {
   const q = ITEMS[stack.id].group === 'weapon' ? 0.3 + 0.7 * (stack.q ?? 1) : 1;
   return Math.floor(each * stack.n * q * 4) / 4;
 }
 
+/**
+ * What he gives for a stack; nothing for things of the story. He pays for what is in it and not for the work, or two
+ * handfuls of metal, made into nails, would buy his whole cart.
+ */
+export const worth = (stack: Stack): number =>
+  points(stack, Math.min(valueOf(stack.id), inIt.get(stack.id) ?? Infinity));
+
 /** He has to live from it, too. */
-export const priceOf = (stack: Stack): number => Math.ceil(worth(stack) * TRADER.margin);
+export const priceOf = (stack: Stack): number => Math.ceil(points(stack, valueOf(stack.id)) * TRADER.margin);
 
 /** Loads the cart for today, never the same thing twice. */
 function load(s: GameState): void {

@@ -44,7 +44,7 @@ describe('waves', () => {
 
   it('sends more when the base shines', () => {
     const size = (lamps: number): number => {
-      const sim = dusk(8);
+      const sim = dusk(7);
       for (let k = 0; k < lamps; k++) place(sim, 'projector', 96 + k * 3, 112, 0, { powered: true, on: true });
       run(sim, 200 * 60, {}, NIGHT);
       return sim.s.night.waves.reduce((a, w) => a + w.budget, 0) / nightBudget(sim.s);

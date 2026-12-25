@@ -45,3 +45,6 @@ export function parseSeed(text: string): number | null {
   for (const ch of s.toLocaleLowerCase('tr')) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193);
   return h >>> 0;
 }
+
+/** Digits, or the gaps where one is still missing, stay on one line. */
+export const together = (text: string): string => text.replace(/([\d_]) (?=[\d_])/g, '$1\u00a0');

@@ -1,3 +1,4 @@
+import { DAY } from '../data/game.ts';
 import { AMBIENT } from '../data/palette.ts';
 import { WEATHER, type WeatherKind } from '../data/weather.ts';
 import { weatherSight } from '../sim/sky.ts';
@@ -27,6 +28,41 @@ const MIST: Record<WeatherKind, number> = { clear: 0, rain: 20, fog: 190, storm:
 /** As far as the player sees on a clear day: half a picture. */
 const SIGHT = 240;
 
+/** The hour on the clock, with its fraction. */
+function hourOf(s: GameState): number {
+  const k = partOf(s.t);
+  return DAY.hours[k] + (DAY.hours[k + 1] - DAY.hours[k]) * partProgress(s);
+}
+
+/** Goes from stop to stop, each of them an hour and what holds there. */
+function between(stops: readonly (readonly [number, Rgb])[], hour: number): number[] {
+  const k = stops.findIndex(([at]) => hour < at);
+  if (k === 0) return [...stops[0][1]];
+  if (k < 0) return [...stops[stops.length - 1][1]];
+  const [[from, a], [to, b]] = [stops[k - 1], stops[k]];
+  return mix(a, b, (hour - from) / (to - from));
+}
+
+const { evening, redEvening } = AMBIENT;
+/** How much of the daylight is left for the eye at an hour of the evening. */
+const LEFT: readonly (readonly [number, Rgb])[] = [
+  [evening[0][0], [1]],
+  [17.5, [0.86]],
+  [18, [0.62]],
+  [18.5, [0.38]],
+  [19, [0.2]],
+  [20, [0]],
+];
+
+/**
+ * Daylight for the eye, 0..1. By the rules the day ends at six, when the words say so and the dead grow bolder. An
+ * hour before one sees it coming.
+ */
+export function shine(s: GameState): number {
+  const part = partOf(s.t);
+  return part === Part.Day || part === Part.Dusk ? between(LEFT, hourOf(s))[0] : daylight(s);
+}
+
 /** Colour of the night: blue, red on red nights, and almost colourless on the last one. */
 function nightColor(s: GameState): Rgb {
   if (isRed(s.day)) return AMBIENT.redNight;
@@ -37,19 +73,14 @@ function nightColor(s: GameState): Rgb {
 /** Light of the open sky, before the weather. */
 export function skyColor(s: GameState): number[] {
   const p = partProgress(s);
-  const { day, duskWarm, duskCool, dawn } = AMBIENT;
+  const { day, duskWarm, dawn } = AMBIENT;
   const night = nightColor(s);
   switch (partOf(s.t)) {
     case Part.Dawn:
       return p < 0.45 ? mix(dawn, duskWarm, smooth(0, 0.45, p)) : mix(duskWarm, day, smooth(0.45, 1, p));
     case Part.Day:
-      return isRed(s.day) && p > 0.72 ? mix(day, [255, 226, 214], smooth(0.72, 1, p)) : [...day];
-    case Part.Dusk: {
-      const cool = isRed(s.day) ? [0xb4, 0x60, 0x60] : duskCool;
-      if (p < 0.4) return mix(day, duskWarm, smooth(0, 0.4, p));
-      if (p < 0.75) return mix(duskWarm, cool, smooth(0.4, 0.75, p));
-      return mix(cool, night, smooth(0.75, 1, p));
-    }
+    case Part.Dusk:
+      return between([...(isRed(s.day) ? redEvening : evening), [DAY.hours[3], night]], hourOf(s));
     default:
       return p > 0.94 ? mix(night, dawn, smooth(0.94, 1, p)) : [...night];
   }
@@ -87,15 +118,15 @@ export class Sky {
   /** `floor` lifts the darkness of the night towards white, 0..1. It is for the eye only. */
   update(s: GameState, dt: number, fire: number, flashes: boolean, floor = 0): Mood {
     const { sky } = s;
-    const between = (table: Record<WeatherKind, number>): number =>
+    const share = (table: Record<WeatherKind, number>): number =>
       table[sky.now] + (table[sky.next] - table[sky.now]) * sky.blend;
-    this.rain = between({ clear: 0, rain: 0.7, fog: 0, storm: 1, snow: 0 });
-    this.flakes = between({ clear: 0, rain: 0, fog: 0, storm: 0, snow: 1 });
+    this.rain = share({ clear: 0, rain: 0.7, fog: 0, storm: 1, snow: 0 });
+    this.flakes = share({ clear: 0, rain: 0, fog: 0, storm: 0, snow: 1 });
     this.wet = Math.min(6, Math.max(0, this.wet + (this.rain > 0.1 ? this.rain * 0.16 : -0.05) * dt));
     this.snow = Math.min(214, Math.max(0, this.snow + (this.flakes > 0.1 ? 2.4 : this.rain > 0 ? -6 : -1.1) * dt));
 
     const { mood } = this;
-    const light = daylight(s);
+    const light = shine(s);
     const veil = mix(VEIL[sky.now], VEIL[sky.next], sky.blend);
     let open = skyColor(s);
     if (light > 0) open = open.map((v, i) => v * (1 + (veil[i] - 1) * light));
@@ -111,7 +142,7 @@ export class Sky {
     mood.flash = flashes ? sky.flash : 0;
     const part = partOf(s.t);
     const ground = part === Part.Dawn ? 60 * (1 - partProgress(s)) : isFinal(s) && part === Part.Night ? 70 : 0;
-    mood.fog = Math.min(230, between(MIST) + ground);
+    mood.fog = Math.min(230, share(MIST) + ground);
     const sight = weatherSight(s);
     mood.reach = SIGHT * sight;
     mood.veil = Math.min(1, (1 - sight) / (1 - WEATHER.fog.sight));

@@ -1,4 +1,7 @@
-/** What the goals do not say, the most urgent first. Each is told once, at the first moment in which it helps. */
+/**
+ * What the goals do not say, the most urgent first. Each is told once, at the first moment in which it helps. Games
+ * keep the number of the one on the screen, so a new one goes to the end.
+ */
 export const LESSON_IDS = [
   'roll',
   'shove',
@@ -8,10 +11,12 @@ export const LESSON_IDS = [
   'bite',
   'eyes',
   'ear',
-  'prepare',
+  'bench',
   'engine',
   'panel',
   'map',
+  'sneak',
+  'turn',
 ] as const;
 export type LessonId = (typeof LESSON_IDS)[number];
 
@@ -33,10 +38,12 @@ export const LESSONS: Record<LessonId, LessonDef> = {
   bite: l(),
   eyes: l(),
   ear: l(),
-  prepare: l(),
+  bench: l(),
   engine: l(),
   panel: l('switches'),
   map: l('map'),
+  sneak: l('crouch', true),
+  turn: l('turnRight'),
 };
 
 /** Pixels and seconds. */

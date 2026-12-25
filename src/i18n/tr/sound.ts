@@ -63,7 +63,6 @@ export const sound = {
   'sub.thunderDry': 'Yağmursuz gök gürültüsü',
   'sub.rain': 'Sağanak',
   'sub.wings': 'Kuşlar havalandı',
-  'sub.dog': 'Uzakta köpek havlıyor',
   'sub.bark': 'Köpek havlıyor',
   'sub.jackals': 'Çakallar uluyor',
   'sub.owl': 'Baykuş',
@@ -77,11 +76,7 @@ export const sound = {
   'sub.breath': 'Nefesin kesildi',
 
   // Where it comes from.
-  'sub.left': 'solda',
-  'sub.right': 'sağda',
-  'sub.up': 'üstte',
-  'sub.down': 'altta',
   'sub.near': 'çok yakın',
   'sub.far': 'uzakta',
-  'sub.behind': 'duvarın arkasında',
+  'sub.behind': 'duvarın hemen arkasında',
 } as const;

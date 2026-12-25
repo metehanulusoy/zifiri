@@ -4,7 +4,7 @@ import { SKILLS } from '../data/skills.ts';
 import { Ground, MAP, TILE } from '../world/grid.ts';
 import { hasSkill } from './bag.ts';
 import { Ev } from './bus.ts';
-import { contact, settle } from './collide.ts';
+import { contact, settle, wayRound } from './collide.ts';
 import { carryFactor, isAfraid, isCold, isWetOut, maxStamina } from './fitness.ts';
 import { Who, tileStructure } from './gridmap.ts';
 import { Btn } from './input.ts';
@@ -15,6 +15,8 @@ import type { Player } from './state.ts';
 import { DT } from './time.ts';
 
 const ROLL_SHARE = PLAYER.rollSafe / PLAYER.rollTime;
+/** Whoever gets less than this share of the way he pushes is caught on something. */
+const CAUGHT = 0.7;
 
 /** Spends breath. Returns false when there was not enough, but takes what is there. */
 export function spend(sim: Sim, cost: number): boolean {
@@ -138,6 +140,23 @@ function crowd(sim: Sim): void {
   }
 }
 
+/** Leads somebody who pushes towards (wx, wy) and is caught on an edge round it, no faster than he goes. */
+function round(sim: Sim, x: number, y: number, wx: number, wy: number): boolean {
+  const { player: p } = sim.s;
+  const l = Math.sqrt(wx * wx + wy * wy);
+  const step = Math.sqrt(p.vx * p.vx + p.vy * p.vy) * DT;
+  if (l < 0.1 || step < 0.1) return false;
+  const level = Math.abs(wx) > Math.abs(wy);
+  const done = level ? (p.x - x) / wx : (p.y - y) / wy;
+  if (done * l > step * CAUGHT) return false;
+  const by = clamp(wayRound(sim, p.x, p.y, wx, wy, PLAYER.radius, Who.Friend), -step, step);
+  if (by === 0) return false;
+  settle(sim, level ? p.x : p.x + by, level ? p.y + by : p.y, PLAYER.radius, Who.Friend);
+  p.x = contact.x;
+  p.y = contact.y;
+  return true;
+}
+
 function move(sim: Sim): void {
   const { player: p } = sim.s;
   const x = p.x;
@@ -148,12 +167,15 @@ function move(sim: Sim): void {
   settle(sim, p.x, p.y, PLAYER.radius, Who.Friend);
   p.x = contact.x;
   p.y = contact.y;
+  const held = contact.edge >= 0 || contact.solid;
+  const led =
+    held && (p.mode === 'roll' ? round(sim, x, y, p.rollX, p.rollY) : round(sim, x, y, sim.input.mx, sim.input.my));
   const dx = p.x - x;
   const dy = p.y - y;
   const moved = Math.sqrt(dx * dx + dy * dy);
   if (p.mode === 'free' || p.mode === 'act') footfall(sim, moved);
   // Speed lost against a wall is gone, otherwise the body shoots off at the corner.
-  if (contact.edge >= 0 || contact.solid) {
+  if (held && !led) {
     p.vx = clamp(p.vx, -Math.abs(dx) / DT - 20, Math.abs(dx) / DT + 20);
     p.vy = clamp(p.vy, -Math.abs(dy) / DT - 20, Math.abs(dy) / DT + 20);
   }

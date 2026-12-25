@@ -312,6 +312,33 @@
   padding-bottom: var(--6);
 }
 
+/* What the buttons on glass do. */
+.glass {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.glass-row {
+  display: flex;
+  align-items: center;
+  gap: var(--5);
+  padding: var(--2) 0;
+  border-bottom: var(--1) solid var(--rule);
+  line-height: 1.25;
+}
+.glass-row p {
+  display: grid;
+  min-width: 0;
+}
+.glass-row b {
+  font-weight: inherit;
+}
+.glass-pic {
+  flex: none;
+  width: calc(24 * var(--px));
+  height: calc(24 * var(--px));
+  image-rendering: pixelated;
+}
+
 @media (max-aspect-ratio: 1/1) and (max-width: 760px) {
   .desk {
     grid-template: 'head' auto 'tabs' auto 'body' minmax(0, 1fr) / minmax(0, 1fr);

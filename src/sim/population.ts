@@ -146,7 +146,7 @@ export function nearestQuarter(sim: Sim, x: number, y: number, resting = false):
 const isQuarter = (sim: Sim, id: number): boolean => regionTotal(sim.s, id) > 0;
 
 /** Counts somebody in his own quarter, or in the nearest one if he has none. */
-function goHome(sim: Sim, i: number): void {
+export function goHome(sim: Sim, i: number): void {
   const { zombies: z } = sim.s;
   const own = z.region[i];
   const id = isQuarter(sim, own) ? own : nearestQuarter(sim, z.x[i], z.y[i], true)?.id;

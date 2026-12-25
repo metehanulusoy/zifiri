@@ -1,7 +1,8 @@
 import { TICKS } from '../../data/game.ts';
 import { WAVES } from '../../data/nights.ts';
+import { PACK } from '../../data/pack.ts';
 import { LIGHT_RULE } from '../../data/zombies.ts';
-import { TILE } from '../../world/grid.ts';
+import { MAP, TILE } from '../../world/grid.ts';
 import type { FlowField } from '../flow.ts';
 import { canBeLit, isIndoors, lampLight } from '../light.ts';
 import type { Sim } from '../sim.ts';
@@ -62,6 +63,15 @@ function wayToQuarry(sim: Sim): FlowField {
   return trail;
 }
 
+/** Is he where the trail ends? When it leads into a room, that is neither the pavement nor the room beside it. */
+function atTrail(sim: Sim, i: number, x: number, y: number): boolean {
+  const { zombies: z } = sim.s;
+  if ((z.x[i] - x) ** 2 + (z.y[i] - y) ** 2 >= WAVES.search * WAVES.search) return false;
+  const room = (a: number, b: number): number => sim.world.room[Math.floor(b / TILE) * MAP + Math.floor(a / TILE)];
+  const last = room(x, y);
+  return last === 0 || room(z.x[i], z.y[i]) === last;
+}
+
 /**
  * Leads a hunter to his quarry. Returns true when there is nothing left but to look around: the trail is cold. After
  * a while he gives up and turns to the base like all the others.
@@ -69,7 +79,7 @@ function wayToQuarry(sim: Sim): FlowField {
 export function hunt(sim: Sim, i: number): boolean {
   const { zombies: z } = sim.s;
   const { x, y } = quarry(sim.s);
-  if (!isFinal(sim.s) && (z.x[i] - x) ** 2 + (z.y[i] - y) ** 2 < WAVES.search * WAVES.search) {
+  if (!isFinal(sim.s) && atTrail(sim, i, x, y)) {
     if (sim.rng.ai.chance(WAVES.giveUp)) z.flags[i] &= ~ZFlag.Hunter;
     return true;
   }
@@ -77,6 +87,24 @@ export function hunt(sim: Sim, i: number): boolean {
   z.tx[i] = z.x[i];
   z.ty[i] = z.y[i];
   return false;
+}
+
+/**
+ * Nobody at the bed and nothing left to break: they pick up the trail of whoever sleeps in it. Returns false when it
+ * ends right here. So a second bed in the house next door does not hold them until morning.
+ */
+export function pickUpTrail(sim: Sim, i: number): boolean {
+  const { x, y } = quarry(sim.s);
+  // Before the first dusk nobody has left one.
+  if (sim.s.night.waves.length === 0 || atTrail(sim, i, x, y)) return false;
+  sim.s.zombies.flags[i] |= ZFlag.Hunter;
+  return true;
+}
+
+/** Does tonight's pack stand around the house by now, waiting for the scream? */
+export function packWaits({ day, night }: GameState): boolean {
+  const { waves } = night;
+  return day === PACK.night && waves[PACK.wave - 1]?.state === 2 && waves[PACK.wave]?.state !== 2;
 }
 
 /**
@@ -99,7 +127,7 @@ export function gather(sim: Sim, i: number): void {
   const hunter = (z.flags[i] & ZFlag.Hunter) !== 0;
   const { x, y } = hunter ? quarry(s) : s.base;
   if (!follow(sim, i, hunter ? wayToQuarry(sim) : flow.base)) roam(sim, i, x, y);
-  const [near, far] = WAVES.ring;
+  const [near, far] = packWaits(s) ? PACK.ring : WAVES.ring;
   const place = far - ((far - near) * z.look[i]) / 255;
   const d2 = (z.x[i] - x) ** 2 + (z.y[i] - y) ** 2;
   const held = z.stuck[i] > HELD && d2 < far * far;

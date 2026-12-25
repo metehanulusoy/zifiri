@@ -8,7 +8,7 @@ import { Btn, type InputFrame } from '../sim/input.ts';
 import { canBeLit } from '../sim/light.ts';
 import type { Sim } from '../sim/sim.ts';
 import { castRay } from '../world/cast.ts';
-import { Edge, EDGE_BLOCKS, inMap, MAP, TILE } from '../world/grid.ts';
+import { Edge, EDGE_BLOCKS, inMap, MAP, SUBS, TILE } from '../world/grid.ts';
 
 /** Without a mouse the structure stands this far in front of the player, or at the wall before that. */
 const ARM = 34;
@@ -57,11 +57,25 @@ function isOpen(sim: Sim, key: number): boolean {
   return under === Edge.None && edgeStops(sim, key - along, Who.Zombie) && edgeStops(sim, key + along, Who.Zombie);
 }
 
-/** The words for what a wall on this border shuts. */
-function shutBy(sim: Sim, key: number): string {
+/** Does another wall, a fence or something solid stand at this corner of the tiles? */
+function isHeld(sim: Sim, x: number, y: number, key: number): boolean {
+  const { solid } = sim.world;
+  const cell = y * 2 * SUBS + x * 2;
+  if (solid[cell] || solid[cell - 1] || solid[cell - SUBS] || solid[cell - SUBS - 1]) return true;
+  return [keyOf(x, y, 0), keyOf(x - 1, y, 0), keyOf(x, y, 1), keyOf(x, y - 1, 1)].some(
+    k => k !== key && edgeStops(sim, k, Who.Zombie),
+  );
+}
+
+/** The words for what a wall on this border shuts, or that everybody walks round it. */
+function shutBy(sim: Sim, x: number, y: number, rot: number): string {
+  const key = keyOf(x, y, rot);
   if (edgeStructure(sim, key)) return '';
   const under = edgeKind(sim.world, key);
-  if (under === Edge.None) return isOpen(sim, key) ? 'build.shuts.gap' : '';
+  if (under === Edge.None) {
+    const held = [isHeld(sim, x, y, key), isHeld(sim, x + 1 - rot, y + rot, key)];
+    return held[0] && held[1] ? 'build.shuts.gap' : held[0] || held[1] ? 'build.shuts.half' : 'build.shuts.none';
+  }
   if (!OPEN.has(under) && !SHUT.has(under)) return '';
   return WINDOWS.has(under) ? 'build.shuts.window' : 'build.shuts.door';
 }
@@ -117,8 +131,8 @@ export class Placer {
   }
 
   /**
-   * With the last of the material gone there is nothing left to place, and nobody needs a second workbench: then the
-   * hands are free for something else. A wall stays in the hand for the next hole.
+   * With the last of the material gone there is nothing left to place, and few want a second bed at once: then the
+   * hands are free for something else. What stands in rows stays in the hand for the next hole.
    */
   private isDone(sim: Sim, kind: StructureKind): boolean {
     if (STRUCTURES[kind].single && countOf(sim, kind) > this.stood) return true;
@@ -145,6 +159,8 @@ export class Placer {
     }
     if (!this.works) this.stood = countOf(sim, this.kind);
     const { player: p } = sim.s;
+    // With the hands full a door is all that opens. The words over the head say no more than that either.
+    if (p.focus?.kind !== 'door') f.buttons &= ~Btn.Interact;
     if (p.mode === 'dead' || p.vehicle >= 0) {
       this.start(null);
       return;
@@ -178,7 +194,7 @@ export class Placer {
       plan.has = id => owned(sim.s, id);
       plan.reason = p.action ? '' : canBuild(sim, kind, plan.x, plan.y, plan.rot);
       plan.blind = kind === 'turret' ? blindSides(sim, plan.x, plan.y) : [];
-      plan.shuts = STRUCTURES[kind].place === 'edge' ? shutBy(sim, keyOf(plan.x, plan.y, plan.rot)) : '';
+      plan.shuts = STRUCTURES[kind].place === 'edge' ? shutBy(sim, plan.x, plan.y, plan.rot & 1) : '';
     }
     return plan;
   }

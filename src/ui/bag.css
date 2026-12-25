@@ -63,9 +63,12 @@
 .bag-count {
   color: var(--cream);
 }
-.bag-heavy {
+.bag-heavy,
+.bag-slow {
   color: var(--gold);
-  white-space: nowrap;
+}
+.bag-slow {
+  margin-top: var(--4);
 }
 .bag-main {
   flex: 1 1 auto;
@@ -256,7 +259,7 @@
   grid-column: 1 / -1;
 }
 /* Big letters need the whole width: one thing on each line, its name beside it. */
-@media (min-height: 481px) {
+@media (min-height: 481px) and (min-width: 761px), (min-height: 481px) and (min-aspect-ratio: 1/1) {
   .zui[data-size='2'] .worn {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -318,10 +321,13 @@
     grid-area: stop;
   }
 }
-/* Too low for names: the pictures of what is worn fit into what is left below the slots. */
-@media (max-height: 480px) {
+/* No room for names on a phone: the pictures of what is worn fit into one line with the slots. */
+@media (max-height: 480px), (max-aspect-ratio: 1/1) and (max-width: 760px) {
   .bag-main {
     padding-top: var(--4);
+  }
+  .bag-slow {
+    display: none;
   }
   .worn {
     grid-template-columns: auto auto 1fr;
@@ -332,7 +338,8 @@
     grid-column: auto;
   }
   .patch-text b,
-  .patch:not(:last-child) .patch-text {
+  .patch:not(:last-child) .patch-text,
+  .patch:has(.patch-none) {
     display: none;
   }
 }
@@ -375,7 +382,7 @@
     grid-template-columns: repeat(10, calc(22 * var(--px)));
   }
 }
-/* One column with tabs. */
+/* One column with tabs. It stands on its feet, near the thumbs: the tabs lowest, the belt right above them. */
 @media (max-aspect-ratio: 1/1) and (max-width: 760px) {
   .scr-bag {
     padding-left: calc(var(--safe-l) + var(--3));
@@ -383,7 +390,8 @@
   }
   /* Clock and bars stay in sight above it, news below. Between them it keeps its place, whatever lies in it. */
   .bag {
-    grid-template: 'top' auto 'main' minmax(0, 1fr) / calc(174 * var(--px));
+    --wide: calc(174 * var(--px));
+    grid-template: 'main' minmax(0, 1fr) 'top' auto / var(--wide);
     height: calc(100% - 72 * var(--px));
   }
   .tabs .narrow {
@@ -407,19 +415,54 @@
   .crate,
   .itemcard {
     grid-area: main;
-    align-self: start;
+    align-self: end;
     max-height: 100%;
+  }
+  .bag-main {
+    display: flex;
+    flex-direction: column;
+  }
+  .worn {
+    order: -1;
+    padding: 0 0 var(--2);
   }
   [data-view='bag'] .bench,
   [data-view='bag'] .crate,
   [data-view='side'] .satchel {
     display: none;
   }
-  /* The label becomes a note at the bottom, three rows of slots above it stay in reach. */
+  /*
+   * The label hangs over the flap, down to the chosen slot or as far as its buttons need. The belt and two rows of slots
+   * are never under it, and while a place is picked no slot is.
+   */
+  .satchel {
+    max-height: calc(100% - 12 * var(--px));
+  }
+  .crate {
+    max-height: calc(100% - 34 * var(--px));
+  }
   .itemcard {
-    align-self: end;
-    max-height: calc(100% - 96 * var(--px));
+    align-self: start;
+    max-height: min(max(var(--least, 0px), var(--free, 0px)), calc(100% - 78 * var(--px)));
     z-index: 2;
+  }
+  .card-head {
+    display: flex;
+  }
+  .card-head .ic {
+    width: calc(16 * var(--px));
+    height: calc(16 * var(--px));
+  }
+  .itemcard.moving .card-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .itemcard.moving .card-acts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .itemcard.moving :is(.card-name, .dim, .card-text, .facts, .btn:not([aria-pressed='true'])) {
+    display: none;
   }
   .has-card .bench,
   .has-card .crate {
@@ -428,5 +471,23 @@
   .has-card[data-view='bag'] .bench,
   .has-card[data-view='bag'] .crate {
     display: none;
+  }
+}
+/* A short one gives the page everything it has, and says above it what is being done. */
+@media (max-aspect-ratio: 1/1) and (max-width: 760px) and (max-height: 600px) {
+  .bag {
+    height: 100%;
+  }
+  .busy {
+    top: calc(var(--safe-t) + 3 * var(--px));
+    bottom: auto;
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 359px) {
+  .bag {
+    --wide: calc(152 * var(--px));
+  }
+  .bag-main .slots {
+    grid-template-columns: repeat(6, calc(22 * var(--px)));
   }
 }

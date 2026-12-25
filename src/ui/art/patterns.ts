@@ -17,11 +17,17 @@ export function patterns(root: HTMLElement): void {
     'veil-thin',
     tile('veil-thin', 4, 4, p => p.veil(0, 0, 4, 4, ink('ink'), 0.3, true)),
   );
-  // Kept where the pattern is, gone below: the lower edge of a list that goes on.
+  // Kept where the pattern is, gone beyond: the lower edge of a list that goes on, or the upper one.
   set(
     'fade',
     tile('fade', 4, FADE, p => {
       for (let y = 0; y < FADE; y++) p.veil(0, y, 4, 1, ink('ink'), 1 - (y + 0.5) / FADE, true);
+    }),
+  );
+  set(
+    'fade-up',
+    tile('fade-up', 4, FADE, p => {
+      for (let y = 0; y < FADE; y++) p.veil(0, y, 4, 1, ink('ink'), (y + 0.5) / FADE, true);
     }),
   );
   set(

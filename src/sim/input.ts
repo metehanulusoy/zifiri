@@ -51,6 +51,8 @@ export type Command =
   | { type: 'job'; person: number; job: Job; region?: number }
   | { type: 'dismiss'; person: number }
   | { type: 'answer'; choice: number }
+  /** Puts another goal of the story in front, by its place in QUEST_IDS. */
+  | { type: 'goal'; quest: number }
   | { type: 'skill'; pick: number }
   | { type: 'trade'; give: number[]; take: number[] }
   | { type: 'radio' }

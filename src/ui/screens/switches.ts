@@ -7,6 +7,7 @@ import { canSwitch, LINE_ON, streetSwitch } from '../../sim/economy/devices.ts';
 import { isHome } from '../../sim/economy/places.ts';
 import type { Command } from '../../sim/input.ts';
 import { powerReport } from '../../sim/power.ts';
+import { litAround } from '../../sim/sight.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GameState, Structure } from '../../sim/state.ts';
 import { clockIn } from '../../sim/time.ts';
@@ -32,6 +33,9 @@ function meets(s: GameState, st: Structure): boolean {
   return nextWave(s)?.ways.some(way => Math.abs(angleDiff(st.angle, way)) < FACES) ?? false;
 }
 
+/** A turret shoots at nobody in the dark, and nobody would find out why: by how much of its ground lies in the light. */
+const SIGHT = ['ui.power.blind', 'ui.power.partly', 'ui.power.runs'] as const;
+
 /** What the line below a switch says: the words carry it, the little lamp only repeats them. */
 function stateOf(sim: Sim, st: Structure): { key: string; lit: boolean } {
   if (!st.on) return { key: 'ui.power.off', lit: false };
@@ -41,7 +45,11 @@ function stateOf(sim: Sim, st: Structure): { key: string; lit: boolean } {
       ? { key: st.powered ? 'ui.power.runs' : 'ui.power.ready', lit: true }
       : { key: 'ui.power.dry', lit: false };
   }
-  return st.powered ? { key: 'ui.power.runs', lit: true } : { key: 'ui.power.short', lit: false };
+  if (!st.powered) return { key: 'ui.power.short', lit: false };
+  if (st.kind !== 'turret') return { key: 'ui.power.runs', lit: true };
+  if (st.fuel < 1) return { key: 'ui.power.nailsOut', lit: false };
+  const sees = litAround(sim, st);
+  return { key: SIGHT[sees], lit: sees > 0 };
 }
 
 /** The enamel fuse box beside the generator: a porcelain knob for everything that hangs on the wire. */
@@ -232,7 +240,7 @@ export const makeSwitches: MakeScreen = ui => {
       s.base.order.join(),
       owned(s, 'fuel'),
       ...s.structures.map(st =>
-        st ? `${st.kind}${st.on}${st.powered}${Math.floor(st.fuel * 2)}${meets(s, st)}` : '',
+        st ? `${st.kind}${st.on}${st.powered}${Math.floor(st.fuel * 2)}${meets(s, st)}${stateOf(sim, st).key}` : '',
       ),
     ].join();
     if (now === last) return;

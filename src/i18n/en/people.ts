@@ -31,7 +31,8 @@ export const people: Record<keyof typeof reference, string> = {
   'job.craft': 'Craft',
   'job.craft.d': 'Makes one useful thing a day from the material in the chests.',
   'job.scavenge': 'Scavenge',
-  'job.scavenge.d': 'Leaves in the morning and brings things from the region you choose at dusk. May get hurt.',
+  'job.scavenge.d':
+    'Leaves in the morning and is back at dusk with things from the region you choose. May get hurt there.',
   'job.rest': 'Rest',
   'job.rest.d': 'Wounds heal faster and the mood improves a little.',
 
@@ -164,7 +165,7 @@ export const people: Record<keyof typeof reference, string> = {
   'people.fear.tooLate': '{name} thinks it was a matter of minutes.',
   'people.fear.fog': '{name} stared into the fog all night.',
   'people.fear.noAnswer': 'The radio went dead. {name} kept calling for hours anyway.',
-  'people.fear.dark': '{name} did not close an eye in the dark.',
+  'people.fear.dark': '{name} did not sleep a wink in the dark.',
   'people.fear.cold': '{name} shivered until morning.',
   'people.fear.alone': '{name} was sent out alone and has gone very quiet.',
   'people.fear.red': '{name} could not look at the red sky.',

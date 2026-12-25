@@ -1,8 +1,9 @@
 import { clamp, datan2, dcos, dsin, TAU } from '../core/dmath.ts';
+import { TICKS } from '../data/game.ts';
 import { HEAT } from '../data/player.ts';
 import { REGIONS } from '../data/regions.ts';
 import { DIRECTOR, type ZombieKind } from '../data/zombies.ts';
-import { TILE } from '../world/grid.ts';
+import { MAP, TILE } from '../world/grid.ts';
 import { inBase, makeStack } from './bag.ts';
 import { Ev } from './bus.ts';
 import { FAR } from './flow.ts';
@@ -11,7 +12,7 @@ import { say } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import { countAlive, hidden, spawnZombie } from './spawn.ts';
 import { ZFlag, ZState } from './state.ts';
-import { DT, isNight } from './time.ts';
+import { DT, isNight, NIGHT_START } from './time.ts';
 import { source } from './zombie/steer.ts';
 
 export const Tempo = { Rise: 0, Peak: 1, Fade: 2, Rest: 3 } as const;
@@ -152,16 +153,24 @@ function tempo(sim: Sim): void {
   }
 }
 
-/** Where the called group waits. A game that is loaded in these eight seconds looks for a new place. */
-const camps = new WeakMap<Sim, { x: number; y: number }>();
+/** Flag: the tile where the called group waits, counted from 1, for a game that is saved in these eight seconds. */
+const CAMP = 'camp';
+
+const middle = (tile: number): { x: number; y: number } => ({
+  x: ((tile % MAP) + 0.5) * TILE,
+  y: (Math.floor(tile / MAP) + 0.5) * TILE,
+});
 
 const campFor = (sim: Sim, x: number, y: number): { x: number; y: number } | null =>
   hiddenSpot(sim, x, y, DIRECTOR.callFrom[0], DIRECTOR.callFrom[1]);
 
-/** Heat of a cell reached the top: a scream from where they wait, and eight seconds later they set out. */
+/**
+ * Heat of a cell reached the top: a scream from where they wait, and eight seconds later they set out. The night has
+ * a horde of its own, so nobody is called who would only arrive after dark.
+ */
 function callHorde(sim: Sim): void {
   const { s } = sim;
-  if (s.director.call || isNight(s)) return;
+  if (s.director.call || s.t + DIRECTOR.callDelay * TICKS >= NIGHT_START) return;
   for (let c = 0; c < s.heat.length; c++) {
     if (s.heat[c] < HEAT.full - 0.5) continue;
     // The middle of the cell may lie in the lake or on a rock. They go as near to it as one can walk.
@@ -169,10 +178,12 @@ function callHorde(sim: Sim): void {
       ((c % HEAT.cells) + 0.5) * HEAT.cell,
       (Math.floor(c / HEAT.cells) + 0.5) * HEAT.cell,
     );
-    const camp = campFor(sim, x, y);
+    const spot = campFor(sim, x, y);
     // Nobody screams for a group that has no place to come from.
-    if (!camp) continue;
-    camps.set(sim, camp);
+    if (!spot) continue;
+    const tile = Math.floor(spot.y / TILE) * MAP + Math.floor(spot.x / TILE);
+    const camp = middle(tile);
+    s.story.flags[CAMP] = tile + 1;
     s.heat[c] = -HEAT.numb;
     const n = HEAT.group[0] + HEAT.group[1] * dangerAt(sim, x, y);
     s.director.call = { x, y, t: DIRECTOR.callDelay, n };
@@ -187,13 +198,19 @@ function hordeArrives(sim: Sim): void {
   const { s, rng } = sim;
   const { call } = s.director;
   if (!call) return;
+  if (isNight(s)) {
+    // They found no way out of hiding all day. Now they belong to the night.
+    s.director.call = null;
+    return;
+  }
   call.t -= DT;
   if (call.t > 0) return;
-  let camp = camps.get(sim) ?? null;
+  let camp: { x: number; y: number } | null = middle((s.story.flags[CAMP] ?? 0) - 1);
   // The player has come too close to it, or carries a light there: they gather somewhere else.
-  if (!camp || !hidden(sim, camp.x, camp.y)) camp = campFor(sim, call.x, call.y);
+  if (!s.story.flags[CAMP] || !hidden(sim, camp.x, camp.y)) camp = campFor(sim, call.x, call.y);
   if (!camp) return;
   s.director.call = null;
+  delete s.story.flags[CAMP];
   makeRoom(sim, countAlive(sim) + call.n - s.cap);
   sim.flow.trail.aim(source(sim), call.x, call.y);
   for (let k = 0; k < call.n && countAlive(sim) < s.cap; k++) {

@@ -8,10 +8,10 @@ import { hasSkill } from '../sim/bag.ts';
 import { collectLamps, LAMP_KEY } from '../sim/light.ts';
 import type { Sim } from '../sim/sim.ts';
 import { ZState, type GameState } from '../sim/state.ts';
-import { daylight } from '../sim/time.ts';
 import type { Camera } from './camera.ts';
 import { Flares } from './flares.ts';
 import { ruleFall, type Light, type LightMap, type RayCaster } from './lightmap.ts';
+import { shine } from './mood.ts';
 import { sideLine } from './walls.ts';
 
 /** A small light that somebody else puts into the picture, anew in every frame. */
@@ -250,7 +250,7 @@ export class Lights {
   ): void {
     const { s, world } = sim;
     const { player: p, zombies: z } = s;
-    const day = daylight(s);
+    const day = shine(s);
     const cast: RayCaster = (x, y, dx, dy, max) => castRay(world, x, y, dx, dy, max, EDGE_OPAQUE);
     this.needed = day < 1 || inside !== 0 || this.flashes.length > 0 || this.guns.length > 0;
     if (!this.needed) return;
@@ -315,7 +315,7 @@ export class Lights {
     fire: boolean,
   ): void {
     const { s } = sim;
-    const day = daylight(s);
+    const day = shine(s);
     const { list, n } = collectLamps(sim);
     const l = this.one;
     // Before the fuse goes the lamps dip about three times in two seconds.

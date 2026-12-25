@@ -78,6 +78,7 @@ const app: App = {
   },
   start: () => Promise.resolve(void (sim = labSim('bag'))),
   resume: () => Promise.resolve(true),
+  goOn: () => Promise.resolve(),
   saveNow: () => Promise.resolve(true),
   toMenu() {
     sim = null;

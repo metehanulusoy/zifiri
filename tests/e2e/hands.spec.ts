@@ -143,6 +143,35 @@ test('a turned phone waits', async ({ page, hasTouch }) => {
   await expect.poll(() => screen(page)).toBe('pause');
 });
 
+test('a question that goes on below the edge shows that to a finger', async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, 'with keys there is a frame round the page instead');
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(`./?${SEED}&day=6&hour=12`);
+  await running(page);
+  await page.touchscreen.tap(195, 200);
+  await page.evaluate(() => {
+    const { settings, sim } = window.zifiri!;
+    settings.textSize = 2;
+    dispatchEvent(new Event('resize'));
+    const { s } = sim!;
+    const { id } = s.people.find(p => p.state === 'base')!;
+    const data = { name: '@who.0.name', fear: '@who.0.fear', wish: '@who.0.wish', more: '@people.meet.hurt' };
+    s.dialog = {
+      kind: 'meet',
+      id,
+      options: 2,
+      data: { ...data, yes: '@people.meet.carry', gift: '@role.doctor.d' },
+    };
+  });
+  // In large letters both answers lie below the edge, so the text has the focus.
+  const text = page.locator('.ask-in');
+  await expect(text).toBeFocused();
+  const fades = (): Promise<boolean> => text.evaluate(e => getComputedStyle(e).maskImage !== 'none');
+  await expect.poll(fades).toBe(true);
+  await text.evaluate(e => e.scrollTo(0, e.scrollHeight));
+  await expect.poll(fades).toBe(false);
+});
+
 test('counts to three only when somebody waits behind the pause', async ({ page }) => {
   await page.goto(`./?${SEED}&day=2&hour=12`);
   await running(page);

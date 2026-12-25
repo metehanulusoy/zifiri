@@ -32,7 +32,7 @@ import {
 } from './people/roster.ts';
 import { listen } from './people/radio.ts';
 import { remark } from './people/talk.ts';
-import { makeRoom } from './people/walk.ts';
+import { makeRoom, passThrough } from './people/walk.ts';
 import { say } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import type { Person } from './state.ts';
@@ -68,7 +68,7 @@ function act(sim: Sim, h: Hearth, p: Person, m: Mind, danger: boolean): void {
       break;
     case 'follow':
       hitOut(sim, p, m);
-      follow(sim, h, p, m, danger);
+      if (!passThrough(sim, h, p, m)) follow(sim, h, p, m, danger);
       break;
     case 'carried':
       if (p.region === RIDING) ride(sim, p, m);

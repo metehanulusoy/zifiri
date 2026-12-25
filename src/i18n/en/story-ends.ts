@@ -4,10 +4,16 @@ export const ends: Record<keyof typeof reference, string> = {
   'event.ending': 'The tenth dawn',
   'event.ending.d': 'The night is over, and more than one road lies open. Which one will you take?',
 
+  'ending.ways': 'Ways out in doubt',
+  'ending.onward': 'Go on in Endless',
+  'ending.onward.d': 'The same town goes on from the eleventh morning, with no last day.',
+  'ending.eve': 'If you leave for the main menu, the save stays on the tenth evening.',
+
   'ending.evacuation': 'Evacuation',
   'ending.evacuation.d':
     "At first light the radio crackled, and then it spoke: Tower, we can see you. When the rotor filled the valley nobody ran. Everyone looked up. The helicopter came down outside the door in a cloud of dust, leaves and the ash of ten nights. You put everyone on board and climbed in last. From the air you looked back once: the barricades, the dark floodlights, the grocer's door left open. The tower grew small behind you with its lamp still burning, because this time the right people had seen it. Is anyone left down there, the pilot asked. You listened for a long while. We will be back, you said. Leave the light on.",
   'ending.evacuation.line': 'The tower is repaired and the operator is at the base.',
+  'ending.evacuation.gone': 'The radio operator is gone. Nobody is left who could call the helicopter.',
   'ending.evacuation.cook':
     '{name} walked into the camp kitchen on the first day. By evening the queue was long and nobody minded.',
   'ending.evacuation.farmer':
@@ -41,6 +47,8 @@ export const ends: Record<keyof typeof reference, string> = {
   'ending.stay.d':
     "A light is dangerous for as long as it is alone. It took ten nights to learn that. Before dawn somebody went to every street, one with a spanner, one with wire, one with nothing but hope. In the plant by the lake a jacket still hung on its hook. You took the oiled handle in both hands and lifted. The turbine woke first, then the whole town lit up at once: the bakery sign, the school corridor, the kitchens of empty houses. The horde looked for somewhere to run, found nowhere, and slowed to a stop. The loudspeaker crackled: Attention, please. Power has been restored. Good morning. On the radio an old voice said: I saw it. It's lit.",
   'ending.stay.line': 'The base is at level five and six people live there with you. One for every street.',
+  'ending.stay.few': 'Fewer than six people are left in town. If you mean to stay, take in whoever comes along.',
+  'ending.stay.gone': 'Too few people are left to light the town again.',
   'ending.stay.cook': '{name} opened the restaurant again, and sent nobody a bill on the first day.',
   'ending.stay.farmer': '{name} made the vegetable beds longer until they reached the square.',
   'ending.stay.mechanic': '{name} heard the turbine and wept. Then came a look at the oil.',

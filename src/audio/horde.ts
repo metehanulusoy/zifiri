@@ -7,7 +7,7 @@ import { MAP, TILE } from '../world/grid.ts';
 import type { SoundId } from './bank.ts';
 import { clamp, lerp } from './dsp.ts';
 import { stepOn, THROATS } from './materials.ts';
-import { at, levelAt, locate } from './space.ts';
+import { levelAt, locate } from './space.ts';
 import type { Stage } from './stage.ts';
 import type { Cue } from './voices.ts';
 
@@ -226,8 +226,9 @@ export class Horde {
     st.voices.hold('hordeMurmur', 0, 0, 0, level + 10 * Math.log10(1 - right + 0.02), 1, -0.75);
     st.voices.hold('hordeMurmur', 1, 0, 0, level + 10 * Math.log10(right + 0.02), 0.97, 0.75);
     if (this.level > 6) {
-      at.u = this.lean * 300;
-      st.words.point('horde', 80, 14, at.u, 0, FAR * 0.8, FAR, clamp(this.level / 40, 0.2, 1), st.clock);
+      const { x, y, angle } = st.ear;
+      const side = Math.sign(this.lean) * FAR * 0.8;
+      st.words.point('horde', 80, 14, x + Math.cos(angle) * side, y - Math.sin(angle) * side);
     }
   }
 }

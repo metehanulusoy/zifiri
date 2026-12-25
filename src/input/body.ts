@@ -31,6 +31,7 @@ export class Body {
   private readonly mouse: Mouse;
   private readonly steer = new Steer();
   private went = false;
+  private work: object | null = null;
   /** Number of the zombie under the pointer, -1 for none. */
   private held = -1;
 
@@ -45,7 +46,10 @@ export class Body {
   step(ctx: AimContext, out: InputFrame, now: number): void {
     const { actions, steer, thumbs } = this;
     actions.driving = ctx.inVehicle;
-    actions.busy = this.sim === null || this.sim.s.player.action !== null;
+    const work = this.sim?.s.player.action ?? null;
+    if (work && work !== this.work) actions.begins(now);
+    this.work = work;
+    actions.busy = this.sim === null || work !== null;
     thumbs.touch.tick(now);
     thumbs.settle();
     const run = this.feet(ctx, out);

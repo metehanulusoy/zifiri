@@ -2,6 +2,7 @@ import { clamp, dcos, dsin, TAU } from '../core/dmath.ts';
 import { BAG, ITEMS } from '../data/items.ts';
 import { DAY, TICKS } from '../data/game.ts';
 import { WAKE } from '../data/player.ts';
+import { POPULATION } from '../data/regions.ts';
 import { STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { Edge, MAP, TILE } from '../world/grid.ts';
 import { fitBag, makeStack } from './bag.ts';
@@ -10,8 +11,10 @@ import { leap } from './clock.ts';
 import { isFree } from './collide.ts';
 import { layDown } from './economy/drops.ts';
 import { isHome } from './economy/places.ts';
+import { FAR } from './flow.ts';
 import { edgeKind, structureKey, TILES, Who } from './gridmap.ts';
 import { hurtStructure, hurtEdge, hurtPerson, kindIndex } from './hurt.ts';
+import { goHome } from './population.ts';
 import { lastWords } from './quest/chain.ts';
 import { say, tally } from './say.ts';
 import type { Sim, System } from './sim.ts';
@@ -147,7 +150,8 @@ function nightGoesOn(sim: Sim): void {
   const share = clamp(s.night.waves.filter(w => w.state === 0).length / Math.max(1, s.night.waves.length), 0, 1);
   for (const q of s.people)
     if (q.state === 'base' && rng.story.chance(WAKE.hurtChance * share)) hurtPerson(sim, q, 40);
-  for (let i = 0; i < z.n; i++) if ((z.flags[i] & ZFlag.Wave) !== 0) z.alive[i] = 0;
+  // By dawn the horde has gone back to where it lives, as after any other night.
+  for (let i = 0; i < z.n; i++) if (z.alive[i] === 1 && (z.flags[i] & ZFlag.Wave) !== 0) goHome(sim, i);
   s.night = createNight();
   s.t = dayLength(s) - 1;
 }
@@ -174,6 +178,48 @@ function dayGoesOn(sim: Sim): void {
   if (s.t < latest) leap(sim, Math.min(latest, s.t + WAKE.daySkip * TICKS));
 }
 
+/** Open ground around the house, out of the player's sight and with a way to his door. */
+function yard(sim: Sim): { x: number; y: number } | null {
+  const { base } = sim.s;
+  const { ai } = sim.rng;
+  for (let tries = 0; tries < 40; tries++) {
+    const a = ai.range(0, TAU);
+    const d = ai.range(WAKE.clear + 20, WAKE.yard);
+    const x = base.x + dcos(a) * d;
+    const y = base.y + dsin(a) * d;
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    if (tx < 0 || ty < 0 || tx >= MAP || ty >= MAP || sim.world.building[ty * MAP + tx] !== 0) continue;
+    if (sim.flow.base.at(tx, ty) !== FAR && isFree(sim, x, y, 6, Who.Zombie)) return { x, y };
+  }
+  return null;
+}
+
+/**
+ * Nobody waits at the bed. Whoever stood there has wandered out while the player lay unconscious; some still walk
+ * about in the yard, most have lain down in it. None of them is gone.
+ */
+function wanderOff(sim: Sim): void {
+  const { zombies: z, player: p } = sim.s;
+  const { ai } = sim.rng;
+  for (let i = 0; i < z.n; i++) {
+    if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Old) !== 0) continue;
+    if ((z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 >= WAKE.clear ** 2) continue;
+    const at = yard(sim);
+    if (!at) {
+      goHome(sim, i);
+      continue;
+    }
+    const asleep = ai.chance(POPULATION.asleep);
+    z.state[i] = asleep ? ZState.Sleep : ZState.Wander;
+    z.flags[i] = asleep && ai.chance(0.4) ? ZFlag.Lying : 0;
+    z.x[i] = z.px[i] = z.gx[i] = z.tx[i] = at.x;
+    z.y[i] = z.py[i] = z.gy[i] = z.ty[i] = at.y;
+    for (const a of [z.vx, z.vy, z.t, z.cool, z.push, z.special, z.goal, z.prey, z.stuck]) a[i] = 0;
+    z.lost[i] = 99;
+  }
+}
+
 function wake(sim: Sim): void {
   const { s } = sim;
   const { player: p } = s;
@@ -183,11 +229,7 @@ function wake(sim: Sim): void {
   revive(sim);
   if (isNight(s)) nightGoesOn(sim);
   else dayGoesOn(sim);
-  // Nobody waits at the bed: whoever stands there has moved on while the player lay unconscious.
-  const { zombies: z } = s;
-  for (let i = 0; i < z.n; i++)
-    if (z.alive[i] === 1 && (z.flags[i] & ZFlag.Old) === 0 && (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2 < 200 * 200)
-      z.alive[i] = 0;
+  wanderOff(sim);
   s.director.tension = 0;
   s.director.phase = 3;
   s.director.t = 30;

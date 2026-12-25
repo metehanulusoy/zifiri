@@ -16,4 +16,7 @@ it('fades a list out where it goes on, until its end is reached', () => {
   expect(fades(100, 0)).toBe(false);
   expect(fades(400, 0)).toBe(true);
   expect(fades(400, 300)).toBe(false);
+  // One that begins at its lower end counts backwards.
+  expect(fades(400, -120)).toBe(true);
+  expect(fades(400, -300)).toBe(false);
 });

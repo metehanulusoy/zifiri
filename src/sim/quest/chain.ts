@@ -1,15 +1,20 @@
 import { TICKS } from '../../data/game.ts';
+import type { ItemId } from '../../data/items.ts';
 import { NEEDS, PLAYER } from '../../data/player.ts';
 import { CHAIN } from '../../data/quests.ts';
-import { WEAPON_IDS } from '../../data/weapons.ts';
+import { WEAPON_IDS, WEAPONS } from '../../data/weapons.ts';
 import { LIGHT_RULE, ZOMBIE_KINDS } from '../../data/zombies.ts';
 import { TILE } from '../../world/grid.ts';
+import { heldWeapon } from '../arms.ts';
+import { countIn } from '../bag.ts';
+import { isInHouse, nearestHole } from '../breach.ts';
 import { Cause, CAUSE_KIND, Ev } from '../bus.ts';
 import { kindIndex } from '../hurt.ts';
-import { inDaylight, lightAt } from '../light.ts';
+import { inDaylight, isIndoors, lightAt } from '../light.ts';
 import { From } from '../noise.ts';
 import type { Sim, System } from '../sim.ts';
 import { ZFlag, ZState, type GameState } from '../state.ts';
+import { daylight, isNight } from '../time.ts';
 
 /** A piece of the way to the end: which text, the name it holds and a number. */
 interface Link {
@@ -90,23 +95,26 @@ function nameOf(sim: Sim, x: number, y: number, from: number): Link | null {
   return rings ? { key: 'noise', what: 'item.clock' } : null;
 }
 
+/** Came with the wave of this night: neither a noise nor a lamp has called him, he was on his way to the house. */
+const isSent = (s: GameState, i: number): boolean => (s.zombies.flags[i] & ZFlag.Wave) !== 0 && isNight(s);
+
 /** How many have turned towards a noise in this very moment. */
 function turned(sim: Sim, x: number, y: number, r: number): number {
   const { zombies: z } = sim.s;
   let n = 0;
   for (let i = 0; i < z.n; i++) {
-    if (z.alive[i] === 0 || z.state[i] !== ZState.Investigate || z.t[i] !== 0) continue;
+    if (z.alive[i] === 0 || z.state[i] !== ZState.Investigate || z.t[i] !== 0 || isSent(sim.s, i)) continue;
     if (Math.abs(z.tx[i] - x) > CHAIN.vague || Math.abs(z.ty[i] - y) > CHAIN.vague) continue;
     if ((z.x[i] - x) ** 2 + (z.y[i] - y) ** 2 <= r * r) n++;
   }
   return n;
 }
 
-/** What made the player easy to see, asked in the order in which the eyes judge it. Nothing when he was just near. */
+/** What made the player easy to see, asked in the order in which the eyes judge it. Nothing when it was not his fault. */
 function shown(sim: Sim): string {
   const { player: p } = sim.s;
   if (p.vehicle >= 0) return '';
-  if (inDaylight(sim, p.x, p.y)) return 'sun';
+  if (inDaylight(sim, p.x, p.y)) return p.crouch ? '' : 'sun';
   if (p.torch > 0) return 'torch';
   if (p.light.on && !p.light.dim) return 'lamp';
   return lightAt(sim, p.x, p.y) > LIGHT_RULE.bright ? 'under' : '';
@@ -142,10 +150,15 @@ export const traces: NonNullable<System['on']> = {
     if (by) note(sim, by.key, by.what, n);
   },
   [Ev.Noticed](sim, e) {
-    if (sim.bus.c(e) === 1) note(sim, 'saw', shown(sim));
+    if (sim.bus.c(e) === 1 && !isSent(sim.s, sim.bus.a(e))) note(sim, 'saw', shown(sim));
   },
   [Ev.NoStamina]: sim => note(sim, 'breath'),
-  [Ev.DryFire]: sim => note(sim, 'empty'),
+  [Ev.DryFire](sim) {
+    const { player: p } = sim.s;
+    const def = WEAPONS[heldWeapon(p)?.id as keyof typeof WEAPONS];
+    const spare = def?.type === 'gun' ? countIn(p.slots, def.ammo) : 0;
+    note(sim, spare > 0 ? 'empty' : 'dry');
+  },
   [Ev.Spit]: sim => note(sim, 'spat'),
   [Ev.Hurt](sim, e) {
     const kind = Math.floor(sim.bus.c(e) / CAUSE_KIND) - 1;
@@ -160,27 +173,38 @@ export const traces: NonNullable<System['on']> = {
 const TIPS: Record<string, string> = {
   glass: 'noise',
   door: 'noise',
-  crash: 'noise',
-  birds: 'noise',
   work: 'noise',
-  run: 'noise',
-  steps: 'noise',
-  fight: 'noise',
+  crash: 'lure',
+  birds: 'quiet',
+  run: 'quiet',
+  steps: 'quiet',
+  fight: 'fight',
   scream: 'screamer',
   lamp: 'lamp',
   under: 'under',
   sun: 'sun',
   breath: 'breath',
   empty: 'empty',
+  dry: 'dry',
   around: 'zombie',
+  outside: 'outside',
+  gap: 'gap',
 };
-const LOUD = new Set(['noise', 'bang', 'scream', ...Object.keys(TIPS).filter(k => TIPS[k] === 'noise')]);
+const LOUD = new Set('noise bang scream glass door work crash birds run steps fight'.split(' '));
 
 function tipOf({ key, what }: Link): string | undefined {
-  if (key === 'bang') return what === BANGS[1] ? 'boomer' : 'loud';
-  if (key === 'noise') return WEAPON_IDS.some(id => what === 'item.' + id) ? 'loud' : 'noise';
+  if (key === 'bang') return what === BANGS[1] ? 'boomer' : 'bang';
+  if (key === 'noise') return WEAPON_IDS.some(id => what === 'item.' + id) ? 'loud' : 'lure';
   return TIPS[key];
 }
+
+/** What would have stopped a slow death. Whoever had it in the bag all the time does not need to be sent for it. */
+const CURES: readonly { cause: number; item: ItemId; tip: string }[] = [
+  { cause: Cause.Bleeding, item: 'bandage', tip: 'hadBandage' },
+  { cause: Cause.Infection, item: 'antibiotic', tip: 'hadPills' },
+  { cause: Cause.Thirst, item: 'water', tip: 'hadWater' },
+  { cause: Cause.Hunger, item: 'food', tip: 'hadFood' },
+];
 
 /** How the horde came: after the noise that most of them heard, or because they saw the player. */
 function drawn(sim: Sim): Link[] {
@@ -211,11 +235,36 @@ function around(sim: Sim): number {
   return n;
 }
 
+/** The nearest of a kind, which is the one who struck; -1 when there is none any more. */
+function nearest(sim: Sim, kind: number): number {
+  const { zombies: z, player: p } = sim.s;
+  let best = -1;
+  let near = Infinity;
+  for (let i = 0; i < z.n; i++) {
+    const d = (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
+    if (z.alive[i] === 0 || z.kind[i] !== kind || d >= near) continue;
+    near = d;
+    best = i;
+  }
+  return best;
+}
+
+/** A wave comes whatever the player does. What decides is whether he stood outside, or where it got in to him. */
+function besieged(sim: Sim, kind: number): Link[] {
+  const { zombies: z, player: p } = sim.s;
+  const i = nearest(sim, kind);
+  if (i < 0 || !isSent(sim.s, i)) return [];
+  if (!isInHouse(sim, p.x, p.y)) return isIndoors(sim, p.x, p.y) ? [] : [{ key: 'outside' }];
+  const what = nearestHole(sim, z.x[i], z.y[i]);
+  return what ? [{ key: 'gap', what }] : [];
+}
+
 /** What led to the blow, two links at most. A crowd tells most, then what lungs and hands could not do. */
-function beginning(sim: Sim): Link[] {
+function beginning(sim: Sim, kind: number): Link[] {
   const crowd = drawn(sim);
-  if ((crowd.at(-1)?.n ?? 0) >= CHAIN.crowd) return crowd;
-  const own: Link[] = ['breath', 'empty'].filter(key => last(sim, key)).map(key => ({ key }));
+  const own = besieged(sim, kind);
+  if (own.length === 0 && (crowd.at(-1)?.n ?? 0) >= CHAIN.crowd) return crowd;
+  own.push(...['breath', 'empty', 'dry'].filter(key => last(sim, key)).map(key => ({ key })));
   const n = around(sim);
   if (n >= CHAIN.crowd) own.push({ key: 'around', n });
   return own.length > 0 ? own.slice(0, 2) : crowd;
@@ -223,19 +272,13 @@ function beginning(sim: Sim): Link[] {
 
 /** Who gave the last blow and how he stood in the light. It was the nearest of his kind. */
 function killer(sim: Sim, kind: number): Link {
-  const { zombies: z, player: p } = sim.s;
-  let flags = -1;
-  let near = Infinity;
-  for (let i = 0; i < z.n; i++) {
-    const d = (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
-    if (z.alive[i] === 0 || z.kind[i] !== kind || d >= near) continue;
-    near = d;
-    flags = z.flags[i];
-  }
+  const i = nearest(sim, kind);
   const what = kindName(kind);
-  if (flags < 0) return { key: 'blow', what };
+  if (i < 0) return { key: 'blow', what };
+  const flags = sim.s.zombies.flags[i];
   if ((flags & ZFlag.Bright) !== 0) return { key: 'inLight', what };
-  if ((flags & ZFlag.Dark) !== 0) return { key: 'inDark', what };
+  // By day it is dark only under a roof.
+  if ((flags & ZFlag.Dark) !== 0) return daylight(sim.s) > 0.3 ? { key: 'inShade', what } : { key: 'inDark', what };
   return { key: (flags & ZFlag.Day) !== 0 ? 'inSun' : 'inDusk', what };
 }
 
@@ -245,9 +288,9 @@ function links(sim: Sim, cause: number, kind: number): Link[] {
   const boom = last(sim, 'blast');
   switch (cause) {
     case Cause.Zombie:
-      return kind < 0 ? [] : [...beginning(sim), killer(sim, kind)];
+      return kind < 0 ? [] : [...beginning(sim, kind), killer(sim, kind)];
     case Cause.Acid:
-      if (kind >= 0) return [...beginning(sim), { key: 'far', what: kindName(kind) }];
+      if (kind >= 0) return [...beginning(sim, kind), { key: 'far', what: kindName(kind) }];
       return [...(last(sim, 'spat') ? [{ key: 'far', what: SPITTER }] : []), { key: 'acid' }];
     case Cause.Blast:
       return boom
@@ -259,11 +302,11 @@ function links(sim: Sim, cause: number, kind: number): Link[] {
     case Cause.Fire:
       return [...(last(sim, 'blast', BANGS[2]) ? [{ key: 'bang', what: BANGS[2] }] : []), { key: 'fire' }];
     case Cause.Hunger:
-      return [...hit, { key: 'hungry', n: NEEDS.starveEvery }];
+      return [...hit, { key: 'hungry', n: Math.round(NEEDS.starveEvery / sim.s.harm) }];
     case Cause.Thirst:
-      return [...hit, { key: 'thirsty', n: NEEDS.thirstEvery }];
+      return [...hit, { key: 'thirsty', n: Math.round(NEEDS.thirstEvery / sim.s.harm) }];
     case Cause.Bleeding:
-      return [...hit, { key: 'bleeding', n: PLAYER.bleedPerSecond }];
+      return [...hit, { key: 'bleeding', n: PLAYER.bleedPerSecond * sim.s.harm }];
     default:
       return [];
   }
@@ -283,7 +326,10 @@ function tell(sim: Sim, code: number): Told {
   });
   // One or two that came along do not decide it.
   const few = (list[1]?.n ?? CHAIN.crowd) < CHAIN.crowd;
-  const tip = kind >= 0 && list.length > 1 && !few ? tipOf(list[0]) : undefined;
+  const tip =
+    kind >= 0 && list.length > 1 && !few
+      ? tipOf(list[0])
+      : CURES.find(c => c.cause === cause && countIn(sim.s.player.slots, c.item) > 0)?.tip;
   if (tip) out.tip = tip;
   return out;
 }

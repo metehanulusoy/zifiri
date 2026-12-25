@@ -1,12 +1,13 @@
 import type { App, Input } from '../app/contracts.ts';
 import type { ActionId } from '../app/settings.ts';
+import type { Caption } from '../audio/captions.ts';
 import { getLang, setLang, type TextArgs } from '../i18n/index.ts';
 import { RING } from '../input/names.ts';
 import type { Box } from '../render/hud/edges.ts';
 import type { Rooms } from '../render/hud/places.ts';
 import type { Sim } from '../sim/sim.ts';
 import { patterns } from './art/patterns.ts';
-import { Calls } from './auto.ts';
+import { Alarm, Calls } from './auto.ts';
 import { h } from './dom.ts';
 import { explored } from './explored.ts';
 import { records } from './records.ts';
@@ -59,6 +60,7 @@ export class Interface implements Ui {
   private readonly stage = h('div', 'stage');
   private readonly messages: Messages;
   private readonly calls = new Calls();
+  private readonly alarm = new Alarm();
   private readonly stack: Entry[] = [];
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private sim: Sim | null = null;
@@ -155,7 +157,12 @@ export class Interface implements Ui {
 
   say(key: string, args?: TextArgs): void {
     this.meet();
-    this.messages.say(key, args, this.app.settings.subtitles);
+    this.messages.say(key, args);
+  }
+
+  /** Sounds in words, as they stand at this moment. */
+  hear(lines: readonly Caption[]): void {
+    this.messages.hear(lines);
   }
 
   toMenu(): void {
@@ -208,6 +215,10 @@ export class Interface implements Ui {
         if (call.screen === 'death' || call.screen === 'result') this.cut(0);
         this.open(call.screen);
         if (call.screen !== 'bag' && call.screen !== 'trade') this.hold();
+      }
+      if (this.alarm.rings(sim.s, this.current)) {
+        this.closeAll();
+        this.say('say.company');
       }
     }
     explored.frame(sim);

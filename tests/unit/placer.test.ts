@@ -143,7 +143,12 @@ describe('the ghost of a wall under a mouse', () => {
     stand(sim, 80.5 * TILE, 82.5 * TILE);
     expect(pointed(sim, 81.5 * TILE, 81.5 * TILE, 'campfire')).toMatchObject({ x: 81, y: 81 });
     // Somebody who points at a wall points at its middle, not at the ground behind it.
-    expect(pointed(sim, 80.5 * TILE, 81 * TILE - 7 / TILT)).toMatchObject({ x: 80, y: 81, rot: 0, shuts: '' });
+    expect(pointed(sim, 80.5 * TILE, 81 * TILE - 7 / TILT)).toMatchObject({
+      x: 80,
+      y: 81,
+      rot: 0,
+      shuts: 'build.shuts.none',
+    });
   });
 
   it('jumps into a hole right beside the pointer, and not into one further off', () => {
@@ -162,7 +167,7 @@ describe('the ghost of a wall under a mouse', () => {
     expect(middle(pointed(sim, ...at, 'barricade', placer))).toEqual(WINDOW);
     placer.take(sim, idleInput());
     placer.take(sim, { ...idleInput(), buttons: Btn.Reload });
-    expect(pointed(sim, ...at, 'barricade', placer)).toMatchObject({ rot: 1, shuts: '' });
+    expect(pointed(sim, ...at, 'barricade', placer)).toMatchObject({ rot: 1, shuts: 'build.shuts.half' });
   });
 });
 

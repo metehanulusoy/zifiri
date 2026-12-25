@@ -5,6 +5,7 @@ import { countIn } from '../sim/bag.ts';
 import { gunDef } from '../sim/economy/ids.ts';
 import { maxHealth } from '../sim/fitness.ts';
 import { magSize } from '../sim/guns.ts';
+import type { Command } from '../sim/input.ts';
 import { REASONS } from '../sim/interact.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { GameState, Player } from '../sim/state.ts';
@@ -34,6 +35,8 @@ export interface Scene {
   uses: boolean;
   hasLamp: boolean;
   lampOn: boolean;
+  /** On the first day the large buttons say what they are called. */
+  first: boolean;
 }
 
 /** Without a word from the game every button is there and says nothing. */
@@ -51,6 +54,7 @@ export function newScene(): Scene {
     uses: false,
     hasLamp: true,
     lampOn: false,
+    first: false,
   };
 }
 
@@ -113,6 +117,7 @@ export function readScene(sim: Sim, placing: boolean, out: Scene): void {
   const truck = car?.kind === 'truck';
   out.hasLamp = truck || p.light.owned;
   out.lampOn = truck ? car.lights : p.light.on;
+  out.first = s.day === 1;
   out.share = 0;
   out.can = true;
   out.offers = true;
@@ -131,6 +136,18 @@ function readFocus(p: Player, out: Scene): void {
   if (f) out.words = wordsOf(f.label, f.arg);
   else if (!works) out.words = '';
   out.can = f === null || !REASONS.has(f.label);
+}
+
+/**
+ * What a touch on a quick slot orders. What is eaten, drunk or put on a wound needs no aim: it is used at once, before
+ * whatever the hands are doing, and the weapon stays in the hand. So does the torch, which burns in the other one.
+ */
+export function slotOrders({ s }: Sim, i: number): Command[] {
+  const { slots, action } = s.player;
+  const id = slots[i]?.id;
+  if (!id || (ITEMS[id].use === 0 && id !== 'torch')) return [{ type: 'slot', i }];
+  if (action?.kind === 'use') return [];
+  return action && id !== 'torch' ? [{ type: 'cancel' }, { type: 'use', i }] : [{ type: 'use', i }];
 }
 
 /**

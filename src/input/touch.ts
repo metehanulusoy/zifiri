@@ -38,6 +38,8 @@ interface Finger {
 }
 
 const FINGERS = 5;
+/** So far beyond its edge a large button still answers, CSS pixels. Farther out a thumb means something else. */
+const RIM = 5;
 const ALL: readonly ButtonId[] = [...FIGHT, ...CORNER];
 /** A tap does one thing, holding does the other. */
 const TWO_WAY: ReadonlySet<ButtonId> = new Set<ButtonId>(['camera', 'switches']);
@@ -190,7 +192,7 @@ export class Touch {
     f.button = null;
   }
 
-  /** The button under a point. Every one feels a little larger than it looks. */
+  /** The button under a point. Every one feels a little larger than it looks, and a round one is round. */
   private hit(x: number, y: number): ButtonId | null {
     let best: ButtonId | null = null;
     let least = Infinity;
@@ -198,8 +200,12 @@ export class Touch {
       const id = ALL[i];
       if (!this.to.isShown(id)) continue;
       const r = this.layout.spots[id];
-      const d = Math.max(r.x - x, x - r.x - r.w, r.y - y, y - r.y - r.h, 0);
-      if (d > (r.w > FINGER + 4 ? 8 : 2) || d >= least) continue;
+      const large = r.w > FINGER + 4;
+      const d =
+        large && r.w === r.h
+          ? Math.max(length(x - r.x - r.w / 2, y - r.y - r.h / 2) - r.w / 2, 0)
+          : Math.max(r.x - x, x - r.x - r.w, r.y - y, y - r.y - r.h, 0);
+      if (d > (large ? RIM : 2) || d >= least) continue;
       least = d;
       best = id;
     }

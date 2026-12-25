@@ -52,7 +52,7 @@ export const whoTexts: Record<keyof typeof reference, string> = {
   'who.6.name': 'Asiye',
   'who.6.full': 'Asiye Bektaş, 41',
   'who.6.past':
-    'She was the tailor in the market street and sewed every wedding dress in town. On the night of the blackout she sat under her table until the flashlight died.',
+    'She was the tailor in Market Street and sewed every wedding dress in town. On the night of the blackout she sat under her table until the flashlight died.',
   'who.6.fear': 'Pitch darkness.',
   'who.6.wish': 'A glass of tea in the evening.',
   'who.6.hi': 'Please leave the light on. Just a little longer.',

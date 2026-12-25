@@ -153,8 +153,7 @@ export const whoTexts = {
 
   'who.19.name': 'Süleyman',
   'who.19.full': 'Süleyman Arı, 71',
-  'who.19.past':
-    'Meydandaki saati elli yıl o kurdu. Saat 22.40 olunca durdu, kurmaya çıktı, yarı yoldan geri dönemedi.',
+  'who.19.past': "Meydandaki saati elli yıl o kurdu. Saat 22.40'ta durdu, kurmaya çıktı, evine geri dönemedi.",
   'who.19.fear': 'Tek başına unutulmak.',
   'who.19.wish': 'Dört duvarı sağlam bir ev.',
   'who.19.hi': 'Saatim durdu, günleri karıştırdım. Bugün ayın kaçı?',

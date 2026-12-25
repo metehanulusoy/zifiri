@@ -67,7 +67,7 @@ describe('keys', () => {
     expect(keyName('KeyE')).toBe('E');
     expect(keyName('Digit4')).toBe('4');
     expect(keyName('Space')).toBe(tr['ui.key.space']);
-    expect(keyName('ControlLeft')).toBe('Ctrl');
+    expect(keyName('ControlLeft')).toBe('Sol Ctrl');
     const { keys } = defaultSettings();
     for (const a of ACTIONS) for (const k of keys[a]) expect(keyName(k).length, `${a} ${k}`).toBeGreaterThan(0);
     expect(actionsOf(keys, keys.bag[0])).toContain('bag');

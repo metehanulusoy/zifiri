@@ -1,5 +1,5 @@
 import type { ActionId } from '../../app/settings.ts';
-import { hasText, t } from '../../i18n/index.ts';
+import { hintKey, t } from '../../i18n/index.ts';
 import { inBase } from '../../sim/bag.ts';
 import { questView } from '../../sim/quest/view.ts';
 import { DT, NIGHT_START, Part, partOf } from '../../sim/time.ts';
@@ -7,10 +7,10 @@ import { iconPixels, ICON_SIZE } from '../../ui/icons/index.ts';
 import { MAP, TILE, type Building } from '../../world/grid.ts';
 import { TILT } from '../bake.ts';
 import { drawText, fill, textWidth, type Surface } from '../font.ts';
-import type { Box } from './edges.ts';
+import { middleOf, type Box } from './edges.ts';
 import type { HudView } from './hud.ts';
 import { INK, stick, veil } from './ink.ts';
-import { touch } from './places.ts';
+import { freeNear, touch } from './places.ts';
 
 /** Room the day and the clock need in the upper left corner, and the widest line that is still read at a glance. */
 const CORNER = 84;
@@ -24,8 +24,9 @@ const PLATE = 150;
 const CAP = 9;
 /** The bars of a touch screen end here. */
 const BARS = 62;
-/** The head of the player reaches so far over the middle of the picture, in pixels of the world. */
+/** The player reaches so far over the middle of the picture and below it, in pixels of the world. */
 const HEAD = 20;
+const FEET = 12;
 /** The star keeps this far from the border. */
 const RIM = 15;
 /** The buttons round a thumb reach so much further in than the small ones in the upper corner. */
@@ -108,7 +109,7 @@ function highest(s: Surface, v: HudView, x: number, top: number): number {
 }
 
 /** The small star over a goal that is in the picture, or under it when the words are in the way. */
-function mark(s: Surface, v: HudView, x: number, y: number, top: number): void {
+function mark(s: Surface, v: HudView, x: number, y: number, top: number, taken: Box[]): void {
   const { cam, sim } = v;
   const { focus } = sim.s.player;
   const house = houseAround(v);
@@ -127,7 +128,11 @@ function mark(s: Surface, v: HudView, x: number, y: number, top: number): void {
     at = Math.floor(prompt[1]) - MARK.length - 3;
     if (at < least) return;
   }
-  const py = at - (Math.floor(v.time * 2) % 2);
+  // A button or the rounds may lie over the place. Then the star hangs beside them.
+  const free = freeNear([px - 6, at - 3, px + 7, at + MARK.length + 2], taken, s.w, s.h);
+  taken.push(free);
+  const sx = free[0] + 6;
+  const py = free[1] + 3 - (Math.floor(v.time * 2) % 2);
   for (const [dx, dy, color] of [
     [0, 1, INK.dark],
     [1, 0, INK.dark],
@@ -136,17 +141,17 @@ function mark(s: Surface, v: HudView, x: number, y: number, top: number): void {
     [0, 0, INK.gold],
   ])
     rows.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) if (row[i] === '#') fill(s, px + i - 4 + dx, py + j + dy, 1, 1, color);
+      for (let i = 0; i < row.length; i++) if (row[i] === '#') fill(s, sx + i - 4 + dx, py + j + dy, 1, 1, color);
     });
 }
 
 /** Shows where the goal lies: a star at the rim with the way there in metres, or a small one over the place itself. */
-function pointTo(s: Surface, v: HudView, x: number, y: number, top: number): void {
+function pointTo(s: Surface, v: HudView, x: number, y: number, top: number, taken: Box[]): void {
   const { cam, sim } = v;
   const { player: p, base, t: now } = sim.s;
   if (Number.isNaN(x)) return;
   if (cam.sees(x, y, -12, 0)) {
-    mark(s, v, x, y, top);
+    mark(s, v, x, y, top, taken);
     return;
   }
   const wx = x - p.x;
@@ -158,17 +163,21 @@ function pointTo(s: Surface, v: HudView, x: number, y: number, top: number): voi
   const dy = (wx * cam.sin + wy * cam.cos) * TILT;
   // Lying down both sides of a phone belong to the thumbs.
   const side = v.touch && s.w > s.h ? v.corner.w * THUMBS : v.inset.right;
+  const mid = middleOf(s, cam);
   const k = Math.min(
     (s.w / 2 - RIM - side) / Math.max(0.001, Math.abs(dx)),
     (s.h / 2 - RIM - v.inset.bottom) / Math.max(0.001, Math.abs(dy)),
   );
-  const ax = Math.round(s.w / 2 + dx * k);
+  const ax = Math.round(mid.x + dx * k);
   const least = highest(s, v, ax, top);
-  const ay = Math.max(least, Math.min(s.h - 64 - v.inset.bottom, Math.round(s.h / 2 + dy * k)));
-  stick(s, iconPixels('star'), ICON_SIZE, ICON_SIZE, ax - 8, ay - 8);
+  const ay = Math.max(least, Math.min(s.h - 64 - v.inset.bottom, Math.round(mid.y + dy * k)));
   const text = `${Math.round(Math.hypot(wx, wy) / 16)} m`;
   const w = textWidth(text);
-  drawText(s, text, Math.max(2, Math.min(s.w - w - 2, ax - (w >> 1))), ay + 9, INK.text, 1, INK.dark);
+  const half = Math.max(8, (w + 1) >> 1);
+  const at = freeNear([ax - half, ay - 8, ax + half, ay + 18], taken, s.w, s.h);
+  taken.push(at);
+  stick(s, iconPixels('star'), ICON_SIZE, ICON_SIZE, at[0] + half - 8, at[1]);
+  drawText(s, text, at[0] + half - (w >> 1), at[1] + 17, INK.text, 1, INK.dark);
 }
 
 /** On a small phone lying down buttons of the thumb hang beside the words. For these the corners begin there. */
@@ -186,9 +195,10 @@ function forWords(s: Surface, v: HudView): HudView {
 
 /**
  * The goal of the moment in the middle of the upper rim and, for a few seconds, how to reach it. Tells where that is
- * written, also while words from the page cover the place.
+ * written, also while words from the page cover the place. Its star looks for a place that is not `taken` and adds it.
+ * With large letters an upright phone has more room between the feet of the player and `floor` than above his head.
  */
-export function drawGoal(s: Surface, view: HudView): Box | null {
+export function drawGoal(s: Surface, view: HudView, taken: Box[] = [], floor = s.h): Box | null {
   const v = forWords(s, view);
   const { mode } = v.sim.s.player;
   if (mode === 'dead' || mode === 'sleep') return null;
@@ -201,7 +211,7 @@ export function drawGoal(s: Surface, view: HudView): Box | null {
   const first = q.part === 'first';
   const points = first || (q.tip !== '' && !q.aside) || partOf(v.sim.s.t) === Part.Day;
   if (!first && !q.tip) {
-    if (points) pointTo(s, view, q.x, q.y, top + 8);
+    if (points) pointTo(s, view, q.x, q.y, top + 8, taken);
     return null;
   }
   const right = s.w - (below ? 8 + v.inset.right : Math.max(8 + v.inset.right, v.corner.w + 6));
@@ -221,22 +231,27 @@ export function drawGoal(s: Surface, view: HudView): Box | null {
           .split('\n')
           .filter(Boolean)
       : [];
-    const own = q.tip + '.touch';
-    const words = t(v.touch && hasText(own) ? own : q.tip);
-    wrap(words, most, Math.min(most, free - room(caps))).forEach((text, i) =>
+    wrap(t(hintKey(q.tip, v.touch, v.holds === true)), most, Math.min(most, free - room(caps))).forEach((text, i) =>
       lines.push({ text, color: INK.gold, caps: i === 0 ? caps : [] }),
     );
   }
-  // Where both would hang down to the player, the hint alone stays: the goal is in the notebook as well.
+  // How far so many lines would hang over the player: down to his head, and on an upright phone up to his feet.
+  const { y: middle } = middleOf(s, v.cam);
+  const dot = s.h / v.cam.h;
+  const over = (n: number): number => top + n * LINE - middle + HEAD * dot;
+  const under = (n: number): number => (below ? middle + FEET * dot + n * LINE + 5 - floor : Infinity);
+  // Where both find no room, the hint alone stays: the goal is in the notebook as well.
   const hint = lines.findIndex(l => l.color === INK.gold);
-  if (hint > 0 && top + lines.length * LINE > s.h / 2 - (HEAD * s.h) / v.cam.h) lines.splice(0, hint);
+  if (hint > 0 && Math.min(over(lines.length), under(lines.length)) > 0) lines.splice(0, hint);
   const width = (l: (typeof lines)[number]): number => textWidth(l.text) + room(l.caps);
   const widest = Math.max(...lines.map(width));
   const x0 = wide ? (left + right - widest) >> 1 : right - widest;
-  let y = top;
   const tall = lines.length * LINE + 5;
-  if (points) pointTo(s, view, q.x, q.y, y + tall + 8);
+  const low = over(lines.length) > Math.max(0, under(lines.length));
+  let y = low ? floor - tall + 4 : top;
   const plate: Box = [x0 - 5, y - 4, x0 + widest + 5, y - 4 + tall];
+  if (low) taken.push(plate);
+  if (points) pointTo(s, view, q.x, q.y, low ? top + 8 : y + tall + 8, taken);
   // News have come over it. Half a sentence helps nobody, and it is back in a moment.
   if (v.words?.some(b => touch(b, plate))) return plate;
   veil(s, x0 - 5, y - 4, widest + 10, tall, INK.dark, PLATE);

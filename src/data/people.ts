@@ -7,6 +7,8 @@ export const PEOPLE = {
   max: 6,
   hp: 80,
   walk: 58,
+  /** Seconds before it comes down they see a gob of acid over their heads. */
+  heed: 0.3,
   guardDamage: 9,
   guardRange: 120,
   marksmanDamage: 18,

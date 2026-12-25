@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { angleDiff } from '../../src/core/dmath.ts';
 import { DAY } from '../../src/data/game.ts';
 import { HEAT, NOISE } from '../../src/data/player.ts';
+import { THROWN } from '../../src/data/weapons.ts';
 import { DIRECTOR } from '../../src/data/zombies.ts';
 import { Ev } from '../../src/sim/bus.ts';
 import { clock } from '../../src/sim/clock.ts';
@@ -12,6 +13,7 @@ import { addHeat, From, heatCell, makeNoise, noise } from '../../src/sim/noise.t
 import type { Sim, System } from '../../src/sim/sim.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import { ZFlag, ZState } from '../../src/sim/state.ts';
+import { NIGHT_START } from '../../src/sim/time.ts';
 import { zombies } from '../../src/sim/zombies.ts';
 import { Edge, setEdge, Side, SUBS, type World } from '../../src/world/grid.ts';
 import { run, testSim, testWorld } from '../helpers.ts';
@@ -87,6 +89,35 @@ describe('the group a hot cell calls', () => {
     }
   });
 
+  it('still comes from there when the game was loaded in the meantime', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const sim = hot(seed);
+      const from = scream(sim)!;
+      run(sim, 3 * SECOND, {}, DAYTIME);
+      const again = openSim(sealState(sim), testWorld(), DAYTIME, false);
+      run(again, (DIRECTOR.callDelay - 2.9) * SECOND, {}, DAYTIME);
+      const { zombies: z, player: p } = again.s;
+      const side = Math.atan2(from.y - p.y, from.x - p.x);
+      expect(z.n, `seed ${seed}`).toBe(size(again));
+      for (let i = 0; i < z.n; i++)
+        expect(Math.abs(angleDiff(side, Math.atan2(z.y[i] - p.y, z.x[i] - p.x)))).toBeLessThan(0.2);
+      expect(again.s.story.flags.camp).toBeUndefined();
+    }
+  });
+
+  it('is not called any more when it would only arrive after dark', () => {
+    const late = hot(1);
+    late.s.t = NIGHT_START - 4 * SECOND;
+    expect(scream(late)).toBeNull();
+    run(late, 10 * SECOND, {}, DAYTIME);
+    expect(late.s.zombies.n).toBe(0);
+    // One of an older game that has not found a way out by then stays away.
+    late.s.director.call = { x: SPOT.x, y: SPOT.y, t: 0.5, n: 5 };
+    run(late, SECOND, {}, DAYTIME);
+    expect(late.s.director.call).toBeNull();
+    expect(late.s.zombies.n).toBe(0);
+  });
+
   it('gathers somewhere else when the player walks into the first place', () => {
     for (const seed of [1, 2, 3, 4]) {
       const sim = hot(seed);
@@ -124,5 +155,28 @@ describe('the group a hot cell calls', () => {
     expect(scream(sim, DAYTIME, 6)).not.toBeNull();
     run(sim, 2, {}, DAYTIME);
     expect(Math.abs(z.tx[called] - z.x[screamer])).toBeLessThan(65);
+  });
+});
+
+describe('an alarm clock in the lake', () => {
+  it('calls everybody who hears it to the shore', () => {
+    const w = testWorld();
+    // A pond of eight tiles, and east of it a wall one has to walk around.
+    for (let y = 96 * 2; y < 104 * 2; y++) w.solid.fill(1, y * SUBS + 60 * 2, y * SUBS + 68 * 2);
+    for (let y = 92; y < 108; y++) setEdge(w, 72, y, Side.W, Edge.Wall);
+    const systems = [clock, fields, zombies, noise];
+    const sim = testSim({ seed: 1 }, systems, w);
+    const { zombies: z, player: p } = sim.s;
+    sim.s.t = DAY.dawn + 100;
+    sim.debug.god = true;
+    p.x = p.px = p.y = p.py = 200 * 16;
+    for (let k = 0; k < 8; k++) spawnZombie(sim, (74 + (k % 4)) * 16, (97 + k) * 16, 'walker', ZState.Wander);
+    const there = new Set<number>();
+    for (let k = 0; k < 40 * SECOND; k++) {
+      if (k < 8 * SECOND && k % SECOND === 0) makeNoise(sim, 64 * 16, 100 * 16, THROWN.clock.noise, From.Lure);
+      run(sim, 1, {}, systems);
+      for (let i = 0; i < z.n; i++) if (Math.hypot(z.x[i] - 68.5 * 16, z.y[i] - 100.5 * 16) < 40) there.add(i);
+    }
+    expect(there.size).toBe(8);
   });
 });

@@ -48,6 +48,9 @@ export interface Mind {
   wallX: number;
   wallY: number;
   along: number;
+  /** That wall was built by the player, and seconds he has been pushing against it. */
+  own: boolean;
+  held: number;
   /** The driver wants to get out as soon as it is slow enough. */
   leaving: boolean;
   /** Tick of the last getting in or out, so that one key press never does both. */
@@ -81,6 +84,8 @@ export function mindOf(sim: Sim): Mind {
       wallX: 0,
       wallY: 0,
       along: 0,
+      own: false,
+      held: 0,
       leaving: false,
       changed: -1,
       warnedFuel: false,

@@ -107,51 +107,64 @@ describe('ducking', () => {
 });
 
 describe('captions', () => {
-  const say = (d: CaptionDesk, id: SoundId, now: number, u = 100, level = 1, behind = false, far = 200): void =>
-    d.hear(id, u, 0, far, 400, level, behind, now);
+  const none = new Float32Array(4);
+  const meadow = testWorld();
+  /** A desk with the player at 800, 800. `at` moves its clock. */
+  const setup = () => {
+    const desk = new CaptionDesk();
+    const at = (clock: number): CaptionDesk => {
+      desk.begin(clock, 0, 800, 800, meadow, none, none);
+      return desk;
+    };
+    return { desk, at, keys: () => desk.standing.map(c => c.key) };
+  };
 
   it('says what, where and how far', () => {
-    const d = new CaptionDesk();
-    say(d, 'scream', 1);
-    say(d, 'fuseBlow', 5, -80, 1, true, 90);
-    d.hear('heart', 0, 0, 0, 0, 1, false, 9);
-    const [a, b, c] = d.take();
-    expect(a).toMatchObject({ key: 'sub.scream', args: { where: '@sub.right' }, angle: 0, loud: 1, t: 1 });
-    expect(b.args).toEqual({ where: '@sub.left', near: 1, behind: 1 });
-    expect(b.angle).toBeCloseTo(Math.PI, 5);
-    expect(c).toMatchObject({ key: 'sub.heart', args: {}, angle: null });
-    expect(d.take()).toEqual([]);
+    const { desk, at } = setup();
+    at(1).hear('scream', 1300, 800, 900);
+    expect(desk.standing).toEqual([
+      expect.objectContaining({ key: 'sub.scream', angle: 0, near: false, far: true }),
+    ]);
+    at(5).hear('fuseBlow', 720, 800, 400);
+    expect(desk.standing[0]).toMatchObject({ key: 'sub.fuse', near: true, far: false, behind: false });
+    expect(desk.standing[0].angle).toBeCloseTo(Math.PI, 5);
+    at(9).hear('heart', 0, 0, 0);
+    expect(desk.standing).toEqual([expect.objectContaining({ key: 'sub.heart', angle: null, near: false })]);
+    expect(at(12).standing).toEqual([]);
   });
 
   it('names every side of one alarm', () => {
-    const d = new CaptionDesk();
-    for (const u of [-300, 300]) d.point('horde', 90, 4, u, 0, 300, 1000, 0.6, 5);
-    expect(d.take().map(c => c.args.where)).toEqual(['@sub.left', '@sub.right']);
+    const { desk, at } = setup();
+    at(5);
+    for (const u of [-600, 600]) desk.point('horde', 90, 4, 800 + u, 800);
+    expect(desk.standing.map(c => Math.round(c.angle!))).toEqual([3, 0]);
   });
 
   it('stays readable in a crowd, but lets danger through', () => {
-    const d = new CaptionDesk();
-    let lines = 0;
+    const { desk, at, keys } = setup();
+    const seen = new Set<object>();
     for (let f = 0; f < 60 * 60; f++) {
+      at(f / 60);
       for (const id of ['walkerIdle', 'runnerIdle', 'hitWood', 'lunge', 'crawlerIdle'] as const)
-        say(d, id, f / 60, (f % 7) * 40 - 120);
-      lines += d.take().length;
+        desk.hear(id, 680 + (f % 7) * 40, 1000, 600);
+      for (const c of desk.standing) seen.add(c);
+      expect(desk.standing.length).toBeLessThanOrEqual(2);
     }
-    expect(lines).toBeGreaterThan(15);
-    expect(lines).toBeLessThan(50);
-    say(d, 'walkerIdle', 100);
-    say(d, 'scream', 100.05);
-    say(d, 'fuseBlow', 100.1);
-    expect(d.take().map(c => c.key)).toEqual(['sub.groan', 'sub.scream']);
+    expect(seen.size).toBeGreaterThan(8);
+    expect(seen.size).toBeLessThan(40);
+    at(400).hear('walkerIdle', 900, 800, 400);
+    at(400.05).hear('scream', 900, 800, 400);
+    at(400.1).hear('fuseBlow', 900, 800, 400);
+    expect(keys()).toEqual(['sub.groan', 'sub.scream']);
   });
 
   it('says only what is dangerous when asked to', () => {
-    const d = new CaptionDesk();
-    d.all = false;
+    const { desk, at, keys } = setup();
+    desk.all = false;
     const said = (['owl', 'generatorStart', 'doorOpen', 'walkerIdle', 'hitWood', 'glassBreak'] as const).flatMap(
       (id, k) => {
-        say(d, id, k * 10);
-        return d.take().map(c => c.key);
+        at(k * 10).hear(id, 1000, 800, 400);
+        return keys();
       },
     );
     expect(said).toEqual(['sub.groan', 'sub.bang', 'sub.glassBreak']);
@@ -162,9 +175,9 @@ describe('captions', () => {
     expect(Object.keys(tr).sort()).toEqual([...CAPTION_KEYS].sort());
     for (const id of SOUND_IDS) {
       if (def(id).bus !== 'alarm') continue;
-      const d = new CaptionDesk();
-      say(d, id, 0);
-      expect(d.take(), id).toHaveLength(1);
+      const { at, keys } = setup();
+      at(0).hear(id, 900, 800, 400);
+      expect(keys(), id).toHaveLength(1);
     }
     for (const text of Object.values(tr)) expect(text).not.toMatch(/[–—]| - /);
   });
@@ -204,10 +217,11 @@ describe('events', () => {
   it('say in one line that a wave comes from everywhere', () => {
     const lines = (ways: number[]) => {
       const sim = testSim();
+      const { x, y } = sim.s.player;
       sim.s.night.waves = [{ at: 0, budget: 1, ways, state: 1 }];
-      for (const a of ways) sim.bus.emit(Ev.WaveWarn, 800 + 500 * Math.cos(a), 800 + 500 * Math.sin(a), a, 1, 1);
+      for (const a of ways) sim.bus.emit(Ev.WaveWarn, x + 500 * Math.cos(a), y + 500 * Math.sin(a), a, 1, 1);
       const sound = new Sound(defaultSettings('tr'));
-      sound.update(sim, 1 / 60, { x: 800, y: 800, angle: 0 });
+      sound.update(sim, 1 / 60, { x, y, angle: 0 });
       return sound.captions().map(c => [c.key, c.angle === null]);
     };
     expect(lines([0, Math.PI])).toEqual([
@@ -341,11 +355,11 @@ describe('voices', () => {
     const { range } = def('walkerIdle');
     const { voices, words, frame } = setup(8, x, y);
     frame(() => voices.play('walkerIdle', x - 100, y));
-    expect(words.take()[0].args.behind).toBe(1);
+    expect(words.standing[0].behind).toBe(true);
     frame(() => expect(voices.play('walkerIdle', x - range * WALL.range - 1, y)).toBe(false));
     const open = setup(8);
     open.frame(() => expect(open.voices.play('walkerIdle', 800 - range * WALL.range - 1, 800)).toBe(true));
-    expect(open.words.take()[0].args.behind).toBeUndefined();
+    expect(open.words.standing[0].behind).toBe(false);
   });
 
   it('gives a voice up when something more important comes', () => {
@@ -371,14 +385,14 @@ describe('without any sound', () => {
     place(sim, 'projector', 101, 109, 0, { powered: true });
     for (const [k, kind] of ZOMBIE_KINDS.entries())
       spawnZombie(sim, p.x + 60 + k * 9, p.y + 30, kind, ZState.Chase);
-    let lines = 0;
+    const lines = new Set<object>();
     for (let f = 0; f < 1800; f++) {
       for (const code of Object.values(Ev))
         if ((f + code * 7) % 90 === 0)
           sim.bus.emit(code, p.x + (f % 200) - 100, p.y + 20, f % z.n, f % 4, f % 3, f % 8);
       sound.update(sim, 1 / 60, { x: p.x, y: p.y, angle: f / 300 });
       sim.bus.clear();
-      lines += sound.captions().length;
+      for (const c of sound.captions()) lines.add(c);
       if (f % 400 === 0) {
         sound.ui('ok');
         sound.suspend();
@@ -387,7 +401,7 @@ describe('without any sound', () => {
       }
       if (f === 900) sound.scene('menu');
     }
-    expect(lines).toBeGreaterThan(10);
+    expect(lines.size).toBeGreaterThan(10);
     expect(sound.stats().started).toBe(0);
     sound.dispose();
   });

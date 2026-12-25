@@ -173,7 +173,7 @@ export class Compositor {
       const flat = (fl & GROUND) !== 0;
       const level = fl & 7;
       let extra = PLAIN;
-      const roof = !flat && (fl & HIGH) !== 0;
+      const roof = !flat && (fl & (HIGH | SHADE)) === HIGH;
       let table: number = (fl & INDOOR) !== 0 ? TABLE.ROOM : roof ? TABLE.ROOF : TABLE.SKY;
       if (fl < GLOW) {
         if ((fl & OPEN) === OPEN) {
@@ -443,14 +443,20 @@ const ready = (v: number): number => READY[Math.max(0, Math.min(1023, v | 0))];
 
 /** How much darker snow on the ground is by its two flags: in the shade, in a print, in both. */
 const DEPTH = [0, 58, 76, 104];
+/** How far the rim of a drift frays out, and up to which depth the ground shows through. */
+const SCATTER = 4;
+const THIN = 26;
 
 /** The colour of a surface that snow may have covered. `gy` follows the height, so drifts stay on their roofs. */
 function snowed(c: number, fl: number, gx: number, gy: number, b: number, snow: number): number {
   const n = (((gy * 2) & 255) << 8) | (gx & 255);
-  if (((SOFT[n] * 3 + ROUGH[n]) >> 2) + BAYER[b] - 8 >= snow) return c;
+  // Towards the bare ground the flakes lie further apart, or thin snow would look like spilled milk.
+  const lies = snow - ((SOFT[n] * 3 + ROUGH[n]) >> 2) - (BAYER[b] - 8) * SCATTER;
+  if (lies <= 0) return c;
   const deep = (fl & FLAG.GROUND) !== 0 ? DEPTH[(fl >> 3) & 3] : 0;
   const dim = deep !== 0 ? deep : ROUGH[n] + BAYER[b] * 3 > 176 ? 14 : 0;
-  return ((0xf6 - (dim >> 1)) << 16) | ((0xec - dim) << 8) | (0xe8 - dim);
+  const white = ((0xf6 - (dim >> 1)) << 16) | ((0xec - dim) << 8) | (0xe8 - dim);
+  return lies < THIN ? ((white & 0xfefefe) >> 1) + ((c & 0xfefefe) >> 1) : white;
 }
 
 /** Still water: a dark mirror of the sky with a pale rim, and a glint here and there. */

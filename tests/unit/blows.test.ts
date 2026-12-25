@@ -113,7 +113,7 @@ describe('a blow from outside the picture', () => {
       sim.bus.clear();
       for (const b of cam.blows) expect(b.t).toBeGreaterThan(0);
       s.px.fill(0);
-      new Edges().draw(s, { sim, cam, time: 0 } as HudView, []);
+      new Edges().glow(s, { sim, cam, time: 0 } as HudView);
       most = Math.max(most, s.px.filter(c => c !== 0).length);
     }
     expect(cam.blows).toHaveLength(0);
@@ -126,7 +126,7 @@ describe('a blow from outside the picture', () => {
     const s: Surface = { w: 220, h: 220, px: new Uint32Array(220 * 220) };
     const show = (): number[] => {
       s.px.fill(0);
-      new Edges().draw(s, { sim, cam, time: 0 } as HudView, []);
+      new Edges().glow(s, { sim, cam, time: 0 } as HudView);
       const sides = [0, 0, 0, 0];
       s.px.forEach((c, i) => {
         if (c === 0) return;

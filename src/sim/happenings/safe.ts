@@ -43,6 +43,8 @@ export const safe: Kind = {
   warn(sim) {
     if (sim.s.story.flags.safe) return false;
     say(sim, 'event.safe.warn');
+    // The notebook keeps it from now on.
+    sim.s.story.flags.safeNews = 1;
     return true;
   },
   begin(_sim, e) {

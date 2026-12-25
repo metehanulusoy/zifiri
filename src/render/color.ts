@@ -13,6 +13,9 @@ export const FLAG = {
   GLOW: 128, // gives its own light, ignores darkness
 } as const;
 
+/** Marks people and the dead among the things that move, which are never as high as a roof: they hide each other. */
+export const ALIVE = FLAG.SHADE | FLAG.HIGH;
+
 /** Face codes stored in sprites: 0 is the top, 1..5 run from screen left over down to screen right. */
 export const FACE = { TOP: 0, W: 1, SW: 2, S: 3, SE: 4, E: 5, TOP_DARK: 6, LINE: 7 } as const;
 

@@ -26,6 +26,8 @@ export interface HudView {
   cam: Camera;
   /** Touch screens keep the lower corners free for the thumbs. */
   touch: boolean;
+  /** The key stays down while work goes on, instead of one press. */
+  holds?: boolean;
   /** CSS pixels per pixel of the display. */
   css: number;
   /** Small buttons for the fingers in the upper right corner, in pixels of the display. */
@@ -70,6 +72,9 @@ const AMMO_ART: Record<string, ArtId> = {
   fuel: 'drop',
 };
 
+/** The place of the quick slots among the signs in `rooms`. */
+export const SLOTS = 2;
+
 /** Everything the player has to know at a glance, and nothing else. Drawn on its own canvas, at its own size. */
 export class Hud {
   readonly s: Surface = { w: 0, h: 0, px: new Uint32Array(0) };
@@ -104,7 +109,7 @@ export class Hud {
     const { player: p } = v.sim.s;
     this.piled = v.touch || s.h > s.w;
     if (v.bright > 0.02) this.shade(v);
-    this.edges.draw(s, v, this.corners(v));
+    this.edges.glow(s, v);
     const below = this.top(v);
     this.rooms = null;
     if (p.mode === 'dead') return;
@@ -113,7 +118,6 @@ export class Hud {
     // While something is placed nobody shoots. On glass the buttons say themselves what they do then.
     const keys = v.placing && !v.touch;
     const instead = keys ? this.hints(v) : null;
-    const goal = instead ?? (v.covered && s.h > s.w ? null : (drawMorning(s, v) ?? drawGoal(s, v)));
     this.rest = { x: this.rounds(v).right, y: this.slots.y };
     if (p.vehicle >= 0) this.dash(v);
     else if (!keys) this.ammo(v);
@@ -126,6 +130,15 @@ export class Hud {
       [q.x, low, end, s.h],
       [rest.x, rest.y, this.piled ? end : s.w, s.h],
     ];
+    const { corner, words = [], bow = [], prompt } = v;
+    const taken = [...signs, ...words, ...bow];
+    if (corner.w > 0) taken.push([s.w - corner.w, 0, s.w, corner.h]);
+    if (prompt) taken.push(prompt);
+    const goal =
+      instead ??
+      (v.covered && s.h > s.w ? null : (drawMorning(s, v) ?? drawGoal(s, v, taken, Math.min(low, rest.y) - GAP)));
+    if (goal) taken.push(goal);
+    this.edges.draw(s, v, taken);
     this.rooms = { ...roomsFor(v, s.w, s.h, below, low, rest), goal, signs };
     if (v.count) {
       // Below the player's feet: news, captions and the names of things have the rest of the picture.
@@ -135,25 +148,6 @@ export class Hud {
       const y = s.h > s.w ? low : Math.min(low, Math.round(s.h * 0.6));
       drawText(s, text, (s.w - textWidth(text, k)) >> 1, y, INK.text, k, INK.dark);
     }
-  }
-
-  /** The parts of the display that are taken, for the signs at the rim. */
-  private corners(v: HudView): Box[] {
-    const { s, slots: q } = this;
-    const { left, right, top, bottom } = v.inset;
-    const end = q.x + BAG.hot * (q.size + q.gap);
-    if (this.piled)
-      return [
-        [0, 0, 100 + left, 92 + top],
-        [s.w - v.corner.w, 0, s.w, v.corner.h],
-        [q.x, q.y - 40, end, s.h],
-      ];
-    return [
-      [0, 0, 112 + left, 62 + top],
-      [0, s.h - 58 - bottom, 98 + left, s.h],
-      [q.x, q.y, end, s.h],
-      [s.w - 78 - right, this.rounds(v).y - 36, s.w, s.h],
-    ];
   }
 
   private icon(id: IconId, x: number, y: number): number {

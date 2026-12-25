@@ -1,6 +1,6 @@
 import { readAddress } from './app/address.ts';
 import { Game } from './app/app.ts';
-import { install } from './app/pwa.ts';
+import { install, recall } from './app/pwa.ts';
 import { createSaveStore } from './app/saves.ts';
 
 /** The boot screen is plain HTML and stands there before the first line of this script runs. */
@@ -16,6 +16,7 @@ function dressed(): Promise<unknown> | null {
 }
 
 async function start(): Promise<void> {
+  void recall();
   await dressed();
   const root = document.getElementById('stage');
   if (!root) throw new Error('no stage');

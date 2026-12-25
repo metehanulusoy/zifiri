@@ -8,6 +8,7 @@ import { Ground, MAP, TILE } from '../../world/grid.ts';
 import type { Settings } from '../../app/settings.ts';
 import type { Folk } from '../actors/folk.ts';
 import type { Camera } from '../camera.ts';
+import { Perch } from '../hud/places.ts';
 import type { Lights } from '../lights.ts';
 import type { Scenery } from '../scenery.ts';
 import { Stain, type Decals } from './decals.ts';
@@ -23,13 +24,14 @@ const GIANT = ZOMBIE_KINDS.indexOf('giant');
 export interface Pop {
   x: number;
   y: number;
-  z: number;
   /** Text key or plain text; items carry their id and number. */
   text: string;
   item: ItemId | '';
   n: number;
   tone: 'good' | 'bad' | 'plain' | 'gold';
   t: number;
+  /** Several of them, and whoever comes too near, share the room over one head. */
+  perch: Perch;
 }
 
 export interface Ring {
@@ -102,7 +104,7 @@ export class Effects {
     this.scenery = scenery;
   }
 
-  pop(x: number, y: number, text: string, tone: Pop['tone'], item: ItemId | '' = '', n = 0, z = 26): void {
+  pop(x: number, y: number, text: string, tone: Pop['tone'], item: ItemId | '' = '', n = 0): void {
     // The same thing picked up twice in a row counts up instead of piling up.
     const last = this.pops.at(-1);
     if (last && last.item !== '' && last.item === item && last.t < 0.5) {
@@ -110,9 +112,7 @@ export class Effects {
       last.t = 0;
       return;
     }
-    let up = z;
-    for (const p of this.pops) if (p.t < 0.45 && Math.abs(p.x - x) < 20) up += 9;
-    this.pops.push({ x, y, z: up, text, item, n, tone, t: 0 });
+    this.pops.push({ x, y, text, item, n, tone, t: 0, perch: new Perch(2, Infinity) });
     if (this.pops.length > 14) this.pops.shift();
   }
 
@@ -405,7 +405,7 @@ export class Effects {
         if (list[i].t > life) list.splice(i, 1);
       }
     };
-    age(this.pops, 1.5);
+    age(this.pops, 2);
     age(this.rings, 0.55);
     age(this.marks, 1.1);
     age(this.slashes, 0.13);

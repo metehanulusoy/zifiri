@@ -39,6 +39,9 @@ export class Camera {
   fracY = 0;
   /** 1 right after a turn, falling to 0. */
   fade = 0;
+  /** So far beside the middle of the picture stands what it follows, in game pixels. See `freeMiddle`. */
+  offX = 0;
+  offY = 0;
   /** What hit the player from outside the picture, the oldest first. */
   readonly blows: Blow[] = [];
   private x = 0;
@@ -71,8 +74,8 @@ export class Camera {
   /** Top-left corner of the picture if the camera looked from another side. */
   corner(turn: number): { u: number; v: number } {
     const a = VIEW_ANGLES[turn];
-    const u = this.midX * Math.cos(a) - this.midY * Math.sin(a) - this.w / 2;
-    const v = (this.midX * Math.sin(a) + this.midY * Math.cos(a)) * TILT - this.h / 2 - 8;
+    const u = this.midX * Math.cos(a) - this.midY * Math.sin(a) - this.w / 2 - this.offX;
+    const v = (this.midX * Math.sin(a) + this.midY * Math.cos(a)) * TILT - this.h / 2 - 8 - this.offY;
     return { u: Math.floor(u), v: Math.floor(v) };
   }
 
@@ -117,9 +120,9 @@ export class Camera {
     } else this.shakePower = 0;
     const wx = this.x + this.leadX;
     const wy = this.y + this.leadY;
-    const u = wx * this.cos - wy * this.sin - this.w / 2 + sx;
+    const u = wx * this.cos - wy * this.sin - this.w / 2 - this.offX + sx;
     // The point on the ground sits a little below the middle: heads and walls need room above.
-    const v = (wx * this.sin + wy * this.cos) * TILT - this.h / 2 - 8 + sy;
+    const v = (wx * this.sin + wy * this.cos) * TILT - this.h / 2 - 8 - this.offY + sy;
     this.u0 = Math.floor(u);
     this.v0 = Math.floor(v);
     this.fracX = u - this.u0;
@@ -128,13 +131,16 @@ export class Camera {
 
   /**
    * Follows a point, but shows it beside the words of the title. They cover the top of a tall picture and the first 180
-   * pixels of a wide one; on a phone that lies on its side they stand on both sides of the middle.
+   * pixels of a wide one. On a `low` one, a phone lying on its side, only the corner below the signs is free.
    */
-  beside(x: number, y: number, dt: number): void {
+  beside(x: number, y: number, dt: number, low = false): void {
     const { w, h } = this;
     const tall = h >= w;
-    const u = tall || w > h * 2 ? 0 : Math.min(Math.max(w * 0.73, 300), w * 0.88) - w / 2;
-    const v = tall ? (h * 0.35) / TILT : 0;
+    const right = w > h * 2 ? 0 : Math.min(Math.max(w * 0.73, 300), w * 0.88) - w / 2;
+    const u = tall ? 0 : low ? w * 0.31 : right;
+    const v = (tall ? h * 0.35 : low ? h * 0.385 : 0) / TILT;
+    // The game before left it leaning away from the thumbs.
+    this.offX = this.offY = 0;
     this.follow(x - u * this.cos - v * this.sin, y + u * this.sin - v * this.cos, 0, 0, dt, true);
   }
 

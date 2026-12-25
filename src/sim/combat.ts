@@ -2,7 +2,7 @@ import { angleDiff, dcos, dsin } from '../core/dmath.ts';
 import { ITEMS } from '../data/items.ts';
 import { NEEDS, NOISE } from '../data/player.ts';
 import { SKILLS } from '../data/skills.ts';
-import { AIM, FISTS, SHOVE, WEAPON_IDS, WEAPONS, type MeleeDef, type WeaponId } from '../data/weapons.ts';
+import { AIM, FISTS, LEAN, SHOVE, WEAPON_IDS, WEAPONS, type MeleeDef, type WeaponId } from '../data/weapons.ts';
 import { ZOMBIES, ZOMBIE_KINDS } from '../data/zombies.ts';
 import { castRay, rayHit } from '../world/cast.ts';
 import { EDGE_BLOCKS, EDGE_HP } from '../world/grid.ts';
@@ -10,13 +10,14 @@ import { heldWeapon, wear } from './arms.ts';
 import { hasSkill } from './bag.ts';
 import { Ev, HitKind } from './bus.ts';
 import { condition, fitBonus } from './fitness.ts';
-import { edgeKind } from './gridmap.ts';
+import { edgeKind, Who } from './gridmap.ts';
 import { fire, reloading, startReload } from './guns.ts';
 import { By, hurtEdge, hurtZombie } from './hurt.ts';
 import { Btn } from './input.ts';
 import { From, makeNoise } from './noise.ts';
 import { spend } from './player.ts';
-import { strikes } from './reach.ts';
+import { noWall, overWall, strikes } from './reach.ts';
+import { sayRarely } from './say.ts';
 import type { Sim, System } from './sim.ts';
 import { ZState, type Stack } from './state.ts';
 import { throwItem } from './throw.ts';
@@ -39,14 +40,26 @@ function inFront(sim: Sim, reach: number, arc: number): readonly number[] {
     const dy = z.y[i] - p.y;
     const r = reach + ZOMBIES[ZOMBIE_KINDS[z.kind[i]]].radius;
     const d2 = dx * dx + dy * dy;
-    if (d2 > r * r) continue;
+    if (d2 > (r + LEAN) ** 2) continue;
     const d = Math.sqrt(d2);
     if (d > 9 && dx * fx + dy * fy < arc * d) continue;
+    if (d > r && !overWall(sim, p.x, p.y, z.x[i], z.y[i])) continue;
     if (strikes(sim, p.x, p.y, z.x[i], z.y[i])) found.push(i);
   }
   const far = (i: number): number => (z.x[i] - p.x) ** 2 + (z.y[i] - p.y) ** 2;
   return found.sort((a, b) => far(a) - far(b));
 }
+
+/** Nearly an arm's length more: whoever stands there behind the wall looks as if he should have been hit. */
+const SHORT = 16;
+
+/** Does somebody stand just out of reach behind a wall that a blow would pass over? */
+const fallsShort = (sim: Sim, def: MeleeDef): boolean => {
+  const { player: p, zombies: z } = sim.s;
+  return inFront(sim, def.reach + SHORT, def.arc).some(
+    i => z.state[i] !== ZState.Sleep && !noWall(sim, p.x, p.y, z.x[i], z.y[i], Who.Zombie),
+  );
+};
 
 function meleeOf(stack: Stack | null): MeleeDef | null {
   if (!stack) return FISTS;
@@ -54,15 +67,26 @@ function meleeOf(stack: Stack | null): MeleeDef | null {
   return def.type === 'melee' ? def : null;
 }
 
+/** So many of those in front take one blow. */
+const mostOf = (sim: Sim, def: MeleeDef): number =>
+  def.targets === 1 ? 1 : hasSkill(sim.s, 'wideSwing') ? SKILLS.wideSwing.value : def.targets;
+
+/** Whom a blow with what is in the hand would strike at this moment. Only for the picture. */
+export function inReach(sim: Sim): readonly number[] {
+  const { player: p } = sim.s;
+  const stack = heldWeapon(p);
+  const def = p.mode !== 'free' || (p.slots[p.hot] && !stack) ? null : meleeOf(stack);
+  return def ? inFront(sim, def.reach, def.arc).slice(0, mostOf(sim, def)) : [];
+}
+
 function land(sim: Sim, def: MeleeDef, stack: Stack | null): void {
   const { s } = sim;
   const { player: p } = s;
   const tired = p.stamina <= 0 ? 0.6 : 1;
   const damage = def.damage * fitBonus(s) * condition(stack) * tired;
-  const most = def.targets === 1 ? 1 : hasSkill(s, 'wideSwing') ? SKILLS.wideSwing.value : def.targets;
   const push = def.push * (hasSkill(s, 'shove') ? SKILLS.shove.value : 1);
   const list = inFront(sim, def.reach, def.arc);
-  const n = Math.min(list.length, most);
+  const n = Math.min(list.length, mostOf(sim, def));
   for (let k = 0; k < n; k++) {
     const i = list[k];
     const a = p.angle + sim.rng.ai.range(-0.15, 0.15);
@@ -79,6 +103,7 @@ function land(sim: Sim, def: MeleeDef, stack: Stack | null): void {
   const d = castRay(sim.world, p.x, p.y, fx, fy, def.reach, EDGE_BLOCKS);
   const key = rayHit.edge;
   if (key < 0 || sim.grid.edge[key] !== 0) {
+    if (fallsShort(sim, def)) sayRarely(sim, 'say.short');
     makeNoise(sim, p.x, p.y, NOISE.miss, From.Step);
     return;
   }

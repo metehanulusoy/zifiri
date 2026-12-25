@@ -6,6 +6,7 @@ import { isFree } from '../collide.ts';
 import { edgeBetween, edgeKind, edgeStops, Who } from '../gridmap.ts';
 import type { Sim } from '../sim.ts';
 import { ZState, type Person } from '../state.ts';
+import { isNight } from '../time.ts';
 import type { Hearth, Mind, Post } from './mind.ts';
 import { buildingAt } from './roster.ts';
 
@@ -130,10 +131,13 @@ export function choosePost(sim: Sim, h: Hearth, p: Person, m: Mind): Post | null
   let rank = 0;
   for (const q of s.people) if (q.state === 'base' && q.job === 'guard' && q.id < p.id) rank++;
   const side = sideOf(sim, rank);
+  // At dusk he may look out before the door; when night falls he is in the house.
+  const night = isNight(s);
   let best = -1;
   let score = -Infinity;
   for (let k = 0; k < h.posts.length; k++) {
     const q = h.posts[k];
+    if (q.out && night) continue;
     if (h.minds.some(o => o && o !== m && o.post === k) || isHot(sim, q)) continue;
     const d = Math.sqrt((q.x - p.x) ** 2 + (q.y - p.y) ** 2);
     let v = q.view * 0.4 - d * 0.12 + (k === m.post ? 12 : 0) - (q.out ? WATCH.open : 0);

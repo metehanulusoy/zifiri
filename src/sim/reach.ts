@@ -31,6 +31,11 @@ export function strikes(sim: Sim, x0: number, y0: number, x1: number, y1: number
   return march(x0, y0, x1, y1, (a, b) => !closed(sim, edgeBetween(a, b)));
 }
 
+/** Does something the player has built stand between two points a few steps apart? */
+export function overWall(sim: Sim, x0: number, y0: number, x1: number, y1: number): boolean {
+  return !march(x0, y0, x1, y1, (a, b) => sim.grid.edge[edgeBetween(a, b)] === 0);
+}
+
 /** Is no wall, fence or closed door on the straight line? Trees and furniture do not count. */
 export function noWall(sim: Sim, x0: number, y0: number, x1: number, y1: number, who: WhoId): boolean {
   return march(x0, y0, x1, y1, (a, b) => !edgeStops(sim, edgeBetween(a, b), who));
@@ -55,9 +60,16 @@ function march(
     if (nx === tx && ny === ty) continue;
     if (nx < 0 || ny < 0 || nx >= MAP || ny >= MAP) return false;
     const from = ty * MAP + tx;
-    // Around a corner both ways must be open, otherwise a blow would slip through where two walls meet.
-    if (nx !== tx && !pass(from, ty * MAP + nx)) return false;
-    if (ny !== ty && !pass(nx === tx ? from : ty * MAP + nx, ny * MAP + nx)) return false;
+    const to = ny * MAP + nx;
+    if (nx === tx || ny === ty) {
+      if (!pass(from, to)) return false;
+    } else {
+      // Round a corner the border that the line meets first counts, so that both ends see the same.
+      const ax = (Math.max(tx, nx) * TILE - x0) / dx;
+      const ay = (Math.max(ty, ny) * TILE - y0) / dy;
+      const via = ax < ay ? ty * MAP + nx : ny * MAP + tx;
+      if (!pass(from, via) || !pass(via, to)) return false;
+    }
     tx = nx;
     ty = ny;
   }

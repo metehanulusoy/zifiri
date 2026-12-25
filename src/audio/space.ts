@@ -8,22 +8,22 @@ export interface Ear {
   angle: number;
 }
 
-/** Result of the last `locate`, reused: read it at once. */
+/** Result of the last `locate` that brought no `out` of its own, reused: read it at once. */
 export const at = { u: 0, v: 0, d: 0 };
 
 /** The picture is flattened like this from top to bottom, see the view plane in docs/ARCHITECTURE.md. */
 const TILT = 0.72;
 
 /** Place on the screen as seen from its middle, u to the right and v downwards, and the true distance. */
-export function locate(ear: Ear, x: number, y: number): typeof at {
+export function locate(ear: Ear, x: number, y: number, out = at): typeof at {
   const dx = x - ear.x;
   const dy = y - ear.y;
   const c = Math.cos(ear.angle);
   const s = Math.sin(ear.angle);
-  at.u = dx * c - dy * s;
-  at.v = (dx * s + dy * c) * TILT;
-  at.d = Math.hypot(dx, dy);
-  return at;
+  out.u = dx * c - dy * s;
+  out.v = (dx * s + dy * c) * TILT;
+  out.d = Math.hypot(dx, dy);
+  return out;
 }
 
 /** Never all the way: one dead loudspeaker must not swallow a zombie. */
@@ -47,5 +47,6 @@ export type Side = 'left' | 'right' | 'up' | 'down';
 export const sideOf = (u: number, v: number): Side =>
   Math.abs(u) >= Math.abs(v) ? (u < 0 ? 'left' : 'right') : v < 0 ? 'up' : 'down';
 
-/** Closer than this a caption says that it is near. */
+/** Closer than this a caption says that it is near, and from here on, outside the picture, that it is far. */
 export const NEAR = 120;
+export const FAR = 300;

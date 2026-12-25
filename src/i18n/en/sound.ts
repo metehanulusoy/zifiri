@@ -63,7 +63,6 @@ export const sound = {
   'sub.thunderDry': 'Thunder without rain',
   'sub.rain': 'Pouring rain',
   'sub.wings': 'Birds take off',
-  'sub.dog': 'A dog barks far away',
   'sub.bark': 'A dog barks',
   'sub.jackals': 'Jackals howling',
   'sub.owl': 'Owl',
@@ -77,11 +76,7 @@ export const sound = {
   'sub.breath': 'Out of breath',
 
   // Where it comes from.
-  'sub.left': 'to the left',
-  'sub.right': 'to the right',
-  'sub.up': 'above',
-  'sub.down': 'below',
   'sub.near': 'very close',
   'sub.far': 'far away',
-  'sub.behind': 'behind a wall',
+  'sub.behind': 'right behind the wall',
 } as const;

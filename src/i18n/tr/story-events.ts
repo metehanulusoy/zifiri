@@ -80,8 +80,8 @@ export const events = {
 
   'event.safe': 'Kooperatifin kasası',
   'event.safe.d': 'Üç rakam ister. Her biri ayrı bir evdeki kâğıtta yazılı.',
-  'event.safe.known': 'Kâğıtlardan bildiğin: {d0} {d1} {d2}',
-  'event.safe.warn': 'Nöbet defterinden bir pusula düştü: Kooperatifin kasası duruyor, şifresini üç eve böldüler.',
+  'event.safe.known': 'Bulduğun rakamlar: {d0} {d1} {d2}',
+  'event.safe.warn': 'Defterden bir pusula düştü: Kooperatif kasasının şifresi üç ayrı evde.',
   'event.safe.no': 'Kol oynamadı. Şifre bu değil.',
   'event.safe.yes': 'Kasa açıldı.',
   'event.safe.o0': 'Kolu çevir',
@@ -97,7 +97,7 @@ export const events = {
   'event.dog': 'Sokak köpeği',
   'event.dog.d': 'Karnını doyurursan üsse gelir, gece yaklaşanı senden önce duyar.',
   'event.dog.warn': '{region} tarafından bir köpek sesi geliyor. Karnı aç gibi.',
-  'event.dog.joined': 'Köpek yemeği bitirdi, üssün yolunu tuttu. Artık kapıda o bekler.',
+  'event.dog.joined': 'Köpek yemeği bitirdi, üssün yolunu tuttu. Geleni artık senden önce o duyar.',
   'event.do.feed': 'Yiyecek ver',
   'event.do.feedNeed': 'Köpek aç, çantanda yiyecek yok',
 
@@ -108,6 +108,7 @@ export const events = {
 
   'event.do.tower': 'Kuleyi onar',
   'event.do.towerNeed': 'Kule için 20 metal, 8 parça gerek',
+  'event.goal.done': 'Defterde üstü çizildi: {goal}',
   'event.tower.done': 'Kule yayında. Telsizci üsteyse helikopter artık çağrılabilir.',
 
   'event.do.sample': 'Numuneyi al',

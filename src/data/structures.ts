@@ -35,7 +35,7 @@ export interface StructureDef {
   /** Seconds of hammering. */
   time: number;
   indoor: 'any' | 'only' | 'never';
-  /** One of them is enough for a house: after it stands the hands are free again. */
+  /** After one of them the hands are free again. Only what stands in rows is wanted once more. */
   single: boolean;
 }
 
@@ -48,7 +48,7 @@ const s = (place: 'edge' | 'tile', hp: number, cost: Cost, more: Partial<Structu
   solid: place === 'tile',
   time: 1.2,
   indoor: 'any',
-  single: false,
+  single: place === 'tile',
   ...more,
 });
 
@@ -56,21 +56,21 @@ export const STRUCTURES: Record<StructureKind, StructureDef> = {
   barricade: s('edge', 300, { wood: 6 }),
   reinforced: s('edge', 900, { wood: 8, metal: 6 }, { bench: 1, time: 2 }),
   steelWall: s('edge', 2400, { metal: 14, parts: 3 }, { bench: 2, time: 2.6 }),
-  gate: s('edge', 500, { wood: 8, metal: 2 }, { bench: 1, time: 1.8 }),
+  gate: s('edge', 500, { wood: 8, metal: 2 }, { bench: 1, time: 1.8, single: true }),
   electricFence: s('edge', 250, { metal: 8, parts: 4 }, { bench: 2, power: 3, time: 2 }),
-  barbed: s('tile', 200, { metal: 2 }, { solid: false, indoor: 'never' }),
-  spikes: s('tile', 8, { wood: 8 }, { solid: false, indoor: 'never', time: 2 }),
+  barbed: s('tile', 200, { metal: 2 }, { solid: false, indoor: 'never', single: false }),
+  spikes: s('tile', 8, { wood: 8 }, { solid: false, indoor: 'never', time: 2, single: false }),
   projector: s('tile', 150, { metal: 6, parts: 2 }, { bench: 1, power: 2, time: 1.8 }),
-  generator: s('tile', 300, { metal: 14, parts: 6 }, { bench: 2, power: -10, time: 3, single: true }),
+  generator: s('tile', 300, { metal: 14, parts: 6 }, { bench: 2, power: -10, time: 3 }),
   turret: s('tile', 250, { metal: 16, parts: 10 }, { bench: 2, power: 3, time: 3 }),
   rainCatcher: s('tile', 150, { wood: 8, cloth: 2 }, { bench: 1, indoor: 'never' }),
   garden: s('tile', 100, { wood: 10 }, { bench: 1, solid: false, indoor: 'never' }),
-  workbench: s('tile', 200, { wood: 12, metal: 6 }, { time: 2, single: true }),
-  infirmary: s('tile', 150, { wood: 10, cloth: 6 }, { bench: 1, indoor: 'only', time: 2, single: true }),
+  workbench: s('tile', 200, { wood: 12, metal: 6 }, { time: 2 }),
+  infirmary: s('tile', 150, { wood: 10, cloth: 6 }, { bench: 1, indoor: 'only', time: 2 }),
   bed: s('tile', 80, { wood: 6, cloth: 4 }, { indoor: 'only' }),
-  radio: s('tile', 100, { metal: 6, parts: 6 }, { bench: 2, power: 1, indoor: 'only', time: 2, single: true }),
-  campfire: s('tile', 60, { wood: 4 }, { solid: false, single: true }),
-  chest: s('tile', 150, { wood: 10, metal: 2 }, { single: true }),
+  radio: s('tile', 100, { metal: 6, parts: 6 }, { bench: 2, power: 1, indoor: 'only', time: 2 }),
+  campfire: s('tile', 60, { wood: 4 }, { solid: false }),
+  chest: s('tile', 150, { wood: 10, metal: 2 }),
   torchStand: s('tile', 40, { wood: 2, cloth: 1 }, { solid: false }),
 };
 
@@ -103,6 +103,9 @@ export const BUILD = {
   /** Fuel per second = (idle + perPower * load) / 90, so ten power burn what the brief asks for. */
   generatorIdle: 0.3,
   generatorPerPower: 0.07,
+  /** Share of its strength at which a generator that is being beaten stalls, and seconds between two warnings. */
+  stallsAt: 0.5,
+  beatenEvery: 40,
   power: 10,
   fuseTime: 5,
   streetCost: { metal: 4, parts: 2 } as Cost,

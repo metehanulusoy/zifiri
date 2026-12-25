@@ -1,4 +1,4 @@
-import { TICKS } from '../data/game.ts';
+import { DAY, TICKS } from '../data/game.ts';
 import { LOOT, SEARCH } from '../data/loot.ts';
 import type { ContainerKind } from '../data/loot-def.ts';
 import { NOISE, PLAYER } from '../data/player.ts';
@@ -17,7 +17,7 @@ import { ahead } from './reach.ts';
 import { From, makeNoise } from './noise.ts';
 import { say } from './say.ts';
 import type { Deed, Sim, System } from './sim.ts';
-import type { Box, Slots } from './state.ts';
+import type { Box, Focus, Slots } from './state.ts';
 import { Part } from './time.ts';
 
 const defs = PROPS as Record<string, PropDef | undefined>;
@@ -148,15 +148,18 @@ function nearestBody(sim: Sim, reach: number): number {
   return best;
 }
 
+/** The nearest pockets within `reach`. */
+function pockets(sim: Sim, reach: number): (Focus & { rank: number }) | null {
+  const i = nearestBody(sim, reach);
+  if (i < 0) return null;
+  const { x, y } = sim.s.bodies[i];
+  return { kind: 'body', id: i, x, y, label: 'do.search.body', arg: '@box.body', hold: LOOT.body.time, rank: 5 };
+}
+
 /** Pockets are searched in passing: what they hold goes straight into the bag. */
 const body: Deed = {
   kind: 'body',
-  find(sim) {
-    const i = nearestBody(sim, SEARCH.reach);
-    if (i < 0) return null;
-    const { x, y } = sim.s.bodies[i];
-    return { kind: 'body', id: i, x, y, label: 'do.search.body', arg: '@box.body', hold: LOOT.body.time, rank: 5 };
-  },
+  find: sim => pockets(sim, SEARCH.reach),
   during(sim) {
     const { player: p, bodies } = sim.s;
     // The interact key announces cupboards by itself, bodies are announced here.
@@ -165,10 +168,12 @@ const body: Deed = {
     return rustle(sim);
   },
   done(sim) {
-    // The list of bodies may have moved on meanwhile, so look again instead of trusting the number.
-    const i = nearestBody(sim, SEARCH.reach + 12);
-    if (i < 0) return;
-    const b = sim.s.bodies[i];
+    // The list of bodies may have moved on meanwhile, so look at the place instead of trusting the number.
+    const { player: p, bodies } = sim.s;
+    const b =
+      bodies.find(q => !q.searched && q.x === p.focus?.x && q.y === p.focus.y) ??
+      bodies[nearestBody(sim, SEARCH.next)];
+    if (!b) return;
     b.searched = true;
     const found = contents(sim, 'body');
     sim.bus.emit(Ev.SearchDone, b.x, b.y, found.length);
@@ -177,10 +182,23 @@ const body: Deed = {
   },
 };
 
-/** Endless mode: every few days half of the emptied places hold something again. */
+/** What hands that have searched one place go on with: the next of its kind, or else of the other. */
+export function nextPlace(sim: Sim, kind: string): Focus | null {
+  const { x, y } = sim.s.player;
+  const found = [pockets(sim, SEARCH.next), search.find(sim, x, y, SEARCH.reach)];
+  if (kind === 'search') found.reverse();
+  // A drawer without any work to it stands open already.
+  const f = found.find(q => q && q.hold > 0);
+  if (!f) return null;
+  const { rank: _rank, ...focus } = f;
+  return focus;
+}
+
+/** Endless mode, and the morning from which a story may go on: every few days half of the emptied places hold something. */
 function refill(sim: Sim): void {
   const { s, rng } = sim;
-  if (s.mode !== 'endless' || s.day < 2 || (s.day - 1) % SEARCH.refillDays !== 0) return;
+  const isEndless = s.mode === 'endless' || s.day > DAY.storyDays;
+  if (!isEndless || s.day < 2 || (s.day - 1) % SEARCH.refillDays !== 0) return;
   const open = s.player.box?.kind === 'prop' ? s.player.box.id : -1;
   for (const [prop, box] of s.boxes)
     if (prop !== open && box.day > 0 && rng.loot.chance(SEARCH.refillShare)) box.day = 0;

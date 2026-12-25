@@ -400,6 +400,7 @@ export class Booth {
       setPaused: (on: boolean) => void (app.paused = on),
       startPlacing: note('startPlacing'),
       toMenu: note('toMenu'),
+      goOn: note('goOn'),
       settingsChanged: () => (note('settingsChanged')(), this.ui.settingsChanged()),
     };
     const desk = this as Booth;

@@ -24,7 +24,8 @@ export function causeOf(s: GameState): number {
 function chain(told: Told): HTMLElement | null {
   const links: string[] = [];
   for (let k = 0; told['link' + k]; k++) {
-    links.push(t(`death.link.${told['link' + k]}`, { what: `@${told['what' + k]}`, n: told['n' + k] ?? 0 }));
+    const n = num(Number(told['n' + k] ?? 0), 1);
+    links.push(t(`death.link.${told['link' + k]}`, { what: `@${told['what' + k]}`, n }));
   }
   return links.length > 0 ? h('ol', 'leaf-chain', ...links.map(text => h('li', '', text))) : null;
 }

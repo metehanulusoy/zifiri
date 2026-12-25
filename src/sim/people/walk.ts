@@ -1,14 +1,15 @@
-import { datan2, turnTo } from '../../core/dmath.ts';
+import { datan2, dcos, dsin, turnTo } from '../../core/dmath.ts';
 import { PEOPLE } from '../../data/people.ts';
 import { PACE } from '../../data/who.ts';
 import { TILE } from '../../world/grid.ts';
 import { Ev } from '../bus.ts';
-import { contact, settle } from '../collide.ts';
+import { contact, isFree, settle } from '../collide.ts';
 import { Who } from '../gridmap.ts';
 import { openLine } from '../reach.ts';
 import type { Sim } from '../sim.ts';
 import type { Person } from '../state.ts';
 import { DT } from '../time.ts';
+import { isFoul } from './ground.ts';
 import type { Hearth, Mind } from './mind.ts';
 import { loseWay } from './mind.ts';
 import { plan, Step } from './way.ts';
@@ -29,6 +30,25 @@ export function paceOf(p: Person, hurry: boolean): number {
   return (hurry ? PACE.run : PEOPLE.walk) * (p.hurt ? PACE.limp : 1);
 }
 
+/** Pixels somebody looks ahead of his feet, and how far he turns aside for a puddle or a fire. */
+const AHEAD = 6;
+const ASIDE = [0, 0.7, -0.7, 1.45, -1.45];
+
+/**
+ * The way to go on when acid or fire lies ahead: round it if there is room, or NaN to wait until it is gone.
+ * With one of them at his heels, or the player far ahead, nobody waits.
+ */
+function round(sim: Sim, p: Person, m: Mind, angle: number): number {
+  if (isFoul(sim, p.x, p.y, PACE.radius)) return angle;
+  for (const turn of ASIDE) {
+    const x = p.x + dcos(angle + turn) * AHEAD;
+    const y = p.y + dsin(angle + turn) * AHEAD;
+    if (!isFoul(sim, x, y, PACE.radius) && (turn === 0 || isFree(sim, x, y, PACE.radius, Who.Friend)))
+      return angle + turn;
+  }
+  return m.foe >= 0 || p.state === 'follow' ? angle : NaN;
+}
+
 /** One step towards a point. Doors and sills are taken without looking at walls. */
 function advance(sim: Sim, p: Person, m: Mind, x: number, y: number, speed: number): void {
   const dx = x - p.x;
@@ -36,15 +56,19 @@ function advance(sim: Sim, p: Person, m: Mind, x: number, y: number, speed: numb
   const d = Math.sqrt(dx * dx + dy * dy);
   if (d < 0.01) return;
   const step = Math.min(d, speed * DT);
-  const nx = p.x + (dx / d) * step;
-  const ny = p.y + (dy / d) * step;
-  face(p, datan2(dy, dx));
   if (m.through) {
-    p.x = nx;
-    p.y = ny;
+    face(p, datan2(dy, dx));
+    p.x += (dx / d) * step;
+    p.y += (dy / d) * step;
     return;
   }
-  settle(sim, nx, ny, PACE.radius, Who.Friend);
+  const angle = round(sim, p, m, datan2(dy, dx));
+  if (Number.isNaN(angle)) {
+    m.stuck = 0;
+    return;
+  }
+  face(p, angle);
+  settle(sim, p.x + dcos(angle) * step, p.y + dsin(angle) * step, PACE.radius, Who.Friend);
   const got = Math.abs(contact.x - p.x) + Math.abs(contact.y - p.y);
   p.x = contact.x;
   p.y = contact.y;
@@ -131,6 +155,11 @@ export function walkTo(
     m.wary = false;
     return true;
   }
+  // His place is burning, or acid lies on it: he comes back when it is over.
+  if (!m.through && m.foe < 0 && d2 < (TILE * 4) ** 2 && isFoul(sim, x, y, PACE.radius)) {
+    m.stuck = 0;
+    return false;
+  }
   const { tick } = sim.s;
   const moved = (x - m.gx) ** 2 + (y - m.gy) ** 2 > (TILE * 1.5) ** 2;
   if (moved) m.wary = false;
@@ -175,6 +204,13 @@ export function walkTo(
     m.look = tick + 30;
   }
   return false;
+}
+
+/** Nobody stops in a door or on a sill: he finishes that step, whatever else has come up in the meantime. */
+export function passThrough(sim: Sim, h: Hearth, p: Person, m: Mind): boolean {
+  if (!m.through || m.n === 0) return false;
+  walkTo(sim, h, p, m, m.gx, m.gy, paceOf(p, true));
+  return true;
 }
 
 /** Whether the last walks led nowhere, so that another goal is better. */

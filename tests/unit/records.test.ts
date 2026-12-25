@@ -28,6 +28,15 @@ it('adds up what games in two tabs have achieved', () => {
   }
 });
 
+it('holds no nights of a town that was set to be quiet', () => {
+  const sim = game();
+  sim.s.day = 30;
+  sim.s.custom.count = 0.2;
+  const records = new Records();
+  records.frame(sim);
+  expect(records.nights).toBe(0);
+});
+
 it('knows its own achievements for as long as the page lives when nothing can be kept', () => {
   const records = new Records();
   disk.full = true;

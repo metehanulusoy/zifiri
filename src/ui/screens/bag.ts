@@ -1,7 +1,7 @@
 import { BAG } from '../../data/items.ts';
 import { LIGHTS } from '../../data/player.ts';
 import { hasText, t, upper } from '../../i18n/index.ts';
-import { isHeavy, load } from '../../sim/bag.ts';
+import { isHeavy } from '../../sim/bag.ts';
 import { boxSlots } from '../../sim/economy/slots.ts';
 import type { Command } from '../../sim/input.ts';
 import { containerOf } from '../../sim/loot.ts';
@@ -32,6 +32,9 @@ function boxTitle(sim: Sim): string {
   return kind && hasText('box.' + kind) ? t('box.' + kind) : t('ui.box');
 }
 
+/** Within this time and this near, CSS pixels, a second tap still belongs to the first one. */
+const TWICE = { ms: 320, near: 24 } as const;
+
 /** The bag, and beside it either the work bench or whatever stands open. The world goes on meanwhile. */
 export const makeBag: MakeScreen = (ui): Screen => {
   const { sim } = ui.app;
@@ -49,18 +52,23 @@ export const makeBag: MakeScreen = (ui): Screen => {
   let side: Side = hadBox ? 'box' : 'craft';
   let boxSign = '';
   let cardSign = '';
+  let cardUp = 0;
+  let tap = { x: 0, y: 0, at: -TWICE.ms, twice: false };
 
   const slotsOf = (at: SlotRef): Slots | null => (at.place === 'bag' ? p.slots : boxSlots(s));
   const stackAt = (at: SlotRef | null) => (at ? (slotsOf(at)?.[at.i] ?? null) : null);
 
   const host: SlotHost = {
     pick(at) {
-      if (moving && chosen) {
+      // Whoever has chosen something and touches a free place on the belt has said where it is to go.
+      const belt = at.place === 'bag' && at.i < BAG.hot && !stackAt(at);
+      if (chosen && (moving || belt)) {
         const from = chosen;
         moving = false;
         if (at.place !== from.place || at.i !== from.i) {
           host.move(from, at);
-          return;
+          // It lies where it was wanted, so its label is done with.
+          chosen = null;
         }
       } else {
         const again = chosen?.place === at.place && chosen.i === at.i;
@@ -89,7 +97,13 @@ export const makeBag: MakeScreen = (ui): Screen => {
   // The satchel.
   const kind = p.bag === 'bag28' || p.bag === 'bag36' ? p.bag : 'plain';
   const count = h('span', 'bag-count');
-  const heavy = h('span', 'bag-heavy');
+  // The sign fits into the head at every size, the words have a line of their own under the slots.
+  const heavy = h(
+    'span',
+    { class: 'bag-heavy', at: { role: 'img', 'aria-label': t('ui.bag.heavy') } },
+    sign('warn'),
+  );
+  const slow = h('p', { class: 'bag-slow', at: { 'aria-hidden': 'true' } }, t('ui.bag.heavy'));
   const hotKeys = (['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'] as const).map(a => ui.input.labelOf(a));
   const main = new SlotGrid('bag', BAG.hot, t('ui.bag'), host);
   const hot = new SlotGrid('bag', 0, t('ui.bag.hot'), host, hotKeys);
@@ -100,7 +114,7 @@ export const makeBag: MakeScreen = (ui): Screen => {
       'div',
       { class: 'satchel on-dark', data: { tab: 'bag' } },
       h('header', 'bag-head', caps('ui.bag'), count, heavy, h('span', 'grow'), sortButton('bag')),
-      h('div', { class: 'bag-main scroll', data: { scroll: '' } }, main.el, worn),
+      h('div', { class: 'bag-main scroll', data: { scroll: '' } }, main.el, slow, worn),
       hot.el,
     ),
     'satchel ' + kind,
@@ -149,6 +163,9 @@ export const makeBag: MakeScreen = (ui): Screen => {
     tag,
     px,
   );
+
+  // It may come up right under the finger: the second half of a double tap is not meant for its buttons.
+  card.addEventListener('click', e => tap.twice && e.stopPropagation(), true);
 
   const busy = busyLine(ui, sim);
   const tabs = h('div', { class: 'tabs row', at: { role: 'tablist' } });
@@ -223,6 +240,15 @@ export const makeBag: MakeScreen = (ui): Screen => {
     );
   };
 
+  /** How far the label may hang down where it lies over the slots: to the chosen one, or what its buttons need. */
+  const hang = (slot: HTMLElement | null): void => {
+    const acts = cardBody.querySelector<HTMLElement>('.card-acts');
+    if (!slot || !acts) return;
+    const free = slot.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    card.style.setProperty('--free', `${free}px`);
+    card.style.setProperty('--least', `${acts.offsetTop + acts.offsetHeight + 39 * px()}px`);
+  };
+
   let wornSign = '';
   let names = (): void => {};
   const update = (): void => {
@@ -248,9 +274,7 @@ export const makeBag: MakeScreen = (ui): Screen => {
     for (let i = BAG.hot; i < p.slots.length; i++) if (p.slots[i]) used++;
     setText(count, `${used}/${size}`);
     const weighs = isHeavy(s);
-    if (heavy.hidden === weighs) heavy.hidden = !weighs;
-    if (weighs && heavy.childNodes.length === 0)
-      fill(heavy, sign('warn'), ' ', t('ui.bag.heavy', { n: percent(load(s)) }));
+    if (heavy.hidden === weighs) heavy.hidden = slow.hidden = !weighs;
 
     const { owned, on, dim, charge } = p.light;
     const wear = [p.gear, p.bag, owned, on && dim, Math.ceil((charge / LIGHTS.flashlight.life) * 40)].join();
@@ -276,7 +300,9 @@ export const makeBag: MakeScreen = (ui): Screen => {
 
     const stack = stackAt(chosen);
     el.classList.toggle('has-card', stack !== null);
+    if (card.hidden && stack) cardUp = performance.now();
     card.hidden = stack === null;
+    card.classList.toggle('moving', moving);
     if (stack && chosen) {
       const now = [
         chosen.place,
@@ -306,6 +332,7 @@ export const makeBag: MakeScreen = (ui): Screen => {
             },
           }),
         );
+        hang(el.querySelector<HTMLElement>(`[data-key="${home}"]`));
       }
     }
   };
@@ -315,7 +342,26 @@ export const makeBag: MakeScreen = (ui): Screen => {
     h('p', { class: 'bag-help', at: { 'aria-hidden': 'true' } }, t('ui.bag.help')),
     busy.el,
   );
+  const putAway = (): boolean => {
+    if (!moving && !chosen) return false;
+    moving = false;
+    chosen = null;
+    cardSign = '';
+    update();
+    return true;
+  };
+
   names = dragSlots(el, host);
+  // On a small screen the label lies over slots: a touch on anything that is no button puts it away.
+  el.addEventListener('click', e => (e.target as HTMLElement).closest('button') === null && putAway());
+  el.addEventListener(
+    'pointerdown',
+    ({ clientX: x, clientY: y, timeStamp: at }) => {
+      const soon = at - tap.at < TWICE.ms && cardUp > tap.at;
+      tap = { x, y, at, twice: soon && Math.hypot(x - tap.x, y - tap.y) < TWICE.near };
+    },
+    true,
+  );
   drawTabs();
   update();
   // Out of a cupboard one wants everything, from a chest something: that is where the focus starts.
@@ -327,16 +373,7 @@ export const makeBag: MakeScreen = (ui): Screen => {
   return {
     el,
     live: update,
-    back() {
-      if (moving || chosen) {
-        moving = false;
-        chosen = null;
-        cardSign = '';
-        update();
-        return true;
-      }
-      return false;
-    },
+    back: putAway,
     key(e) {
       // A number puts the thing under the focus into that quick slot.
       const at =

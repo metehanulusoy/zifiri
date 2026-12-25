@@ -16,7 +16,7 @@ export const outdoors: Record<keyof typeof reference, string> = {
   'say.truckNeeds3': 'The truck still needs: {a}, {b}, {c}.',
   'say.tyreOn': 'The tyre is on and the nuts are tight.',
   'say.batteryIn': 'The battery is in, and the clamps hold.',
-  'say.welded': 'The truck is in {n}% shape.',
+  'say.welded': 'The body of the truck is {n}% sound.',
   'say.truckReady': 'The truck is ready. Go on, turn the key.',
   'say.truckRuns': 'It coughs, shudders and catches. The truck is yours now.',
   'say.truckFlat': 'The battery is too weak to start it. With the lights off it will recover.',
@@ -24,10 +24,11 @@ export const outdoors: Record<keyof typeof reference, string> = {
   'say.truckEmpty': 'The tank is dry, and the truck goes quiet.',
   'say.truckDim': 'The headlights are growing dim. The battery is running down.',
   'say.truckDark': 'The headlights have drained the battery.',
-  'say.truckDied': 'Smoke pours from under the hood. It is not going anywhere without repairs.',
+  'say.truckDied': 'Smoke pours from under the bonnet. It is not going anywhere without repairs.',
   'say.truckBroken': 'The engine is still smoking. Bring metal and patch it up.',
   'say.armsFull': 'You cannot ride with somebody on your back.',
   'say.noRoom': 'No room to open a door. Move it a little.',
+  'say.ownWall': 'Your own wall is in the way. Take it down or build a gate.',
   'say.fell': 'Off you go, over the handlebars. Sore knees, nothing broken.',
 
   // Wood, tea, water and fish.

@@ -4,16 +4,17 @@ import { showPerson } from '../sim/people.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Vehicle } from '../sim/state.ts';
 import { MAP, TILE } from '../world/grid.ts';
+import { Behind, Shade, through } from './actors/behind.ts';
 import { Cast } from './actors/cast.ts';
 import { Dead } from './actors/dead.ts';
 import { Folk } from './actors/folk.ts';
 import { Guests } from './actors/guests.ts';
 import { Horde } from './actors/horde.ts';
 import { Library } from './actors/library.ts';
-import { Things } from './actors/things.ts';
+import { handy, placeOf, Things } from './actors/things.ts';
 import type { Sprite } from './bake.ts';
 import { Camera, TURNS } from './camera.ts';
-import { FLAG, rimmed } from './color.ts';
+import { ALIVE, FLAG, rimmed } from './color.ts';
 import { BAYER, Compositor } from './composite.ts';
 import type { Surface } from './font.ts';
 import { Frame, type Hero } from './frame.ts';
@@ -27,7 +28,6 @@ import { Effects } from './fx/react.ts';
 import { Vignette, Weather } from './fx/weather.ts';
 import { drawPlan, type Plan } from './ghost.ts';
 import type { Box } from './hud/edges.ts';
-import { blend, INK, paint } from './hud/ink.ts';
 import { LightMap } from './lightmap.ts';
 import { Lights } from './lights.ts';
 import { pools } from './pools.ts';
@@ -52,6 +52,8 @@ export interface StageView {
   text: number;
   /** The picture behind the main menu: no signs, and the camera goes its own way. */
   menu: { x: number; y: number } | null;
+  /** The display is so low that the words of the title stand in two columns. */
+  low?: boolean;
   /** Shown when a stick aims instead of a mouse. */
   aim: AimDots | null;
   /** Parts of the picture that words cover. */
@@ -103,6 +105,7 @@ export class Stage {
   private readonly things: Things;
   private readonly guests: Guests;
   private readonly cast: Cast;
+  readonly behind = new Behind();
   private readonly life: Life;
   private readonly weather = new Weather();
   private readonly vignette = new Vignette();
@@ -231,7 +234,7 @@ export class Stage {
     const y = own.py + (own.y - own.py) * alpha;
     // First the side, then the corner of the picture: the other way round one frame looks past the player.
     this.approach(dt);
-    if (v.menu) cam.beside(v.menu.x, v.menu.y, dt);
+    if (v.menu) cam.beside(v.menu.x, v.menu.y, dt, v.low);
     else cam.follow(x, y, v.leadX, v.leadY, dt, calm);
 
     const { flares } = this.lights;
@@ -258,12 +261,14 @@ export class Stage {
     this.roofs(v, x, y, dt);
 
     cast.begin();
+    this.behind.begin();
     this.collect(v, alpha, dt, car);
     cast.draw(frame, cam);
     flames(frame, cam, sim, this.time, calm);
     this.parts.draw(frame, cam);
     this.life.lamps(sim, frame, cam);
     this.scenery.drawUpper(frame, cam.u0, cam.v0, this.fade, BAYER);
+    this.behind.draw(frame, cam);
 
     const mood = this.sky.update(s, dt, v.fire, this.lights.lightning(s), NIGHT_LIFT[cfg.nightLight]);
     this.unlit += dt;
@@ -285,8 +290,14 @@ export class Stage {
     else {
       const { body } = this.hero;
       // The figure is laid over the picture afterwards, and over any words that stand under it.
-      let taken = body ? [...(v.taken ?? []), body] : (v.taken ?? []);
-      if (v.plan) taken = [...taken, drawPlan(out, cam, this.lib, sim.world, v.plan, v.text, taken)];
+      const taken = [...(v.taken ?? []), ...this.behind.bodies];
+      if (body) taken.push(body);
+      if (v.plan) {
+        const at = placeOf(v.plan);
+        const [gx, gy] = [cam.sx(at.x, at.y), cam.sy(at.x, at.y)];
+        taken.push([gx - 11, gy - 30, gx + 11, gy + 9]);
+        taken.push(drawPlan(out, cam, this.lib, sim.world, v.plan, v.text, taken));
+      }
       this.signs.draw(sim, cam, frame, this.fx, out, {
         key: v.key,
         scale: v.text,
@@ -294,7 +305,9 @@ export class Stage {
         aim: v.aim,
         taken,
         body,
-        covered: v.covered === true,
+        covered: v.covered === true || (v.plan !== null && (v.key === '' || sim.s.player.focus?.kind !== 'door')),
+        calm,
+        dt,
       });
     }
     closeIn(out, this.vignette, s);
@@ -314,14 +327,15 @@ export class Stage {
   }
 
   private collect(v: StageView, alpha: number, dt: number, car: Vehicle | null): void {
-    const { cast, cam, sim, things, folk, horde, time } = this;
+    const { cast, behind, cam, sim, things, folk, horde, time } = this;
     const { s } = sim;
     const view = cam.angle;
     const at = (a: number, b: number): number => a + (b - a) * alpha;
+    const near = (x: number, y: number): Behind | null => (!v.menu && handy(sim, x, y) ? behind : null);
     for (const st of s.structures) {
       if (!st) continue;
-      if (cam.sees(st.x * 16 + 8, st.y * 16 + 8))
-        things.structure(cast, sim.world, st, view, this.fx.shakes.get(st.id) ?? 0);
+      const [x, y] = [st.x * TILE + 8, st.y * TILE + 8];
+      if (cam.sees(x, y)) things.structure(cast, sim.world, st, view, this.fx.shakes.get(st.id) ?? 0, near(x, y));
     }
     for (const c of s.vehicles) {
       if (c === car && !v.menu) continue;
@@ -329,14 +343,17 @@ export class Stage {
     }
     horde.flashes = v.settings.flash ? 5 : 0;
     horde.bodies(sim, cast, cam, this.inside);
-    horde.draw(sim, cast, cam, alpha, time, dt, this.inside);
+    horde.draw(sim, cast, cam, alpha, time, dt, this.inside, v.menu ? null : behind);
     for (const o of s.people) {
       const w = showPerson(sim, o, alpha);
       if (w.hidden || !cam.sees(w.x, w.y)) continue;
       const q = folk.person(o, w, view, time, dt);
-      cast.add(q.sprite, q.pal, w.x, w.y, q.lift + w.lift);
+      cast.add(q.sprite, q.pal, w.x, w.y, q.lift + w.lift, ALIVE);
+      // Whoever is one of us is known. Those who still wait to be found give themselves away in other ways.
+      if (!v.menu && (o.state === 'base' || o.state === 'follow'))
+        behind.add(q.sprite, q.pal, w.x, w.y, q.lift + w.lift, Shade.Friend);
     }
-    for (const d of s.drops) if (cam.sees(d.x, d.y)) things.drop(cast, d, view);
+    for (const d of s.drops) if (cam.sees(d.x, d.y)) things.drop(cast, d, view, near(d.x, d.y));
     for (const q of s.shots) if (cam.sees(q.x, q.y)) things.shot(cast, q, at(q.px, q.x), at(q.py, q.y), view, time);
     things.patches(cast, s, view, time);
     this.life.hang(cast, cam, time, v.calm);
@@ -409,7 +426,7 @@ export class Stage {
       const row = (y0 + j) * out.w + x0;
       for (let i = 0; i < w; i++, o++) hero.px[o] = tmp[row + i] !== out.px[row + i] ? tmp[row + i] : 0;
     }
-    this.through(sprite, hx, hy, lift, x0, y0);
+    through(frame, hero, out, sprite, hx - x0, hy - lift - y0, x0, y0, lift);
     for (let j = 0; j < h; j++) {
       const row = origin + (y0 + j) * stride + x0;
       C.set(this.saveC.subarray(j * w, j * w + w), row);
@@ -421,29 +438,8 @@ export class Stage {
     hero.body = car ? null : [left, top, left + sprite.w, top + sprite.h];
     hero.shown = true;
   }
-
-  /** Behind a wall or a tree the player stays visible as a faint shape. */
-  private through(sprite: Sprite, hx: number, hy: number, lift: number, x0: number, y0: number): void {
-    const { hero, frame, out } = this;
-    const { C, Z, stride, origin } = frame;
-    for (let j = 0; j < sprite.h; j++)
-      for (let i = sprite.from[j]; i < sprite.to[j]; i++) {
-        const c = sprite.idx[j * sprite.w + i];
-        if (c === 0) continue;
-        const x = hx + sprite.ox + i;
-        const y = hy + sprite.oy - lift + j;
-        if (x < x0 || y < y0 || x >= x0 + hero.w || y >= y0 + hero.h) continue;
-        const o = origin + y * stride + x;
-        if (sprite.z[j * sprite.w + i] + lift >= Z[o]) continue;
-        // Behind a body only his outline shows, or the crowd in front would turn into a net.
-        const body = (C[o] >>> 24) & FLAG.SHADE && !((C[o] >>> 24) & FLAG.GROUND);
-        if (c !== 1 && (body || ((x + y) & 1) === 1)) continue;
-        hero.px[(y - y0) * hero.w + x - x0] = blend(out.px[y * out.w + x], c === 1 ? GHOST : INK.gold, 96);
-      }
-  }
 }
 
-const GHOST = paint(0xf4ead0);
 /** How much the four steps of the setting brighten the night. */
 const NIGHT_LIFT = [0, 0.12, 0.25, 0.4] as const;
 

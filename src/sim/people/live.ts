@@ -2,14 +2,14 @@ import { PACE, WATCH } from '../../data/who.ts';
 import type { Sim } from '../sim.ts';
 import type { Person } from '../state.ts';
 import { isNight } from '../time.ts';
-import { flee, hitOut, leaveAcid } from './danger.ts';
+import { flee, hitOut, stepOut } from './danger.ts';
 import { errand, leave, outside } from './errand.ts';
 import { aimAndFire, guard, isWatch } from './guard.ts';
 import { backRoom, idle, isAstray, rest, spotAt } from './home.ts';
 import { craft, repair } from './labour.ts';
 import type { Hearth, Mind } from './mind.ts';
 import { Bite, isAtHome, isFit, LEAVING } from './roster.ts';
-import { paceOf, putAt, walkTo } from './walk.ts';
+import { paceOf, passThrough, putAt, walkTo } from './walk.ts';
 
 /** The base has moved and somebody was left behind: he comes after it with his bundle. */
 function comeAfter(sim: Sim, h: Hearth, p: Person, m: Mind): void {
@@ -32,6 +32,7 @@ export function live(sim: Sim, h: Hearth, p: Person, m: Mind): void {
   const watch = fit && p.job === 'guard';
   m.asleep = false;
   hitOut(sim, p, m);
+  if (passThrough(sim, h, p, m)) return;
   // Once they are in the house, those on guard fight by day as well.
   const armed = watch && (isWatch(s) || h.raid.length > 0);
   if (!armed) m.post = -1;
@@ -44,7 +45,7 @@ export function live(sim: Sim, h: Hearth, p: Person, m: Mind): void {
     flee(sim, h, p, m, paceOf(p, true), WATCH.keep, 0);
     m.doing = 'guard';
   } else if (flee(sim, h, p, m, paceOf(p, true), h.raid.length > 0 ? PACE.safe : PACE.flee)) return;
-  else if (leaveAcid(sim, p, m)) return;
+  else if (stepOut(sim, p, m)) return;
   else if (fit && p.job === 'repair' && repair(sim, h, p, m)) return;
   else if (fit && p.job === 'craft' && craft(sim, h, p, m)) return;
   else if (isNight(s) || p.hurt) rest(sim, h, p, m, paceOf(p, false));

@@ -28,6 +28,9 @@ export function readRecords(text: string | null): Kept {
   return out;
 }
 
+/** The record belongs to the town as it is, not to one that somebody has set to be quiet. */
+const isPlain = (s: GameState): boolean => Object.values(s.custom).every(k => k === 1);
+
 /** The achievements of both and the better game. */
 function together(a: Kept, b: Kept): Kept {
   const { nights, kills } = b.nights > a.nights ? b : a;
@@ -73,7 +76,7 @@ export class Records {
 
   private take(s: GameState): void {
     const { now } = this;
-    const nights = s.mode === 'endless' ? nightsHeld(s) : 0;
+    const nights = s.mode === 'endless' && isPlain(s) ? nightsHeld(s) : 0;
     const kills = Math.floor(s.player.stats.kills ?? 0);
     const next = together(now, { nights, kills, done: s.achievements as AchievementId[] });
     if (next.nights === now.nights && next.done.length === now.done.length) return;

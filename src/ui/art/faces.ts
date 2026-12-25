@@ -1,41 +1,15 @@
-import type { Role } from '../../data/people.ts';
 import { WHO, type WhoLook } from '../../data/who.ts';
+import { SURVIVORS } from '../../render/models/looks.ts';
 import { ink, type Paint } from './paint.ts';
 import type { Painter } from './panel.ts';
 
 export const FACE_W = 28;
 export const FACE_H = 32;
 
-/** The six survivors with a name, in the clothes their models wear in the game. */
-const KNOWN: Partial<Record<Role, WhoLook>> = {
-  cook: { skin: 'skin1', hair: 'soot', hairStyle: 'bun', shirt: 'brick', apron: 'bone', pants: 'navy' },
-  farmer: {
-    skin: 'skin2',
-    hair: 'ash',
-    hairStyle: 'cap',
-    hat: 'olive',
-    shirt: 'moss',
-    pants: 'bark',
-    beard: 'ash',
-  },
-  mechanic: { skin: 'skin2', hair: 'hair1', hairStyle: 'short', shirt: 'blue', pants: 'navy' },
-  doctor: { skin: 'skin1', hair: 'hair2', hairStyle: 'long', shirt: 'snow', pants: 'jean', coat: true },
-  marksman: { skin: 'skin3', hair: 'hair1', hairStyle: 'beanie', hat: 'olive', shirt: 'signblue', pants: 'soot' },
-  radio: { skin: 'skin1', hair: 'tile', hairStyle: 'messy', shirt: 'mustard', pants: 'jean' },
-};
+export const TRADER_LOOK: WhoLook = SURVIVORS.trader;
 
-const FALLBACK: WhoLook = { skin: 'skin1', hair: 'hair2', hairStyle: 'long', shirt: 'rose', pants: 'navy' };
-export const TRADER_LOOK: WhoLook = {
-  skin: 'skin2',
-  hair: 'hair1',
-  hairStyle: 'cap',
-  hat: 'bark',
-  shirt: 'plum',
-  pants: 'umber',
-  beard: 'hair1',
-};
-
-export const lookOf = (who: number): WhoLook => WHO[who]?.look ?? KNOWN[WHO[who]?.role] ?? FALLBACK;
+/** What somebody wears in the picture and in the world: one and the same. */
+export const lookOf = (who: number): WhoLook => WHO[who]?.look ?? SURVIVORS[WHO[who]?.role ?? 'stranger'];
 
 /** Passport photograph: head and shoulders from the front, light from the upper left. */
 export function face(look: WhoLook, seed: number): Painter {

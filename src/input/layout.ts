@@ -195,10 +195,6 @@ function lying(shape: Shape, unit: number, small: number, leftHanded: boolean, s
   const taken = [figure(shape, 0), slots, side(display.gauges), ...rounds];
   const fixed = CORNER.filter(id => id !== 'camera');
   for (const id of fixed) taken.push(side(spots[id]));
-  // The camera is turned in quiet moments, by the thumb that walks.
-  const near = onBow(move, radius, 80, spots.camera.w, shape, taken);
-  const rows = reach(shape, spots, near ? fixed : CORNER);
-  spots.camera = near ?? side(spots.camera);
   const high = even(SIZE.context * scale, unit);
   const { grows, ...words } = plate(
     slots,
@@ -210,7 +206,7 @@ function lying(shape: Shape, unit: number, small: number, leftHanded: boolean, s
     high,
   );
   spots.context = words;
-  taken.push(spots.camera, words);
+  taken.push(words);
   // Angles in degrees, 0 to the outer side, 90 straight up. Whoever comes first gets the better place.
   for (const [id, angle] of [
     ['roll', 122],
@@ -227,6 +223,11 @@ function lying(shape: Shape, unit: number, small: number, leftHanded: boolean, s
     };
     taken.push(spots[id]);
   }
+  // The camera is turned on the way, by the thumb that does not walk. Where that one has no room left, by the other.
+  const s = spots.camera.w;
+  const near = onBow(aim, radius, 60, s, shape, taken, 75, 70) ?? onBow(move, radius, 80, s, shape, taken);
+  const rows = reach(shape, spots, near ? fixed : CORNER);
+  spots.camera = near ?? side(spots.camera);
   const base = { shape, portrait: false, unit, small, radius, move, aim, band: 0 };
   return { ...base, spots, words, grows, slots, corner: rows };
 }
@@ -265,7 +266,7 @@ function plate(
   return { ...above, x: to - w, w, grows: -1 };
 }
 
-/** The free place nearest to the one a thumb would like best. */
+/** The free place nearest to the one a thumb would like best, at most `most` pixels and `bend` degrees from there. */
 function onBow(
   c: { x: number; y: number },
   radius: number,
@@ -273,22 +274,25 @@ function onBow(
   s: number,
   shape: Shape,
   taken: readonly Rect[],
+  most = 170,
+  bend = 110,
 ): Rect | null {
-  const { w, inset } = shape;
+  const { w, h, inset } = shape;
   const start = radius + GAP + s / 2;
   // The outer part of a waiting stick may be covered: a thumb that is already on it feels no buttons.
   const near = -radius * (1 - STICK.quiet);
   let best: Rect | null = null;
   let least = Infinity;
-  for (let far = near; far <= 170; far += 4)
-    for (let turn = 0; turn <= 110; turn += 2)
+  for (let far = near; far <= most; far += 4)
+    for (let turn = 0; turn <= bend; turn += 2)
       for (const side of [1, -1]) {
         const cost = Math.abs(far) + turn * 1.6;
         if (cost >= least) continue;
         const a = ((wish + turn * side) * Math.PI) / 180;
         const x = Math.round(c.x + Math.cos(a) * (start + far) - s / 2);
         const y = Math.round(c.y - Math.sin(a) * (start + far) - s / 2);
-        if (x < inset.left + EDGE || x + s > w - inset.right - EDGE || y < inset.top + EDGE) continue;
+        if (x < inset.left + EDGE || x + s > w - inset.right - EDGE) continue;
+        if (y < inset.top + EDGE || y + s > h - inset.bottom) continue;
         const r = { x, y, w: s, h: s };
         if (apart(c, r) < radius * STICK.quiet + 2 || taken.some(q => touches(q, r, GAP))) continue;
         best = r;

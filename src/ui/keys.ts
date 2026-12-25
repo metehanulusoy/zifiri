@@ -1,4 +1,5 @@
 import { ACTIONS, type ActionId } from '../app/settings.ts';
+import { t } from '../i18n/index.ts';
 import { codeLabel, padLabel } from '../input/labels.ts';
 
 /** Keys whose job the browser or the page itself claims. */
@@ -37,8 +38,12 @@ export function conflicts(keys: Readonly<Record<string, readonly (string | numbe
   return by;
 }
 
-/** What stands on a key; the same words as in the hints of the running game. */
-export const keyName = codeLabel;
+/** What stands on a key of the table. Two keys can carry the same word there, so the side is told as well. */
+export function keyName(code: string): string {
+  const name = codeLabel(code);
+  const side = /^(?:Shift|Control|Alt)(Left|Right)$/.exec(code)?.[1];
+  return side ? t(side === 'Left' ? 'ui.key.onLeft' : 'ui.key.onRight', { key: name }) : name;
+}
 
 /** What stands on a button of the pad that is plugged in. Its makers do not agree on the letters. */
 export function padName(button: number): string {

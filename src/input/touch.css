@@ -49,6 +49,10 @@
 .ztouch.on button {
   pointer-events: auto;
 }
+/* Somebody stands under it. */
+.ztouch .thin {
+  opacity: 0.3;
+}
 /* The page has its own rules for every canvas on the stage, and they would win. */
 .ztouch [hidden] {
   display: none !important;

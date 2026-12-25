@@ -158,12 +158,36 @@
     display: none;
   }
 }
+/* Upright the thumbs are at the lower edge: there stand the way out, the wheel and the button, and the words above. */
 @media (max-aspect-ratio: 1/1) and (max-width: 760px) {
   .plan {
-    grid-template: 'head' auto 'wheel' auto 'side' minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: 'side' minmax(0, 1fr) 'wheel' auto 'head' auto / minmax(0, 1fr);
     gap: var(--2);
     width: 100%;
-    padding: var(--8) var(--8) var(--10);
+    padding: var(--10) var(--8) var(--8);
+  }
+  /* Reversed it begins at its lower end, so the button is in sight and the rest is found by pulling down. */
+  .plan-side {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .zui:not(.by-keys) .plan-side.more:not(:focus-visible),
+  .zui.by-keys .plan-side.more:not(:focus) {
+    mask:
+      linear-gradient(#000 0 0) 0 100% / 100% calc(100% - 12 * var(--px)) no-repeat,
+      var(--fade-up) 0 0 / calc(4 * var(--px)) calc(12 * var(--px)) repeat-x;
+  }
+  .zui[data-size] .plan-text > p:not(.plan-group) {
+    order: 0;
+  }
+  .plan-pay,
+  .plan-go {
+    order: 1;
+  }
+  .plan-near {
+    padding: 0 0 var(--6);
+    border-top: 0;
+    border-bottom: var(--1) dashed var(--sky);
   }
   .wheel {
     justify-self: center;
@@ -181,7 +205,13 @@
     gap: var(--2);
   }
 }
-@media (max-height: 480px) {
+/* The narrowest phones are a little narrower than the wheel. */
+@media (max-aspect-ratio: 1/1) and (max-width: 350px) {
+  .wheel {
+    zoom: 0.86;
+  }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   .plan {
     grid-template: 'wheel head' auto 'wheel side' minmax(0, 1fr) / auto minmax(0, calc(200 * var(--px)));
     gap: var(--2) var(--10);
@@ -191,7 +221,7 @@
     gap: var(--2);
   }
 }
-@media (max-height: 480px) and (max-width: 760px) {
+@media (max-height: 480px) and (max-width: 760px) and (min-aspect-ratio: 1/1) {
   .plan-text {
     overflow-wrap: anywhere;
   }

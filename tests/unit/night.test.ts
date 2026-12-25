@@ -26,7 +26,7 @@ describe('night plan', () => {
     for (const [day, n, ways] of [
       [1, 5, 2],
       [3, 7, 5],
-      [8, 5, 2],
+      [7, 5, 2],
       [10, 7, 5],
     ] as const) {
       const sim = dusk(day);

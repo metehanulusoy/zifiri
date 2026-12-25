@@ -48,6 +48,8 @@ const counted = new Uint8Array(HEAT.cells * HEAT.cells);
 function hear(sim: Sim, x: number, y: number, r: number, from: number): void {
   const { zombies: z } = sim.s;
   const lure = from === From.Lure;
+  // Where one can get to on foot: they stop at the shore, see fields.ts.
+  const at = sim.flow.base.nearest(x, y);
   for (let i = 0; i < z.n; i++) {
     // A wave that waits for its time lets the others shoot; only an alarm clock is too much.
     if (z.alive[i] === 0 || ((z.flags[i] & ZFlag.Gathering) !== 0 && !lure)) continue;
@@ -68,8 +70,8 @@ function hear(sim: Sim, x: number, y: number, r: number, from: number): void {
     z.state[i] = ZState.Investigate;
     // Nobody hears exactly; the further away, the vaguer.
     const off = Math.min(60, Math.sqrt(d2) * 0.12);
-    z.tx[i] = x + sim.rng.ai.range(-off, off);
-    z.ty[i] = y + sim.rng.ai.range(-off, off);
+    z.tx[i] = at.x + sim.rng.ai.range(-off, off);
+    z.ty[i] = at.y + sim.rng.ai.range(-off, off);
     z.t[i] = 0;
     if (lure) z.flags[i] |= ZFlag.Lured;
   }

@@ -150,6 +150,8 @@ export const SEARCH = {
   /** Reach to the edge of the furniture, and how far one may step away from an open one. */
   reach: 20,
   leave: 40,
+  /** Hands that are at it already reach this far for the next pockets. */
+  next: 32,
 } as const;
 
 /** Weapons nobody should miss: from this day on the next fitting place holds one, with rounds for it. */

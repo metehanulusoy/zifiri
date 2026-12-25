@@ -31,6 +31,26 @@ const GAP = 3;
 /** So close to the rim of the picture may a sign stand. */
 const RIM = 2;
 
+/** On a phone lying down one line of news at the upper rim, and the rounds over the quick slots. */
+const NEWS = 21;
+const ROUNDS_HIGH = 20;
+
+/**
+ * The middle of what is really free on a phone lying down, as a way from the middle of the display: between what lies
+ * under the thumbs, and from the news down to the rounds. `slots` is the upper rim of the quick slots.
+ */
+export function freeMiddle(w: number, h: number, slots: number, thumbs: readonly Box[]): { x: number; y: number } {
+  let left = 0;
+  let right = w;
+  for (const [l, t, r, b] of thumbs) {
+    // Beside him, not above his head or below his feet.
+    if (b < h / 2 - 40 || t > h / 2 + 24) continue;
+    if (l + r < w) left = Math.max(left, r);
+    else right = Math.min(right, l);
+  }
+  return { x: (left + right - w) / 2, y: (NEWS + slots - ROUNDS_HIGH - h) / 2 };
+}
+
 const area = ([l, t, r, b]: Box): number => Math.max(0, r - l) * Math.max(0, b - t);
 
 /** The part of a room beside the round buttons of the thumb: on a small phone lying down they hang into it. */
@@ -60,8 +80,9 @@ export function roomsFor(
   const k = h / cam.h;
   const left = inset.left + GAP;
   const right = w - inset.right - GAP;
-  const head = h / 2 - PLAYER.head * k;
-  const feet = h / 2 + PLAYER.feet * k;
+  const middle = h / 2 + cam.offY * k;
+  const head = middle - PLAYER.head * k;
+  const feet = middle + PLAYER.feet * k;
   if (h > w) {
     // Below the feet, above the rounds, or beside them when a dashboard is piled up there.
     const strip = slots - STRIP - GAP;
@@ -76,7 +97,7 @@ export function roomsFor(
     const news = besideThumb([inset.left + LEFT.clock, inset.top + GAP, w - corner.w - GAP, end], bow);
     return { news, sounds: null, up: false };
   }
-  const news: Box = [left, below, w / 2 - (PLAYER.lean + PLAYER.wide) * k, h - inset.bottom - NEEDS];
+  const news: Box = [left, below, w / 2 + (cam.offX - PLAYER.lean - PLAYER.wide) * k, h - inset.bottom - NEEDS];
   const sounds: Box = [inset.left + LEFT.bars, feet, w - inset.right - ROUNDS, slots - GAP];
   return { news, sounds: sounds[2] - sounds[0] < NARROW ? null : sounds, up: true };
 }
@@ -88,14 +109,14 @@ export function touch(a: Box, b: Box): boolean {
 
 /**
  * The free place that is nearest to where something would like to stand, within a picture of this size. Its own place
- * when it is free, and also when there is no other. `sideways` is false for what may only move up and down.
+ * when it is free, and also when there is no other.
  */
-export function freeNear(own: Box, taken: readonly Box[], w: number, h: number, sideways = true): Box {
+export function freeNear(own: Box, taken: readonly Box[], w: number, h: number): Box {
   if (!taken.some(b => touch(own, b))) return own;
   const [x0, y0, x1, y1] = own;
   const wide = x1 - x0;
   const high = y1 - y0;
-  const beside = sideways ? taken.flatMap(b => [Math.floor(b[0]) - GAP - wide, Math.ceil(b[2]) + GAP]) : [];
+  const beside = taken.flatMap(b => [Math.floor(b[0]) - GAP - wide, Math.ceil(b[2]) + GAP]);
   const above = taken.flatMap(b => [Math.floor(b[1]) - GAP - high, Math.ceil(b[3]) + GAP]);
   let best = own;
   let least = Infinity;
@@ -109,6 +130,76 @@ export function freeNear(own: Box, taken: readonly Box[], w: number, h: number, 
       least = far;
     }
   return best;
+}
+
+/** Places for words around their own one, the nearest first, as steps to the side and up or down. */
+const STEPS: readonly (readonly [number, number])[] = Array.from({ length: 21 * 29 }, (_, k) => {
+  return [((k % 21) - 10) * 8, (Math.floor(k / 21) - 14) * 5] as const;
+}).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+/** So long words rest where nothing is free, in seconds, or they would dance about in a crowd. */
+const REST = 0.25;
+
+const moved = ([l, t, r, b]: Box, x: number, y: number): Box => [l + x, t + y, r + x, b + y];
+
+/** How much of others a box covers that is wider by `room` on all sides. Nobody wants to know more than `most`. */
+function lost([l, t, r, b]: Box, room: number, others: readonly Box[], most = Infinity): number {
+  let n = 0;
+  for (const q of others) {
+    const w = Math.min(r + room, q[2]) - Math.max(l - room, q[0]);
+    if (w <= 0) continue;
+    const h = Math.min(b + room, q[3]) - Math.max(t - room, q[1]);
+    if (h > 0 && (n += w * h) >= most) break;
+  }
+  return n;
+}
+
+/** Words that belong to something in the world. They step aside when somebody comes into their way, and stay there. */
+export class Perch {
+  private readonly room: number;
+  private readonly patience: number;
+  private x = 0;
+  private y = 0;
+  private rest = 0;
+  /** For so long their own place has been free again. */
+  private free = 0;
+
+  /** A step leads so many pixels clear of everybody; after so many seconds they go back to a place that is free. */
+  constructor(room: number, patience: number) {
+    this.room = room;
+    this.patience = patience;
+  }
+
+  /** Where the words stand that would like to have the box `own`. Where all is taken they cover as little as possible. */
+  find(own: Box, taken: readonly Box[], w: number, h: number, dt: number): Box {
+    const reach: Box = [own[0] - 96, own[1] - 84, own[2] + 96, own[3] + 84];
+    const near = taken.filter(b => touch(b, reach));
+    const away = this.x !== 0 || this.y !== 0;
+    const clear = lost(own, 0, near, 1e-9) === 0;
+    this.free = clear ? this.free + dt : 0;
+    if (clear && (!away || this.free > this.patience)) {
+      this.x = this.y = 0;
+      return own;
+    }
+    const inside = (b: Box): boolean => b[0] >= RIM && b[1] >= RIM && b[2] <= w - RIM && b[3] <= h - RIM;
+    const here = moved(own, this.x, this.y);
+    this.rest -= dt;
+    if (away && inside(here) && (this.rest > 0 || lost(here, 0, near, 1e-9) === 0)) return here;
+    let least = Infinity;
+    let best = own;
+    for (const [x, y] of STEPS) {
+      const box = moved(own, x, y);
+      if (!inside(box)) continue;
+      const n = lost(box, this.room, near, least);
+      if (n >= least) continue;
+      least = n;
+      best = box;
+      this.x = x;
+      this.y = y;
+      if (n === 0) break;
+    }
+    this.rest = least > 0 ? REST : 0;
+    return best;
+  }
 }
 
 /**

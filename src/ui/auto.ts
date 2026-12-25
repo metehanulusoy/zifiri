@@ -1,4 +1,6 @@
+import { isHunted } from '../sim/near.ts';
 import type { GameState } from '../sim/state.ts';
+import { TILE } from '../world/grid.ts';
 import type { ScreenId } from './types.ts';
 
 /** Something the game itself wants on the screen, and a mark to tell one occasion from the next. */
@@ -63,5 +65,25 @@ export class Calls {
   reset(): void {
     this.open = '';
     this.answered = '';
+  }
+}
+
+/** Paper that hides the whole picture, although the town goes on behind it. */
+const PAPER: ReadonlySet<ScreenId> = new Set(['map', 'notebook']);
+const COMING = 6 * TILE;
+
+/** Whoever reads does not see who comes for him. The first one to come near closes the paper. */
+export class Alarm {
+  private page: ScreenId | null = null;
+  /** Whoever opens it with one of them beside him has seen that one. */
+  private known = false;
+
+  rings(s: GameState, page: ScreenId | null): boolean {
+    const near = page !== null && PAPER.has(page) && isHunted(s, COMING);
+    if (page !== this.page || !near) this.known = near;
+    this.page = page;
+    if (!near || this.known) return false;
+    this.page = null;
+    return true;
   }
 }

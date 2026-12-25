@@ -27,6 +27,7 @@ export const outdoors = {
   'say.truckBroken': 'Motor hâlâ tütüyor. Metal bulup onarman gerek.',
   'say.armsFull': 'Sırtında biri varken bisiklete binilmez.',
   'say.noRoom': 'Kapılar açılmıyor, yer yok. Biraz ileri al.',
+  'say.ownWall': 'Kendi duvarın yolu kesiyor. Sök ya da kapı kur.',
   'say.fell': 'Bisikletten düştün. Dizlerin sızlıyor ama kırık yok.',
 
   // Wood, tea, water and fish.

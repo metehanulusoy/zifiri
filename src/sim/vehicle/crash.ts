@@ -132,6 +132,7 @@ export function move(sim: Sim, v: Vehicle, m: Mind): number {
         m.wallX = nx;
         m.wallY = ny;
         m.along = DRIVING.along;
+        m.own = contact.edge >= 0 && edgeStructure(sim, contact.edge) !== null;
       }
       // Leaning on one end turns the body and moves its middle less.
       const lever = at * (c * ny - s * nx);

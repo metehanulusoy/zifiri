@@ -60,7 +60,7 @@ export function craftBoard(ui: Ui, sim: Sim): CraftBoard {
       },
     );
 
-  const details = (why: string, cost: HTMLElement, make: () => void, most: number): HTMLElement => {
+  const details = (what: string, why: string, cost: HTMLElement, make: () => void, most: number): HTMLElement => {
     const count = h('output', { class: 'count', at: { 'aria-label': t('ui.craft.count') } }, times);
     const step = (by: number) => () => {
       times = Math.max(1, Math.min(most, times + by));
@@ -70,6 +70,7 @@ export function craftBoard(ui: Ui, sim: Sim): CraftBoard {
     return h(
       'div',
       'ticket-more',
+      h('p', {}, t(what)),
       cost,
       why !== '' && h('p', 'why', sign('warn'), ' ', t(why)),
       h(
@@ -97,6 +98,7 @@ export function craftBoard(ui: Ui, sim: Sim): CraftBoard {
         if (chosen === r.id)
           list.append(
             details(
+              `item.${r.makes}.d`,
               why,
               costRow(s, r.cost, times, r.from),
               () => ui.app.send({ type: 'craft', id: r.id, n: times }),
@@ -115,6 +117,7 @@ export function craftBoard(ui: Ui, sim: Sim): CraftBoard {
         if (chosen === id)
           list.append(
             details(
+              `ui.truck.${part}.d`,
               why,
               costRow(s, TRUCK_UPGRADES[part] as Cost),
               () => ui.app.send({ type: 'truckUpgrade', part }),

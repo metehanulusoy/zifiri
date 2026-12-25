@@ -133,9 +133,10 @@ function mindJumps(sim: Sim): void {
 /** What the day brings besides the ordinary: twelve kinds of happenings and the jobs on the board. */
 export const happenings: System = {
   name: 'happenings',
-  init(sim, fresh) {
+  init(sim) {
     clock.sim = null;
-    if (fresh) planDay(sim);
+    // Besides a new game this is for a story that goes on: nobody has laid out the morning after its last night.
+    planDay(sim);
   },
   step(sim) {
     // Nothing begins while the screen is black.

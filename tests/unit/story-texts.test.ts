@@ -7,6 +7,7 @@ import { LESSON_IDS } from '../../src/data/lessons.ts';
 import { ROLES } from '../../src/data/people.ts';
 import { QUEST_IDS, QUESTS } from '../../src/data/quests.ts';
 import { POPULATION } from '../../src/data/regions.ts';
+import { STRUCTURES } from '../../src/data/structures.ts';
 import { TRUCK } from '../../src/data/vehicles.ts';
 import { WEATHERS } from '../../src/data/weather.ts';
 import { ZOMBIE_KINDS } from '../../src/data/zombies.ts';
@@ -110,10 +111,13 @@ describe('texts of the story', () => {
 
   it('name the numbers the rules use', () => {
     expect([TOWER.cost.metal, TOWER.cost.parts, TRUCK.needsFuel, POPULATION.labOpens]).toEqual([20, 8, 3, 8]);
+    const { cost, bench } = STRUCTURES.radio;
+    expect([cost.metal, cost.parts, bench]).toEqual([6, 6, 2]);
     for (const [lang, text] of Object.entries(LANGS)) {
       expect(text['event.do.towerNeed']).toMatch(/20.*8/);
       expect(text['note.17.d']).toMatch(/yirmi metal.*sekiz parça|twenty metal.*eight parts/);
       expect(text['tip.drive'], lang).toMatch(/üç|three/i);
+      expect(text['tip.radio'], lang).toMatch(/6.*6.*2/);
       const news = keys.filter(k => /^(event|note)\./.test(k)).map(k => text[k]);
       expect(
         news.some(q => /sekiz|eight/i.test(q)),

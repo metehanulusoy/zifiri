@@ -33,6 +33,8 @@ export interface Deed {
   done(sim: Sim, id: number): void;
   /** Called every tick while the player holds on. Return false to stop. */
   during?(sim: Sim, id: number): boolean;
+  /** Long work: the flag of the story that remembers how much of it is done when a blow breaks it off. */
+  keeps?: string;
 }
 
 type CommandHandlers = { [K in Command['type']]?: (sim: Sim, cmd: Extract<Command, { type: K }>) => void };

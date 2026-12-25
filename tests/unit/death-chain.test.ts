@@ -1,24 +1,29 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pack, unpack } from '../../src/core/save.ts';
 import { DAY, TICKS } from '../../src/data/game.ts';
 import { CHAIN } from '../../src/data/quests.ts';
 import { WEAPON_IDS } from '../../src/data/weapons.ts';
 import { ZOMBIE_KINDS, type ZombieKind } from '../../src/data/zombies.ts';
 import { en } from '../../src/i18n/en.ts';
+import { t } from '../../src/i18n/index.ts';
 import { tr } from '../../src/i18n/tr.ts';
 import { makeStack } from '../../src/sim/bag.ts';
 import { Cause, Ev } from '../../src/sim/bus.ts';
+import { setEdgeKind } from '../../src/sim/gridmap.ts';
 import { By, hurtPlayer, kill, kindIndex, zombieStrikes } from '../../src/sim/hurt.ts';
 import { Btn } from '../../src/sim/input.ts';
+import { From } from '../../src/sim/noise.ts';
 import { lastWords, type Told } from '../../src/sim/quest/chain.ts';
 import { deathKeys } from '../../src/sim/quest/death.ts';
 import { spawnZombie } from '../../src/sim/spawn.ts';
 import type { NewGame } from '../../src/sim/create.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import { ZState, type GameState } from '../../src/sim/state.ts';
+import { ZFlag, ZState, type GameState } from '../../src/sim/state.ts';
 import { NIGHT_START } from '../../src/sim/time.ts';
-import { place, run, testSim } from '../helpers.ts';
+import { Edge, MAP, TILE } from '../../src/world/grid.ts';
+import { HOUSE, place, run, testSim } from '../helpers.ts';
+import { Booth } from './page-kit.ts';
 
 /** On the open meadow, far from the house, where nothing but the test makes a noise. */
 function meadow(options: Partial<NewGame> = {}, t = NIGHT_START + 40 * TICKS): Sim {
@@ -108,6 +113,8 @@ describe('the last seconds on the leaf', () => {
     const { player: p } = sim.s;
     const [i] = ring(sim, 1, 60, 'giant');
     sim.s.zombies.angle[i] += Math.PI;
+    p.slots[0] = { ...makeStack('pistol'), mag: 0 };
+    p.slots[7] = makeStack('ammo9', 5);
     run(sim, 20);
     bus.emit(Ev.NoStamina, p.x, p.y);
     bus.emit(Ev.DryFire, p.x, p.y);
@@ -115,6 +122,17 @@ describe('the last seconds on the leaf', () => {
     run(sim, 1);
     expect(line(lastWords(sim.s))).toMatch(/^breath > empty > in\w+ death\.kind\.giant$/);
     expect(lastWords(sim.s).tip).toBe('breath');
+  });
+
+  it('knows an empty magazine from an empty bag', () => {
+    const sim = meadow();
+    const { player: p } = sim.s;
+    p.slots[0] = { ...makeStack('pistol'), mag: 0 };
+    sim.bus.emit(Ev.DryFire, p.x, p.y);
+    hurtPlayer(sim, 999, Cause.Zombie, 0, kindIndex('walker'));
+    run(sim, 1);
+    expect(line(lastWords(sim.s))).toBe('dry > blow death.kind.walker');
+    expect(lastWords(sim.s).tip).toBe('dry');
   });
 
   it('leaves the advice to the killer when only one had seen the player', () => {
@@ -136,6 +154,85 @@ describe('the last seconds on the leaf', () => {
     run(sim, 1);
     expect(line(lastWords(sim.s))).toMatch(/^around 4 > in\w+ death\.kind\.walker$/);
     expect(lastWords(sim.s).tip).toBe('zombie');
+  });
+
+  describe('while a wave is at the house', () => {
+    /** The player at home on a bare night, five of the wave around him and a shotgun that has just been heard. */
+    function siege(x: number, y: number, t = NIGHT_START + 40 * TICKS): Sim {
+      const sim = meadow({}, t);
+      const { player: p, zombies: z } = sim.s;
+      Object.assign(p, { x, y, px: x, py: y });
+      p.slots[0] = { ...makeStack('shotgun'), mag: 2 };
+      const all = ring(sim, 5, 24, 'walker', ZState.Investigate);
+      for (const i of all) {
+        z.flags[i] = ZFlag.Wave;
+        z.tx[i] = x;
+        z.ty[i] = y;
+        z.t[i] = 0;
+      }
+      sim.bus.emit(Ev.Shot, x, y, WEAPON_IDS.indexOf('shotgun'));
+      sim.bus.emit(Ev.Noise, x, y, 600, From.Weapon);
+      return sim;
+    }
+    const end = (sim: Sim): Told => {
+      hurtPlayer(sim, 999, Cause.Zombie, 0, kindIndex('walker'));
+      run(sim, 1);
+      return lastWords(sim.s);
+    };
+    const inside = [103 * TILE, 103 * TILE] as const;
+
+    it('blames the open door and not the shot', () => {
+      const told = end(siege(...inside));
+      expect(line(told)).toMatch(/^gap gap\.door\.\w+ > around 5 > in\w+ death\.kind\.walker$/);
+      expect(told.tip).toBe('gap');
+    });
+
+    it('says that he stood outside', () => {
+      const told = end(siege(103 * TILE, 110 * TILE));
+      expect(line(told)).toMatch(/^outside > around 5 > in\w+ death\.kind\.walker$/);
+      expect(told.tip).toBe('outside');
+    });
+
+    it('leaves it to the blow when the house is shut', () => {
+      const sim = siege(...inside);
+      setEdgeKind(sim, HOUSE.y * MAP + 102, Edge.Door);
+      expect(line(end(sim))).toMatch(/^around 5 > in\w+ death\.kind\.walker$/);
+    });
+
+    it('counts them as called in the morning after', () => {
+      const told = end(siege(103 * TILE, 110 * TILE, DAY.dawn + 3000));
+      expect(line(told)).toMatch(/^noise item\.shotgun > heard 5 > in\w+ death\.kind\.walker$/);
+      expect(told.tip).toBe('loud');
+    });
+  });
+
+  it('does not speak of the night by day: dark is then the inside of a house', () => {
+    const sim = meadow({}, DAY.dawn + 6000);
+    const { player: p, zombies: z } = sim.s;
+    // The far corner, where no daylight falls in through the door or the window.
+    const [x, y] = [105 * TILE, 101 * TILE];
+    Object.assign(p, { x, y, px: x, py: y });
+    const [i] = ring(sim, 1, 16, 'runner', ZState.Stun);
+    z.cool[i] = 9;
+    run(sim, 10);
+    hurtPlayer(sim, 999, Cause.Zombie, 0, kindIndex('runner'));
+    run(sim, 1);
+    expect(line(lastWords(sim.s))).toMatch(/inShade death\.kind\.runner$/);
+  });
+
+  it('tells whoever bled to death with a bandage in the bag', () => {
+    for (const [n, tip] of [
+      [2, 'hadBandage'],
+      [0, undefined],
+    ] as const) {
+      const sim = meadow();
+      const { player: p } = sim.s;
+      p.slots.fill(null);
+      if (n > 0) p.slots[8] = makeStack('bandage', n);
+      hurtPlayer(sim, 999, Cause.Bleeding, 0);
+      run(sim, 1);
+      expect(lastWords(sim.s).tip).toBe(tip);
+    }
   });
 
   it('forgets what is longer ago than eight seconds', () => {
@@ -181,6 +278,22 @@ describe('the last seconds on the leaf', () => {
     p.bleed = 9;
     untilDead(sim, 3);
     expect(line(lastWords(sim.s))).toBe('blow death.kind.runner > bleeding 1');
+  });
+
+  it('tells the pace that the chosen damage leaves to hunger, thirst and a wound', () => {
+    const told = (cause: number): string[] => {
+      const sim = meadow();
+      sim.s.harm = 0.5;
+      hurtPlayer(sim, 999, cause);
+      run(sim, 3 * TICKS);
+      const b = new Booth(sim);
+      b.ui.frame(0.02);
+      return b.page.html.querySelectorAll('.leaf-chain li').map(e => e.textContent);
+    };
+    expect(told(Cause.Hunger)).toEqual([t('death.link.hungry', { n: 10 })]);
+    expect(told(Cause.Thirst)).toEqual([t('death.link.thirsty', { n: 8 })]);
+    expect(told(Cause.Bleeding)).toEqual([t('death.link.bleeding', { n: '0,5' })]);
+    vi.unstubAllGlobals();
   });
 
   it('goes into the save with the question, and starts empty in a new game', () => {

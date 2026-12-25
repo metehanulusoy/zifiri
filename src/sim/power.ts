@@ -48,6 +48,8 @@ function survey(s: GameState): number {
  */
 let live = false;
 let cut = -1;
+/** When the player was last told that they are at the generator. */
+let warned = -1e9;
 
 /** Shares out the power, burns fuel and announces what changed. */
 function run(sim: Sim, seconds: number): void {
@@ -116,6 +118,22 @@ function hum(sim: Sim): void {
   }
 }
 
+/**
+ * They beat the generator until it is quiet: with half its strength gone it stalls, and whoever came for the noise
+ * loses interest. It can be started again, but from then on every blow brings its end nearer.
+ */
+function beaten(sim: Sim, st: Structure, damage: number): void {
+  if (!st.on || !st.powered) return;
+  const half = STRUCTURES.generator.hp * BUILD.stallsAt;
+  if (st.hp <= half && st.hp + damage > half) {
+    st.on = false;
+    say(sim, 'say.stalled');
+  } else if (sim.s.tick - warned > BUILD.beatenEvery * TICKS) {
+    warned = sim.s.tick;
+    say(sim, 'say.beaten');
+  }
+}
+
 /** Floodlights warm up and cool down, and turn towards the point they were told to look at. */
 function floodlights(s: GameState): void {
   for (const st of s.structures) {
@@ -152,6 +170,7 @@ export const power: System = {
   init(sim) {
     const { base, structures } = sim.s;
     cut = -1;
+    warned = -1e9;
     live = structures.some(st => st?.kind === 'generator' && st.powered);
     for (const kind of POWER_ORDER) if (!base.order.includes(kind)) base.order.push(kind);
   },
@@ -161,6 +180,12 @@ export const power: System = {
     if (s.tick % BEAT !== 0) return;
     run(sim, BEAT * DT);
     if (s.tick % TICKS === 0) hum(sim);
+  },
+  on: {
+    [Ev.StructureHit](sim, e) {
+      const st = sim.s.structures[sim.bus.a(e)];
+      if (st?.kind === 'generator') beaten(sim, st, sim.bus.b(e));
+    },
   },
   commands: deviceCommands,
   deeds: deviceDeeds,

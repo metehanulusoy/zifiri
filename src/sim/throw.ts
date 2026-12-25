@@ -8,6 +8,10 @@ import type { Shot } from './state.ts';
 export const GRAVITY = 420;
 const FARTHEST = 175;
 
+/** Seconds until something in the air comes down. */
+export const airTime = (q: Shot): number =>
+  (q.vz + Math.sqrt(Math.max(0, q.vz * q.vz + 2 * GRAVITY * q.z))) / GRAVITY;
+
 /** Throws the item of a quick slot at the point the player aims at. */
 export function throwItem(sim: Sim, slot: number): void {
   const { s, input } = sim;

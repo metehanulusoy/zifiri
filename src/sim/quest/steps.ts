@@ -5,13 +5,15 @@ import { TRUCK } from '../../data/vehicles.ts';
 import { Edge, MAP, TILE, type World } from '../../world/grid.ts';
 import { countIn, inBase } from '../bag.ts';
 import { household, isHome, midX, midY } from '../economy/places.ts';
-import { edgeCentre, edgeKind, edgeStructure, WEST } from '../gridmap.ts';
-import { spotsOf } from '../happenings/place.ts';
+import { edgeCentre, edgeKind, edgeStructure } from '../gridmap.ts';
+import { regionOf, spotsOf } from '../happenings/place.ts';
 import type { Sim } from '../sim.ts';
 import { ZFlag, ZState, type GameState, type Person, type Structure, type Vehicle } from '../state.ts';
-import { Part, partOf } from '../time.ts';
-import { hasOperator } from './endings.ts';
-import { samplesFound } from './tower.ts';
+import { isNight } from '../time.ts';
+import { canCall, canStay, hasOperator, isOutThere } from './endings.ts';
+import { chores, isReady, rim } from './evening.ts';
+import { inStore, whereIs } from './only.ts';
+import { SAMPLES, samplesFound } from './tower.ts';
 
 export interface Point {
   x: number;
@@ -22,8 +24,10 @@ export interface Step {
   done(sim: Sim): boolean;
   /** The hint only counts the seconds while this holds. */
   when?(sim: Sim): boolean;
-  /** There is no such thing in this game any more, so nobody is asked for it. */
+  /** Nobody can do it: there is no such thing in this game any more, or its time has not come yet. */
   skip?(sim: Sim): boolean;
+  /** Done once, it can still be done again. */
+  again?(sim: Sim): boolean;
   /** Where it leads; without one the goal has no place. */
   target?(sim: Sim): Point | null;
   /** How far it has come: so many out of so many. */
@@ -33,11 +37,15 @@ export interface Step {
 /** Running counts of the current step, saved with the story. */
 export const LOW = 'q.low';
 export const WON = 'q.won';
+/** So many have to have joined, set when the player goes looking for one more. */
+export const WANT = 'q.want';
 
 const spot = (sim: Sim, kind: string): Point | null => spotsOf(sim.world, kind)[0] ?? null;
 
 const far = (s: GameState, at: Point | null): number =>
   at === null ? 0 : Math.sqrt((s.player.x - at.x) ** 2 + (s.player.y - at.y) ** 2);
+
+const toBase = (s: GameState, at: Point): number => (s.base.x - at.x) ** 2 + (s.base.y - at.y) ** 2;
 
 const houseAt = (w: World, x: number, y: number): number =>
   w.building[Math.floor(y / TILE) * MAP + Math.floor(x / TILE)];
@@ -74,7 +82,6 @@ const asleep =
 export const sleeperNear = (s: GameState): boolean => anyNear(s, STEP.sleeper, asleep(s));
 
 const kills = (s: GameState): number => s.player.stats.kills ?? 0;
-const searched = (s: GameState): number => s.player.stats.searched ?? 0;
 const leftStation = (sim: Sim): boolean => far(sim.s, spot(sim, 'start')) > STEP.left;
 
 const gifts = new WeakMap<World, Map<ItemId, number[]>>();
@@ -92,7 +99,10 @@ function hiding(w: World, id: ItemId): readonly number[] {
   return list;
 }
 
-/** The nearest of them nobody has opened yet, or in which it was left behind. */
+/**
+ * The one of them nearest to the base that nobody has opened yet, or in which it was left behind. Measured from the
+ * player it would change under his feet between two places.
+ */
 function hideout(sim: Sim, id: ItemId): Point | null {
   const { s, world } = sim;
   let best: Point | null = null;
@@ -100,7 +110,7 @@ function hideout(sim: Sim, id: ItemId): Point | null {
   for (const prop of hiding(world, id)) {
     const box = s.boxes.get(prop);
     if (box && box.day > 0 && countIn(box.items, id) === 0) continue;
-    const d = far(s, world.props[prop]);
+    const d = toBase(s, world.props[prop]);
     if (d >= score) continue;
     score = d;
     best = world.props[prop];
@@ -114,8 +124,10 @@ function houseOf(w: World, at: Point | null): Point | null {
   return b ? { x: (b.x + b.w / 2) * TILE, y: (b.y + b.l / 2) * TILE } : at;
 }
 
-const holds = (s: GameState, id: ItemId): boolean =>
-  countIn(s.player.slots, id) > 0 || s.structures.some(st => st?.store && countIn(st.store, id) > 0);
+const holds = (s: GameState, id: ItemId): boolean => countIn(s.player.slots, id) > 0 || inStore(s, id) !== null;
+
+/** Where the part of the truck is to be had: where it was left, or in the house in which one is hidden. */
+const partAt = (sim: Sim, id: ItemId): Point | null => whereIs(sim, id) ?? houseOf(sim.world, hideout(sim, id));
 
 const own = (s: GameState, ok: (st: Structure) => boolean): Structure | null =>
   s.structures.find((st): st is Structure => st !== null && ok(st) && isHome(s, st)) ?? null;
@@ -124,11 +136,28 @@ const middle = (st: Structure | null): Point | null => st && { x: midX(st), y: m
 
 const truck = (s: GameState): Vehicle | null => s.vehicles.find(v => v.kind === 'truck') ?? null;
 
+/** The house with the shop, 0 when this town has none. */
+const shopHouse = (w: World): number => {
+  const prop = hiding(w, 'pistol')[0];
+  return prop === undefined ? 0 : w.props[prop].building;
+};
 const inShop = (sim: Sim): boolean => {
-  const prop = hiding(sim.world, 'pistol')[0];
-  const home = prop === undefined ? 0 : sim.world.props[prop].building;
+  const home = shopHouse(sim.world);
   return home !== 0 && houseAt(sim.world, sim.s.player.x, sim.s.player.y) === home;
 };
+
+const shelves = new WeakMap<World, readonly number[]>();
+
+/** Has he looked into a shelf over there? A drawer at home is no answer to that. */
+function searchedShop({ s, world: w }: Sim): boolean {
+  let list = shelves.get(w);
+  if (!list) {
+    const home = shopHouse(w);
+    list = w.props.flatMap((q, i) => (home !== 0 && q.building === home ? [i] : []));
+    shelves.set(w, list);
+  }
+  return list.some(i => (s.boxes.get(i)?.day ?? 0) > 0);
+}
 const shop = (sim: Sim): Point | null => {
   const prop = hiding(sim.world, 'pistol')[0];
   return prop === undefined ? null : houseOf(sim.world, sim.world.props[prop]);
@@ -141,12 +170,9 @@ function wayOut(sim: Sim): Point | null {
   const b = w.buildings.find(q => q.id === houseAt(w, s.player.x, s.player.y));
   const to = shop(sim);
   if (!b || !to) return null;
-  const rim: number[] = [];
-  for (let x = b.x; x < b.x + b.w; x++) rim.push(b.y * MAP + x, (b.y + b.l) * MAP + x);
-  for (let y = b.y; y < b.y + b.l; y++) rim.push(WEST + y * MAP + b.x, WEST + y * MAP + b.x + b.w);
   let best: Point | null = null;
   let score = Infinity;
-  for (const key of rim) {
+  for (const key of rim(b)) {
     const kind = edgeKind(w, key);
     if (kind !== Edge.Door && kind !== Edge.DoorOpen) continue;
     const [x, y] = edgeCentre(key);
@@ -158,12 +184,16 @@ function wayOut(sim: Sim): Point | null {
   return best;
 }
 
-const waits = (p: Person): boolean => p.state === 'waiting' || p.state === 'follow' || p.state === 'carried';
+const comes = (p: Person): boolean => p.state === 'follow' || p.state === 'carried';
 
-/** The nearest of the people still out there. */
-function lost(s: GameState, ok: (p: Person) => boolean): Point | null {
+/** Home with whoever is already coming along, otherwise to the one nearest to the base who still waits out there. */
+function guest(s: GameState, ok: (p: Person) => boolean): Point | null {
   let best: Person | null = null;
-  for (const p of s.people) if (waits(p) && ok(p) && (!best || far(s, p) < far(s, best))) best = p;
+  for (const p of s.people) {
+    if (!isOutThere(p) || !ok(p)) continue;
+    if (comes(p)) return s.base;
+    if (!best || toBase(s, p) < toBase(s, best)) best = p;
+  }
   return best && { x: best.x, y: best.y };
 }
 
@@ -184,41 +214,54 @@ function isAimed(sim: Sim): boolean {
 
 const engine = (s: GameState): Structure | null => own(s, st => st.kind === 'generator');
 
+/** The first sample nobody has taken yet, as long as the door to it is not shut. */
+function nextSample({ s, world }: Sim): Point | null {
+  const { flags } = s.story;
+  const shut = !flags.labOpen;
+  return (
+    spotsOf(world, 'sample').find(q => !flags['sample' + q.n] && !(shut && regionOf(world, q.x, q.y) === 'lab')) ??
+    null
+  );
+}
+
+/** A thing the hands need at that place: first to where it lies, then there. */
+const bring = (sim: Sim, ids: readonly ItemId[], to: Point | null): Point | null => {
+  const missing = ids.find(id => countIn(sim.s.player.slots, id) === 0 && whereIs(sim, id));
+  return (missing && whereIs(sim, missing)) ?? to;
+};
+
 export const STEPS: Record<QuestId, Step> = {
   move: {
     skip: sim => spot(sim, 'start') === null,
     done: sim => far(sim.s, spot(sim, 'start')) > STEP.moved,
   },
   light: {
-    skip: sim => kills(sim.s) === 0 && !anyNear(sim.s, STEP.left, () => true),
+    // Whoever has struck first without a light, or has gone, is not asked for it any more.
+    skip: sim => kills(sim.s) > 0 || leftStation(sim) || !anyNear(sim.s, STEP.left, () => true),
     done({ s }) {
       const { player: p, zombies: z } = s;
-      if (kills(s) > 0) return true;
       const lit = (p.light.owned && p.light.on && p.light.charge > 0) || p.torch > 0;
       return lit && anyNear(s, STEP.beam, i => (z.flags[i] & ZFlag.Bright) !== 0);
     },
     target: sim => spot(sim, 'firstZombie'),
   },
   hit: {
-    skip: sim => kills(sim.s) === 0 && (leftStation(sim) || !anyNear(sim.s, STEP.left, () => true)),
+    skip: sim => leftStation(sim) || (kills(sim.s) === 0 && !anyNear(sim.s, STEP.left, () => true)),
     when: sim => anyNear(sim.s, STEP.sleeper, () => true),
     // Another one may have come in and died first. Then the one of the garage is still there.
-    done: sim => kills(sim.s) > 0 && (leftStation(sim) || intruder(sim) === null),
+    done: sim => kills(sim.s) > 0 && intruder(sim) === null,
     target: intruder,
   },
-  door: { done: outdoors, target: wayOut },
-  grocery: {
-    skip: noShop,
-    done: sim => inShop(sim) || searched(sim.s) > 0 || (outdoors(sim) && sleeperNear(sim.s)),
-    target: shop,
-  },
+  door: { done: sim => outdoors(sim) || leftStation(sim), target: wayOut },
+  grocery: { skip: noShop, done: inShop, target: shop },
   sneak: {
-    skip: ({ s }) => searched(s) > 0 || !anyNear(s, STEP.alone, asleep(s)),
-    when: ({ s }) => sleeperNear(s) && !s.player.crouch,
+    // On the way a lesson tells how it is done. Here it is a goal only while somebody sleeps beside the shelves.
+    skip: sim => !sleeperNear(sim.s) || searchedShop(sim),
+    when: ({ s }) => !s.player.crouch,
     done: ({ s }) => (s.story.flags[LOW] ?? 0) >= STEP.low,
     target: shop,
   },
-  search: { when: inShop, done: sim => searched(sim.s) > 0, target: shop },
+  search: { skip: noShop, when: inShop, done: searchedShop, target: shop },
   pistol: {
     skip: sim => hideout(sim, 'pistol') === null && !holds(sim.s, 'pistol'),
     when: inShop,
@@ -251,24 +294,29 @@ export const STEPS: Record<QuestId, Step> = {
     target: sim => middle(own(sim.s, st => st.kind === 'projector')),
   },
   night: {
-    when: sim => partOf(sim.s.t) >= Part.Dusk,
+    // Until dark the list of the evening stands in the place of the hint.
+    when: sim => isNight(sim.s),
     done: sim => (sim.s.story.flags[WON] ?? 0) > 0,
-    target: sim => sim.s.base,
+    target: sim => (isNight(sim.s) ? null : chores(sim).find(c => !isReady(c))?.at) ?? sim.s.base,
   },
   battery: {
     skip: sim => truck(sim.s) === null,
     done: ({ s }) => truck(s)?.hasBattery === true || holds(s, 'carBattery'),
-    target: sim => houseOf(sim.world, hideout(sim, 'carBattery')),
+    target: sim => partAt(sim, 'carBattery'),
   },
   tyre: {
     skip: sim => truck(sim.s) === null,
     done: ({ s }) => truck(s)?.hasTyre === true || holds(s, 'tyre'),
-    target: sim => houseOf(sim.world, hideout(sim, 'tyre')),
+    target: sim => partAt(sim, 'tyre'),
   },
   drive: {
-    skip: sim => truck(sim.s) === null,
+    skip: sim => truck(sim.s) === null || !STEPS.battery.done(sim) || !STEPS.tyre.done(sim),
     done: ({ s }) => (s.story.flags.truckRuns ?? 0) > 0,
-    target: ({ s }) => truck(s),
+    target(sim) {
+      const v = truck(sim.s);
+      const parts = ([v?.hasBattery || 'carBattery', v?.hasTyre || 'tyre'] as const).filter(q => q !== true);
+      return bring(sim, parts, v);
+    },
     // What is in the bag does not turn a wheel: battery, tyre and fuel count once they are in the truck.
     count: ({ s }) => {
       const v = truck(s);
@@ -276,36 +324,38 @@ export const STEPS: Record<QuestId, Step> = {
     },
   },
   people: {
-    skip: ({ s }) => household(s) === 0 && !s.people.some(waits),
-    done: ({ s }) => household(s) > 0,
-    target: ({ s }) => lost(s, () => true),
+    skip: ({ s }) => !s.people.some(isOutThere),
+    done: ({ s }) => household(s) > 0 && (s.player.stats.joined ?? 0) >= (s.story.flags[WANT] ?? 0),
+    again: () => true,
+    target: ({ s }) => guest(s, () => true),
   },
   radio: {
     done: ({ s }) => own(s, st => st.kind === 'radio') !== null,
     target: ({ s }) => s.base,
   },
   tower: {
-    skip: sim => spot(sim, 'tower') === null,
+    skip: sim => spot(sim, 'tower') === null || !canCall(sim.s),
     done: ({ s }) => (s.story.flags.tower ?? 0) > 0,
     target: sim => spot(sim, 'tower'),
   },
   operator: {
-    skip: ({ s }) => !hasOperator(s) && !s.people.some(p => p.role === 'radio' && waits(p)),
+    skip: ({ s }) => !s.people.some(p => p.role === 'radio' && isOutThere(p)),
     done: ({ s }) => hasOperator(s),
-    target: ({ s }) => lost(s, p => p.role === 'radio'),
+    target: ({ s }) => guest(s, p => p.role === 'radio'),
   },
   samples: {
-    skip: sim => spotsOf(sim.world, 'sample').length < HELPERS.samples,
+    skip: sim => spotsOf(sim.world, 'sample').length < HELPERS.samples || nextSample(sim) === null,
     done: ({ s }) => (s.story.flags.antidote ?? 0) > 0 || samplesFound(s) >= HELPERS.samples,
-    target: sim => spotsOf(sim.world, 'sample').find(q => !sim.s.story.flags['sample' + q.n]) ?? null,
+    target: nextSample,
     count: ({ s }) => [samplesFound(s), HELPERS.samples],
   },
   lab: {
-    skip: sim => spot(sim, 'lab') === null,
+    skip: sim => spot(sim, 'lab') === null || !sim.s.story.flags.labOpen || samplesFound(sim.s) < HELPERS.samples,
     done: ({ s }) => (s.story.flags.antidote ?? 0) > 0,
-    target: sim => spot(sim, 'lab'),
+    target: sim => bring(sim, SAMPLES, spot(sim, 'lab')),
   },
   home: {
+    skip: ({ s }) => !canStay(s),
     done: ({ s }) => s.base.level >= HELPERS.base && household(s) >= HELPERS.people,
     count: ({ s }) => [household(s), HELPERS.people],
   },

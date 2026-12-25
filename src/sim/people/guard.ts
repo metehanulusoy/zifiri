@@ -14,7 +14,7 @@ import { From, makeNoise } from '../noise.ts';
 import type { Sim } from '../sim.ts';
 import { ZState, type GameState, type Person } from '../state.ts';
 import { DT, isNight, Part, partOf } from '../time.ts';
-import { flee, leaveAcid, lineUp } from './danger.ts';
+import { flee, lineUp, stepOut } from './danger.ts';
 import { idle } from './home.ts';
 import type { Hearth, Mind } from './mind.ts';
 import { choosePost } from './posts.ts';
@@ -114,13 +114,17 @@ export function guard(sim: Sim, h: Hearth, p: Person, m: Mind): void {
   const chased = flee(sim, h, p, m, run, WATCH.keep, 0);
   if (chased || h.raid.length > 0) {
     // They are in: no window is worth a life now. He keeps out of reach and shoots, on the run if he must.
-    if (!chased && !shoots) lineUp(sim, h, p, m, run, guardRange(s, p));
+    if (!chased && !stepOut(sim, p, m) && !shoots) lineUp(sim, h, p, m, run, guardRange(s, p));
     m.doing = 'guard';
     m.posted = -999;
     m.post = -1;
     return;
   }
-  if (leaveAcid(sim, p, m)) return;
+  if (stepOut(sim, p, m)) {
+    // Whoever spits can see him: away from the window until it has had its try.
+    m.back = s.tick + WATCH.wait * TICKS;
+    return;
+  }
   const post = choosePost(sim, h, p, m);
   if (!post) {
     // Every window is taken: a reserve stands ready inside.

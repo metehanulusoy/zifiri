@@ -53,6 +53,8 @@ interface Voice extends Playing {
 
 const PLAIN: Cue = {};
 const FADE = 0.015;
+/** A loop quieter than this has no words. */
+const FAINT = 0.05;
 const TAGS = 1024;
 
 const empty = (): Voice => ({
@@ -123,6 +125,7 @@ export class Voices {
     this.world = world;
     this.zx = zx;
     this.zy = zy;
+    this.words.begin(clock, ear.angle, bx, by, world, zx, zy);
   }
 
   /** Is a wall between the player and this point? The camera may look around corners, an ear may not. */
@@ -155,7 +158,7 @@ export class Voices {
     const range = cue.far ?? d.range;
     const level = this.reach(x, y, range, d.bus === 'alarm');
     if (level <= 0) return false;
-    if (!cue.mute) this.words.hear(id, at.u, at.v, at.d, range, level, this.shut, this.clock);
+    if (!cue.mute) this.words.hear(id, x, y, range, cue.who);
     const { mixer } = this;
     const held = mixer ? this.store.pick(id, cue.take) : null;
     if (!mixer || !held || !mixer.awake) return true;
@@ -186,6 +189,7 @@ export class Voices {
     const key = tag * TAGS + this.number(id);
     let v = this.loops.get(key);
     if (v) {
+      if (v.level * db(extra) > FAINT) this.words.hear(id, x, y, d.range);
       v.wanted = this.frame;
       v.x = x;
       v.y = y;
@@ -202,8 +206,7 @@ export class Voices {
     }
     const level = this.reach(x, y, d.range, d.bus === 'alarm');
     if (level <= 0) return;
-    if (level * db(extra) > 0.05)
-      this.words.hear(id, at.u, at.v, at.d, d.range, Math.min(1, level * db(extra)), this.shut, this.clock);
+    if (level * db(extra) > FAINT) this.words.hear(id, x, y, d.range);
     const { mixer } = this;
     if (!mixer || !mixer.awake || extra < -50) return;
     if ((this.benched.get(key) ?? 0) > this.clock) return;

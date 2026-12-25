@@ -37,10 +37,10 @@
 }
 @media (max-aspect-ratio: 1/1) and (max-width: 760px) {
   .zui.left .bag {
-    grid-template: 'top' auto 'main' minmax(0, 1fr) / calc(174 * var(--px));
+    grid-template: 'main' minmax(0, 1fr) 'top' auto / var(--wide);
   }
   .zui.left .plan {
-    grid-template: 'head' auto 'wheel' auto 'side' minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: 'side' minmax(0, 1fr) 'wheel' auto 'head' auto / minmax(0, 1fr);
   }
   .zui.left .plan-sheet {
     grid-template: minmax(0, 1.15fr) minmax(0, 1fr) / minmax(0, 1fr);
@@ -55,10 +55,12 @@
     left: var(--4);
   }
 }
-@media (max-height: 480px) {
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   .zui.left .plan {
     grid-template: 'head wheel' auto 'side wheel' minmax(0, 1fr) / minmax(0, calc(200 * var(--px))) auto;
   }
+}
+@media (max-height: 480px) {
   .zui.left .plan-sheet {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr);
   }

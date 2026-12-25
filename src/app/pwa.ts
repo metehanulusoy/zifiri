@@ -5,17 +5,49 @@
 const HOUR = 3_600_000;
 /** The new version takes over within a blink. If it does not, a plain reload has to do. */
 const PATIENCE = 3000;
+/** Safari installs a new version now and then without a word, so the game also looks for itself. */
+const GLANCE = 2000;
 
+const shelf = import.meta.env.PROD && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
 let link: ServiceWorkerRegistration | null = null;
 let ready = false;
 let wanted = false;
 const listeners = new Set<() => void>();
 
-function look(): void {
-  // Without a controller this is the very first visit: that one is simply being installed.
-  if (ready || !link?.waiting || !navigator.serviceWorker.controller) return;
+function found(): void {
+  if (ready) return;
   ready = true;
   for (const f of listeners) f();
+}
+
+function look(): void {
+  // Without a controller this is the very first visit: that one is simply being installed.
+  if (link?.waiting && shelf?.controller) found();
+}
+
+function hold(to: ServiceWorkerRegistration | undefined): void {
+  if (!to || to === link) return;
+  link = to;
+  // The news can be older than this link, or in Safari come when the new version is already waiting.
+  const follow = (): void => {
+    to.installing?.addEventListener('statechange', look);
+    look();
+  };
+  to.addEventListener('updatefound', follow);
+  follow();
+}
+
+/**
+ * The first thing a page does. Safari looks for a new version one second after a page has opened, and a page that
+ * takes hold of the link in just that moment never hears of it.
+ */
+export async function recall(): Promise<void> {
+  if (!shelf?.controller) return;
+  shelf.addEventListener('controllerchange', () => {
+    // Another tab has changed over, so this page is an old one now.
+    if (!wanted) found();
+  });
+  hold(await shelf.getRegistration());
 }
 
 /**
@@ -23,24 +55,20 @@ function look(): void {
  * past the browser's own cache, and should not compete with the start.
  */
 export async function install(): Promise<void> {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  const { serviceWorker } = navigator;
-  serviceWorker.addEventListener('controllerchange', () => {
+  if (!shelf) return;
+  shelf.addEventListener('controllerchange', () => {
     if (wanted) location.reload();
   });
   try {
-    link = await serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    hold(await shelf.register('./sw.js', { updateViaCache: 'none' }));
   } catch {
     // Private windows and strict settings forbid it. The game plays all the same.
     return;
   }
-  // The news of a new version can come late: from before anybody listened, or in Safari when it is already waiting.
-  const follow = (): void => {
-    link?.installing?.addEventListener('statechange', look);
+  const glance = setInterval(() => {
     look();
-  };
-  link.addEventListener('updatefound', follow);
-  follow();
+    if (ready) clearInterval(glance);
+  }, GLANCE);
   // An app on the home screen stays open for days and would never ask by itself.
   let last = Date.now();
   document.addEventListener('visibilitychange', () => {

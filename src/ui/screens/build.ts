@@ -1,3 +1,4 @@
+import type { ItemId } from '../../data/items.ts';
 import { BUILD, STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import { hasText, t } from '../../i18n/index.ts';
 import { canPay, inBase } from '../../sim/bag.ts';
@@ -26,6 +27,8 @@ const ALL = GROUPS.flatMap(g => g.kinds);
 /** Middle of the slots on the wheel, in interface pixels. */
 const RADIUS = 71;
 const ITEM = 22;
+/** A mouse looks at what it rests on for so many milliseconds. On its way to the button it passes half the wheel. */
+const REST_MS = 120;
 
 /** Things that hang on the wires and tools of the base; the simulation refuses them elsewhere. */
 const HOME_ONLY: ReadonlySet<StructureKind> = new Set<StructureKind>([
@@ -77,6 +80,7 @@ export const makeBuild: MakeScreen = ui => {
   const details = h('div', { class: 'plan-text', at: { 'aria-live': 'polite' } });
   const near = h('div', 'plan-near');
   const items = new Map<StructureKind, HTMLButtonElement>();
+  let rest = 0;
 
   const place = (k: StructureKind): void => {
     look(k);
@@ -127,7 +131,10 @@ export const makeBuild: MakeScreen = ui => {
       icon(k),
     );
     b.addEventListener('pointerdown', e => (touch = e.pointerType === 'touch'));
-    b.addEventListener('pointerenter', e => e.pointerType === 'mouse' && look(k));
+    b.addEventListener('pointerenter', e => {
+      if (e.pointerType === 'mouse') rest = window.setTimeout(() => look(k), REST_MS);
+    });
+    b.addEventListener('pointerleave', () => clearTimeout(rest));
     b.addEventListener('focus', () => !touch && look(k));
     items.set(k, b);
     wheel.append(b);
@@ -174,6 +181,20 @@ export const makeBuild: MakeScreen = ui => {
       }),
     );
     drawNear();
+  };
+
+  /** What comes back stands on the button itself: a line below it would be the first to slip under the rim. */
+  const takeDown = (st: Structure): HTMLButtonElement => {
+    const back = Object.entries(refundOf(s, st)).filter(([, n]) => n) as [ItemId, number][];
+    const list = back.map(([id, n]) => `${n} ${t('item.' + id)}`).join(', ');
+    return button(
+      [sign('wrench'), t('ui.build.down'), ...back.map(([id, n]) => h('span', 'cost', ` +${n}`, icon(id)))],
+      () => {
+        ui.app.send({ type: 'dismantle', id: st.id });
+        ui.close();
+      },
+      { kind: 'tin', key: 'down', at: { 'aria-label': `${t('ui.build.down')}. ${t('ui.build.back', { list })}` } },
+    );
   };
 
   /** Improving and taking down, for whatever stands next to the player. */
@@ -223,25 +244,9 @@ export const makeBuild: MakeScreen = ui => {
           },
           { kind: 'tin', key: 'home', disabled: moveWhy !== '' },
         ),
-      button(
-        [sign('wrench'), stay ? t(stay) : t('ui.build.down')],
-        () => {
-          ui.app.send({ type: 'dismantle', id: st.id });
-          ui.close();
-        },
-        { kind: 'tin', key: 'down', disabled: stay !== '' },
-      ),
-      !stay &&
-        h(
-          'p',
-          'dim',
-          t('ui.build.back', {
-            list: Object.entries(refundOf(s, st))
-              .filter(([, n]) => n)
-              .map(([id, n]) => `${n} ${t('item.' + id)}`)
-              .join(', '),
-          }),
-        ),
+      stay
+        ? button([sign('wrench'), t(stay)], () => undefined, { kind: 'tin', key: 'down', disabled: true })
+        : takeDown(st),
     );
   };
 

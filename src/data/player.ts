@@ -66,6 +66,9 @@ export const WAKE = {
    * its end costs them 10 to 28 per point and the ammunition on top, so to die in it is never the cheaper way.
    */
   nightHarm: 30,
+  /** Nobody stands closer to the bed than this when the player wakes; how far they have wandered off at most. */
+  clear: 200,
+  yard: 420,
   bodies: 3,
   hurtChance: 0.2,
 } as const;

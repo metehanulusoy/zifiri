@@ -147,7 +147,7 @@ describe('keyboard and mouse', () => {
       one.p.down('KeyD');
       expect(one.p.steps(2)[1] & Btn.Interact).toBe(0);
       const two = search();
-      two.p.steps(20);
+      two.p.steps(100);
       two.p.press('KeyE');
       expect(two.p.steps(20).some(b => (b & Btn.Interact) !== 0)).toBe(false);
     });

@@ -1,9 +1,11 @@
 import { angleDiff, clamp, datan2, dcos, dsin, ipow, PI, TAU } from '../core/dmath.ts';
 import { DIFFICULTY } from '../data/game.ts';
 import { ENDLESS, GIANT_WAVES, NIGHTS, WAVES } from '../data/nights.ts';
+import { PACK } from '../data/pack.ts';
 import { HEAT } from '../data/player.ts';
-import { ZOMBIES, ZOMBIE_KINDS, type ZombieKind } from '../data/zombies.ts';
+import { SPECIAL, ZOMBIES, ZOMBIE_KINDS, type ZombieKind } from '../data/zombies.ts';
 import { TILE } from '../world/grid.ts';
+import { inBase } from './bag.ts';
 import { Ev } from './bus.ts';
 import { FAR } from './flow.ts';
 import { glareFactor } from './glare.ts';
@@ -15,7 +17,7 @@ import type { Sim, System } from './sim.ts';
 import { countAlive, hidden, spawnZombie } from './spawn.ts';
 import { createNight, ZFlag, ZState, type GameState, type Wave } from './state.ts';
 import { DT, isFinal, isNight, isRed, nightLength, NIGHT_START, Part } from './time.ts';
-import { leaveTrail, quarry, shines } from './zombie/horde.ts';
+import { leaveTrail, packWaits, quarry, shines } from './zombie/horde.ts';
 
 const KINDS = ZOMBIE_KINDS.length;
 const SHEPHERD = ZOMBIE_KINDS.indexOf('shepherd');
@@ -76,18 +78,19 @@ function wayPoint(sim: Sim, cx: number, cy: number, angle: number): { x: number;
 /** Decides at dusk when the waves come and from where. */
 export function planNight(sim: Sim): void {
   const { s, rng } = sim;
-  const big = isBig(s);
-  const plan = big ? WAVES.red : WAVES.normal;
+  const plan = isBig(s) ? WAVES.red : WAVES.normal;
+  const pack = s.day === PACK.night;
   const stretch = nightLength(s) / nightLength({ ...s, custom: { ...s.custom, night: 1 } });
   const { side } = loudness(s);
   const turn = rng.wave.range(0, TAU);
   const sides = [0, 1, 2, 3, 4].map(k => angleDiff(0, turn + (k * TAU) / 5));
   s.night = createNight();
   leaveTrail(s);
-  s.night.waves = plan.shares.map((share, k) => {
-    const ways = rng.wave.shuffle([...sides]).slice(0, plan.ways);
+  s.night.waves = (pack ? PACK.shares : plan.shares).map((share, k) => {
+    const ways = rng.wave.shuffle([...sides]).slice(0, pack && k === PACK.wave ? PACK.ways : plan.ways);
     if (side >= 0 && k < 2) ways[0] = (side * PI) / 4;
-    return { at: (WAVES.first + k * plan.gap) * stretch, budget: share / 100, ways, state: 0 as const };
+    const at = pack ? PACK.at[k] : WAVES.first + k * plan.gap;
+    return { at: at * stretch, budget: share / 100, ways, state: 0 as const };
   });
 }
 
@@ -211,8 +214,7 @@ function centre(sim: Sim): { x: number; y: number; hunt: boolean } {
   const { s, rng } = sim;
   const { base } = s;
   const { x, y } = quarry(s);
-  const away = (x - base.x) ** 2 + (y - base.y) ** 2 > WAVES.awayAt * WAVES.awayAt;
-  const hunt = away && s.player.mode !== 'dead' && (isFinal(s) || rng.wave.chance(WAVES.hunters));
+  const hunt = !inBase(s, x, y) && s.player.mode !== 'dead' && (isFinal(s) || rng.wave.chance(WAVES.hunters));
   return hunt ? { x, y, hunt } : { x: base.x, y: base.y, hunt };
 }
 
@@ -229,10 +231,25 @@ function send(sim: Sim, w: Wave, kind: number, way: number): boolean {
   return true;
 }
 
+/** The pack has stood in the dark long enough: the one closest to the house screams, and all of them come. */
+function scream(sim: Sim): void {
+  const { base, zombies: z } = sim.s;
+  let best = -1;
+  let score = Infinity;
+  for (let i = 0; i < z.n; i++) {
+    const d2 = (z.x[i] - base.x) ** 2 + (z.y[i] - base.y) ** 2;
+    if (z.alive[i] === 0 || (z.flags[i] & ZFlag.Gathering) === 0 || d2 >= score) continue;
+    score = d2;
+    best = i;
+  }
+  if (best >= 0) sim.bus.emit(Ev.Scream, z.x[best], z.y[best], SPECIAL.screamRadius);
+}
+
 function start(sim: Sim, k: number): void {
   const { s } = sim;
   const { zombies: z, night } = s;
   const w = night.waves[k];
+  if (packWaits(s)) scream(sim);
   w.state = 2;
   for (let i = 0; i < z.n; i++) z.flags[i] &= ~ZFlag.Gathering;
   sim.bus.emit(Ev.WaveStart, s.base.x, s.base.y, w.ways[0], k + 1, night.waves.length);
@@ -273,18 +290,23 @@ function byNight(sim: Sim): void {
   const { night, player: p, base } = s;
   if (night.waves.length === 0) planNight(sim);
   const now = nightTime(s);
-  if (s.tick % 30 === 0 && shines(sim)) leaveTrail(s);
-  if ((p.x - base.x) ** 2 + (p.y - base.y) ** 2 < WAVES.awayAt * WAVES.awayAt && p.mode !== 'dead')
-    night.home += DT;
+  // Around his bed they know where to find him; further out he gives himself away by a light, or by being loud.
+  if (s.tick % 30 === 0 && (inBase(s) ? p.mode !== 'dead' : shines(sim))) leaveTrail(s);
+  if (inBase(s, p.x, p.y) && p.mode !== 'dead') night.home += DT;
   for (let k = 0; k < night.waves.length; k++) {
     const w = night.waves[k];
-    if (w.state === 0 && now >= w.at - WAVES.early && (k === 0 || night.waves[k - 1].state === 2)) muster(sim, k);
+    const early = packWaits(s) ? Infinity : WAVES.early;
+    if (w.state === 0 && now >= w.at - early && (k === 0 || night.waves[k - 1].state === 2)) muster(sim, k);
     if (w.state === 0 && now >= w.at - WAVES.warn) warn(sim, k);
     if (w.state === 1) {
       if (p.mode !== 'dead' && now >= w.at - WAVES.quiet && now < w.at - WAVES.quiet + DT)
         sim.bus.emit(Ev.Hush, base.x, base.y);
       if (now >= w.at) start(sim, k);
     }
+  }
+  if (packWaits(s) && inBase(s) && p.mode !== 'dead') {
+    const at = night.waves[PACK.wave].at - PACK.noticed;
+    if (now >= at && now < at + DT) say(sim, 'say.pack');
   }
   empty(sim);
   if (s.tick % 30 === 0) tidy(sim);

@@ -4,8 +4,9 @@ import { button, knob, ring, strip, type Look, type StickLook } from './art.ts';
 import { CORNER, FIGHT, fitWords, type ButtonId, type Rect, type TouchLayout } from './layout.ts';
 import type { Mode, Scene } from './scene.ts';
 import type { Stick } from './stick.ts';
+import type { Control } from './thin.ts';
 import type { Touch } from './touch.ts';
-import { Words } from './words.ts';
+import { namePlate, Words } from './words.ts';
 import './touch.css';
 
 /** What the picture of the touch controls needs to know. */
@@ -18,8 +19,11 @@ export interface ViewSource {
   readonly present: boolean;
   readonly crouches: boolean;
   isShown(id: ButtonId): boolean;
-  /** Name of what a button does at the moment. */
+  /** Somebody stands under it who must not be lost from sight. */
+  isThin(id: Control): boolean;
+  /** Name of what a button does at the moment, and the one word for it. */
   nameOf(id: ButtonId): string;
+  wordFor(id: ButtonId): string;
   readonly settings: { readonly textSize: 0 | 1 | 2 };
 }
 
@@ -38,25 +42,33 @@ const KNOB = 26;
 const PAGE = ['--band', '--corner-w', '--corner-h'] as const;
 
 let bow: readonly Rect[] = [];
+let walk: Rect | null = null;
 
 /**
- * The room that the thumbs need right now: the strip below the picture, the small buttons in the upper corner and the
- * large ones round the thumb.
+ * The room that the thumbs need right now: the strip below the picture, the small buttons in the upper corner, the
+ * large ones round the thumbs and the ring of the stick that walks.
  */
-export function thumbRoom(): { band: number; corner: { w: number; h: number }; bow: readonly Rect[] } {
+export function thumbRoom(): {
+  band: number;
+  corner: { w: number; h: number };
+  bow: readonly Rect[];
+  walk: Rect | null;
+} {
   // Read from the attribute: asking for the computed style on every frame would cost a layout.
   const [band, w, h] = PAGE.map(k => parseFloat(document.documentElement.style.getPropertyValue(k)) || 0);
-  return { band, corner: { w, h }, bow };
+  return { band, corner: { w, h }, bow, walk };
 }
 
 interface Key {
   id: ButtonId;
   el: HTMLButtonElement;
   art: HTMLCanvasElement;
+  name: HTMLCanvasElement;
   /** Everything its picture depends on, packed into numbers and one name. */
   seen: number;
   held: string | null;
   shown: boolean;
+  thin: boolean;
   w: number;
 }
 
@@ -66,6 +78,7 @@ interface Pad {
   ring: HTMLCanvasElement;
   knob: HTMLCanvasElement;
   look: StickLook | '';
+  thin: boolean;
   cx: number;
   cy: number;
 }
@@ -107,6 +120,7 @@ export class Glass implements TouchView {
         ring: document.createElement('canvas'),
         knob: document.createElement('canvas'),
         look: '',
+        thin: false,
         cx: NaN,
         cy: NaN,
       };
@@ -120,9 +134,11 @@ export class Glass implements TouchView {
       el.dataset.id = id;
       el.hidden = true;
       const art = document.createElement('canvas');
-      el.append(art);
+      const name = document.createElement('canvas');
+      name.hidden = true;
+      el.append(art, name);
       if (id === 'context') el.append(this.words.el);
-      return { id, el, art, seen: -1, held: null, shown: false, w: 0 };
+      return { id, el, art, name, seen: -1, held: null, shown: false, thin: false, w: 0 };
     });
     root.append(this.floor, ...this.sticks.map(s => s.el), ...this.keys.map(k => k.el));
   }
@@ -132,6 +148,7 @@ export class Glass implements TouchView {
     this.root.classList.remove('ztouch', 'on', 'strip');
     for (const name of PAGE) document.documentElement.style.removeProperty(name);
     bow = [];
+    walk = null;
   }
 
   arrange(layout: TouchLayout): void {
@@ -140,7 +157,10 @@ export class Glass implements TouchView {
     // Picture, display and menus keep clear of the strip below and of the small buttons in the upper corner.
     const sizes = [band, corner.w, corner.h];
     PAGE.forEach((name, i) => document.documentElement.style.setProperty(name, `${sizes[i]}px`));
-    bow = [spots.roll, spots.weapon, spots.crouch, spots.light];
+    bow = [spots.roll, spots.weapon, spots.crouch, spots.light, layout.words];
+    if (!layout.portrait) bow = [...bow, spots.camera];
+    const { move, radius } = layout;
+    walk = { x: move.x - radius, y: move.y - radius, w: 2 * radius, h: 2 * radius };
     if (band > 0) show(strip(Math.ceil(shape.w / unit), Math.ceil(band / unit)), this.floor, unit);
     for (const k of this.keys) k.seen = -1;
     for (const s of this.sticks) s.look = '';
@@ -182,6 +202,7 @@ export class Glass implements TouchView {
     const shown = source.isShown(k.id);
     if (shown !== k.shown) k.el.hidden = !(k.shown = shown);
     if (!shown) return;
+    this.fade(k, k.id);
     const look: Look = {
       down: touch.isPressed(k.id),
       lit: (k.id === 'crouch' && source.crouches) || (k.id === 'light' && scene.lampOn),
@@ -199,6 +220,7 @@ export class Glass implements TouchView {
       scene.can,
       scene.lampOn,
       scene.words === '',
+      scene.first,
     ];
     let seen = MODES.indexOf(scene.mode);
     for (const b of bits) seen = seen * 2 + (b ? 1 : 0);
@@ -214,10 +236,33 @@ export class Glass implements TouchView {
     const p = button(k.id, Math.round(r.w / unit), Math.round(r.h / unit), scene, look, share);
     show(p, k.art, unit);
     if (k.id === 'context') this.share = share;
+    if (!same) this.plate(k, r, layout);
     Object.assign(k, { seen, held: scene.held, w: r.w });
   }
 
+  /** The name under a button, over its lower rim, so that it stays clear of what comes below. */
+  private plate(k: Key, r: Rect, layout: TouchLayout): void {
+    // The button with the words says its own name, unless they have no room and it is as round as the others.
+    const round = FIGHT.some(id => id === k.id) && (k.id !== 'context' || r.w === r.h);
+    k.name.hidden = !(this.source.scene.first && (round || (k.id === 'camera' && !layout.portrait)));
+    if (k.name.hidden) return;
+    const { p, dot } = namePlate(this.source.wordFor(k.id), layout.shape.dpr);
+    show(p, k.name, dot);
+    const snap = (v: number): number => Math.round(v * layout.shape.dpr) / layout.shape.dpr;
+    Object.assign(k.name.style, {
+      left: `${snap((r.w - p.w * dot) / 2)}px`,
+      top: `${snap(r.h - p.h * dot * 0.6)}px`,
+    });
+  }
+
+  /** Lets the picture through where it matters more than the control. */
+  private fade(c: Key | Pad, id: Control): void {
+    const thin = this.source.isThin(id);
+    if (thin !== c.thin) c.el.classList.toggle('thin', (c.thin = thin));
+  }
+
   private stick(s: Pad, now: Stick, home: { x: number; y: number }, layout: TouchLayout): void {
+    this.fade(s, s.aims ? 'aim' : 'move');
     const { unit, radius, portrait, shape } = layout;
     const dots = Math.round(radius / unit);
     const look: StickLook = now.finger < 0 ? 'rest' : now.loud ? 'loud' : 'held';

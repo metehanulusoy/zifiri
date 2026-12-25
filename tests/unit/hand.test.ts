@@ -65,6 +65,16 @@ describe('the thing at hand', () => {
     expect(offered(sim, IN.x, IN.y - 2.4, IN.x, IN.y - 1.2)?.kind).toBe('search');
   });
 
+  it('is a pane to break only when nothing else lies in front', () => {
+    const w = testWorld();
+    setEdge(w, HOUSE.x + 3, HOUSE.y + HOUSE.l, Side.N, Edge.Window);
+    const sim = testSim({}, LIST, w);
+    expect(offered(sim, IN.x, IN.y, IN.x, IN.y + 1)?.kind).toBe('smash');
+    const lies = { x: IN.x * TILE, y: (IN.y + 0.4) * TILE };
+    sim.s.bodies.push({ ...lies, kind: 0, look: 0, angle: 0, t: 0, searched: false });
+    expect(offered(sim, IN.x, IN.y, IN.x, IN.y + 1)?.kind).toBe('body');
+  });
+
   it('is no door on the other side of a wall', () => {
     const w = testWorld();
     // A partition ends beside the door, so that it belongs to one of the two rooms only.

@@ -9,10 +9,11 @@ import { Fingers, type FingerListener } from './fingers.ts';
 import { Keyboard } from './keyboard.ts';
 import { touchLayout, type ButtonId, type TouchLayout } from './layout.ts';
 import { Mouse, type MouseListener } from './mouse.ts';
-import { buttonName, nameFor } from './names.ts';
+import { buttonName, nameFor, plateName } from './names.ts';
 import { Pads, type PadListener } from './pads.ts';
 import { Rumble } from './rumble.ts';
 import { healingSlot, readScene } from './scene.ts';
+import { Thin, type Control } from './thin.ts';
 import { Thumbs, type ThumbHost } from './thumbs.ts';
 import type { Touch } from './touch.ts';
 import { MOUSE_MOVE, PAD_KEEPS, SWITCH_MS } from './tuning.ts';
@@ -74,6 +75,8 @@ export class Controls implements Input, MouseListener, PadListener, FingerListen
   private way = 0;
   private wayAt = 0;
   private watched = false;
+  private readonly thin = new Thin();
+  private ctx: AimContext | null = null;
   private dot = 0;
 
   constructor(
@@ -127,6 +130,7 @@ export class Controls implements Input, MouseListener, PadListener, FingerListen
 
   sample(ctx: AimContext, out: InputFrame): void {
     const now = this.env.now();
+    this.ctx = ctx;
     this.poll();
     this.keyboard.tick(now);
     out.cmds.length = 0;
@@ -149,6 +153,7 @@ export class Controls implements Input, MouseListener, PadListener, FingerListen
     else if (this.watched) this.scene.mode = 'none';
     this.thumbs.watch();
     this.fit();
+    if (sim && this.ctx && this.active) this.thin.look(sim, this.ctx, this.touch.layout, this.env.now());
     this.view?.update();
     return this.actions.takeUi();
   }
@@ -221,8 +226,14 @@ export class Controls implements Input, MouseListener, PadListener, FingerListen
   isShown(id: ButtonId): boolean {
     return this.thumbs.isShown(id);
   }
+  isThin(id: Control): boolean {
+    return this.thin.is(id, this.env.now());
+  }
   nameOf(id: ButtonId): string {
     return buttonName(id, this.thumbs.meaning(id), this.scene);
+  }
+  wordFor(id: ButtonId): string {
+    return plateName(id, this.thumbs.meaning(id), this.scene);
   }
 
   // --- keys and mouse buttons --------------------------------------------------------------------

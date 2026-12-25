@@ -3,6 +3,7 @@ import type { Dialog, GameState } from '../../sim/state.ts';
 import { clipboard } from '../art/machines.ts';
 import { panel } from '../art/panel.ts';
 import { button, h, type Child } from '../dom.ts';
+import { together } from '../format.ts';
 import { screen, sign } from '../parts/bits.ts';
 import { fullName, photo, roleOf, whoText } from '../parts/people.ts';
 import { safeDial } from '../parts/safe.ts';
@@ -22,9 +23,6 @@ function whoIn(s: GameState, d: Dialog): number {
   if (PERSONAL.has(d.kind)) return s.people[d.id]?.who ?? -1;
   return -1;
 }
-
-/** Digits, or the gaps where one is still missing, stay on one line. */
-const together = (text: string): string => text.replace(/([\d_]) (?=[\d_])/g, '$1\u00a0');
 
 /** Questions whose `id` is a person. */
 const PERSONAL = new Set(['meet', 'bitten', 'full']);

@@ -25,13 +25,13 @@ export interface Plan {
   has: (id: ItemId) => number;
   /** Around a turret, in equal steps: true where it will see nobody. Empty for everything else. */
   blind: readonly boolean[];
-  /** Text key of the hole that a wall in this place shuts, empty when there is none. */
+  /** Text key of what a wall in this place shuts; empty for everything else. */
   shuts: string;
 }
 
 /**
- * Shows what is about to be built. Good and bad places differ in colour, in line and in a cross. The words about it keep
- * clear of what is `taken`. Tells where they stand.
+ * Shows what is about to be built. Good and bad places differ in colour, in line and in a cross; a wall that everybody
+ * walks round is pale. The words about it keep clear of what is `taken`. Tells where they stand.
  */
 export function drawPlan(
   out: Surface,
@@ -43,7 +43,8 @@ export function drawPlan(
   taken: readonly Box[],
 ): Box {
   const good = q.reason === '';
-  const tone = good ? INK.yes : INK.no;
+  const idle = q.shuts === 'build.shuts.none' || q.shuts === 'build.shuts.half';
+  const tone = !good ? INK.no : idle ? INK.clock : INK.yes;
   const st = planned(q.kind, q.x, q.y, q.rot);
   const at = placeOf(st);
   outline(out, cam, q, tone, good);

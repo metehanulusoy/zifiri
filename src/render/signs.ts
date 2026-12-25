@@ -1,4 +1,6 @@
 import { hasText, t } from '../i18n/index.ts';
+import { TICKS } from '../data/game.ts';
+import type { ItemId } from '../data/items.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { SPECIAL } from '../data/zombies.ts';
 import { REASONS } from '../sim/interact.ts';
@@ -13,10 +15,12 @@ import type { Frame } from './frame.ts';
 import type { Effects, Pop } from './fx/react.ts';
 import type { Box } from './hud/edges.ts';
 import { blend, INK, veil } from './hud/ink.ts';
-import { placeFor, touch } from './hud/places.ts';
+import { Perch, touch } from './hud/places.ts';
 
 const TONES: Record<Pop['tone'], number> = { good: INK.good, bad: INK.red, plain: INK.text, gold: INK.gold };
 const BLACK = INK.dark;
+/** Height of a line of words with accents and tails. */
+const LETTER = 11;
 
 /** A dotted line from the player to where the shot goes, for hands without a mouse. */
 export interface AimDots {
@@ -33,18 +37,31 @@ export interface SignView {
   scale: number;
   noiseRing: boolean;
   aim: AimDots | null;
-  /** Parts of the picture that words cover. */
+  /** Parts of the picture that words cover, and everybody on his feet who matters. */
   taken: readonly Box[];
   /** The figure of the player. It is laid over the picture afterwards, so words under it could not be read. */
   body: Box | null;
   /** A page lies over the picture. What one could do out there waits until it is closed. */
   covered: boolean;
+  /** Nothing hops for players who asked for a quiet picture. */
+  calm: boolean;
+  /** Seconds since the last picture. */
+  dt: number;
 }
+
+/** The lower edge of rising words, just over the head of whoever they are about. */
+const OVER = 33;
+/** So long a new game tells the newcomer which figure is his, in seconds, and how high over his feet. */
+const MEET = 8;
+const MEET_AT = 27;
 
 /** Signs that belong to a place in the world. They are drawn after the light, so darkness never hides them. */
 export class Signs {
   /** Where the prompt of this picture stands. Rising words and the star of the goal keep clear of it. */
   readonly plate = { x: 0, y: 0, w: 0, h: 0 };
+  private perch = new Perch(8, 0.4);
+  /** What the prompt was about in the last picture. */
+  private about = '';
 
   draw(sim: Sim, cam: Camera, f: Frame, fx: Effects, out: Surface, v: SignView): void {
     if (v.noiseRing || fx.rings.some(r => r.loud)) this.rings(cam, fx, out);
@@ -54,8 +71,26 @@ export class Signs {
     this.slashes(sim, cam, fx, out);
     this.bars(sim, cam, fx, out);
     this.marks(sim, cam, fx, out, v.scale);
-    this.prompt(sim, cam, out, v);
-    this.pops(cam, fx, out, v.scale);
+    const you = this.meet(sim, cam, out, v);
+    const view = you ? { ...v, taken: [...v.taken, you] } : v;
+    this.prompt(sim, cam, out, view);
+    this.pops(cam, fx, out, view);
+  }
+
+  /** The first seconds of a game: a word over the head of the player, with an arrow down to him. */
+  private meet({ s }: Sim, cam: Camera, out: Surface, { scale, calm, covered }: SignView): Box | null {
+    const { player: p } = s;
+    if (covered || s.day > 1 || s.tick > MEET * TICKS || p.mode !== 'free') return null;
+    const text = t('hud.you');
+    const w = textWidth(text, scale);
+    const x = Math.round(cam.sx(p.x, p.y));
+    const hop = calm ? 0 : Math.round(Math.abs(Math.sin(s.tick * 0.08)) * 3);
+    const tip = Math.round(cam.sy(p.x, p.y, MEET_AT)) - hop;
+    for (let j = 0; j < 6; j++) fill(out, x - 5 + j, tip - 5 + j, 11 - 2 * j, 1, BLACK);
+    for (let j = 0; j < 4; j++) fill(out, x - 3 + j, tip - 4 + j, 7 - 2 * j, 1, INK.gold);
+    const top = tip - 6 - 9 * scale;
+    drawText(out, text, x - (w >> 1), top, INK.gold, scale, BLACK);
+    return [x - Math.max(6, w >> 1) - 1, top - 1, x + Math.max(6, w >> 1) + 1, tip + hop];
   }
 
   /** How far a noise carried: a thin broken circle lying on the ground. */
@@ -213,37 +248,38 @@ export class Signs {
     }
   }
 
-  private pops(cam: Camera, fx: Effects, out: Surface, scale: number): void {
-    for (const q of fx.pops) {
-      const rise = Math.min(1, q.t / 0.5);
-      let y = Math.round(cam.sy(q.x, q.y, q.z + 6 + rise * 9));
-      const x = Math.round(cam.sx(q.x, q.y));
-      if (q.item !== '') {
-        const text = q.n > 1 ? `+${q.n}` : '+';
-        const w = ICON_SIZE + textWidth(text, scale) + 1;
-        const left = x - (w >> 1);
-        y = this.above(left, y - 2, w, ICON_SIZE) + 2;
-        drawText(out, text, left, y + 5 - scale * 2, TONES.plain, scale, BLACK);
-        const px = iconPixels(q.item);
-        const b = iconBox(q.item);
-        for (let j = 0; j < b.h; j++)
-          for (let i = 0; i < b.w; i++) {
-            const c = px[(b.y + j) * ICON_SIZE + b.x + i];
-            if (c !== 0) fill(out, left + textWidth(text, scale) + 3 + i, y + 8 - (b.h >> 1) + j, 1, 1, c);
-          }
-      } else {
-        const text = hasText(q.text) ? t(q.text) : q.text;
-        const w = textWidth(text, scale);
-        drawText(out, text, x - (w >> 1), this.above(x - (w >> 1), y, w, 9 * scale), TONES[q.tone], scale, BLACK);
-      }
+  /** Rising lines: what was picked up with its number and name, or only words. The newest stands at its own place. */
+  private pops(cam: Camera, fx: Effects, out: Surface, { scale, taken, dt }: SignView): void {
+    if (fx.pops.length === 0) return;
+    const { plate } = this;
+    const full = [...taken];
+    if (plate.w > 0) full.push([plate.x, plate.y, plate.x + plate.w, plate.y + plate.h]);
+    for (const q of fx.pops.toReversed()) {
+      const thing = q.item !== '';
+      const text = thing ? `+${q.n}` : hasText(q.text) ? t(q.text) : q.text;
+      const name = thing ? t('item.' + q.item) : '';
+      const b = thing ? iconBox(q.item as ItemId) : { x: 0, y: 0, w: 0, h: 0 };
+      const width = (k: number): number => textWidth(text, k) + (thing ? b.w + 5 + textWidth(name, k) : 0);
+      const k = width(scale) > out.w - 4 ? 1 : scale;
+      const w = width(k);
+      const h = Math.max(b.h, LETTER * k);
+      const x = Math.max(2, Math.min(out.w - w - 2, Math.round(cam.sx(q.x, q.y)) - (w >> 1)));
+      const y = Math.round(cam.sy(q.x, q.y, OVER + Math.min(1, q.t / 0.5) * 9)) - h;
+      const at = q.perch.find([x, y, x + w, y + h], full, out.w, out.h, dt);
+      full.push(at);
+      const [left, top] = at;
+      const line = top + ((h - LETTER * k) >> 1);
+      drawText(out, text, left, line, TONES[q.tone], k, BLACK);
+      if (!thing) continue;
+      const icon = left + textWidth(text, k) + 2;
+      const px = iconPixels(q.item as ItemId);
+      for (let j = 0; j < b.h; j++)
+        for (let i = 0; i < b.w; i++) {
+          const c = px[(b.y + j) * ICON_SIZE + b.x + i];
+          if (c !== 0) fill(out, icon + i, top + ((h - b.h) >> 1) + j, 1, 1, c);
+        }
+      drawText(out, name, icon + b.w + 3, line, TONES[q.tone], k, BLACK);
     }
-  }
-
-  /** The height for something at this place: its own, or just over the prompt it would cover. */
-  private above(x: number, y: number, w: number, h: number): number {
-    const { plate: b } = this;
-    const hit = b.w > 0 && x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y;
-    return hit ? b.y - h - 2 : y;
   }
 
   /** Key cap and what it does, over the thing it is about. While the work runs, a bar fills up instead. */
@@ -267,22 +303,26 @@ export class Signs {
     const label = t(f.label, { arg: f.arg });
     const can = !REASONS.has(f.label);
     const capOf = (k: number): number => (can && key !== '' ? textWidth(key, k) + 6 * k : 0);
-    const boxOf = (k: number): Box => {
-      const w = capOf(k) + textWidth(label, k) + 8 * k;
-      const x = Math.max(2, Math.min(out.w - w - 2, Math.round(cam.sx(f.x, f.y)) - (w >> 1)));
-      const y = Math.max(2, Math.round(cam.sy(f.x, f.y, 34)) - 13 * k);
-      const own: Box = [x, y, x + w, y + 13 * k];
-      if (!v.body || !touch(own, v.body)) return own;
-      const over = v.body[1] - 2 - 13 * k;
-      return over < 2 ? own : [x, over, x + w, over + 13 * k];
-    };
-    const { at, k, moved } = placeFor(boxOf, v.scale, v.taken, out.w, out.h);
+    const wide = (k: number): number => capOf(k) + textWidth(label, k) + 8 * k;
+    // Smaller letters are better than half a sentence.
+    const k = wide(v.scale) > out.w - 4 ? 1 : v.scale;
+    const w = wide(k);
+    const h = 13 * k;
+    const sx = Math.round(cam.sx(f.x, f.y));
+    const sy = Math.round(cam.sy(f.x, f.y));
+    const left = Math.max(2, Math.min(out.w - w - 2, sx - (w >> 1)));
+    let own: Box = [left, Math.max(2, sy - 34 - h), left + w, Math.max(2, sy - 34 - h) + h];
+    if (v.body && touch(own, v.body) && v.body[1] - 4 >= h)
+      own = [left, v.body[1] - 2 - h, left + w, v.body[1] - 2];
+    const about = `${f.kind}${f.id}${f.label}`;
+    if (about !== this.about) this.perch = new Perch(8, 0.4);
+    this.about = about;
+    // Neither over the thing itself, when the place above it is taken.
+    const at = this.perch.find(own, [...v.taken, [sx - 7, sy - 14, sx + 7, sy + 4]], out.w, out.h, v.dt);
     // On glass the button says the same, so there it need not look for another place.
-    if (moved && key === '') return;
+    if (at !== own && key === '') return;
     const [x, y] = at;
     const cap = capOf(k);
-    const w = at[2] - x;
-    const h = at[3] - y;
     Object.assign(this.plate, { x, y, w, h });
     veil(out, x, y, w, h, BLACK, 214);
     if (cap > 0) {

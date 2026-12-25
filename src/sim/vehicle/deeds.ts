@@ -75,9 +75,12 @@ function workAt(s: GameState, v: Vehicle, lx: number, ly: number): { work: Work;
   if (front && v.battery < TRUCK.battery / 4 && v.hasBattery && have(s, v, 'carBattery') > 0)
     return { work: 'battery', units: 1 };
   if (plates > 0 && (front || v.hp <= 0)) return { work: 'weld', units: plates };
-  // As long as it cannot start for want of fuel it asks for some from every side. Then its doors are doors again.
-  if (cans > 0 && (filler || (!isReady(s, v) && lx > -long))) return { work: 'fuel', units: cans };
-  return null;
+  if (cans === 0) return null;
+  // As long as it cannot start for want of fuel it asks for some from every side, but only for what it takes to
+  // start: the generator needs its share of the cans. Then its doors are doors again, and the cap fills the tank.
+  if (isReady(s, v)) return filler ? { work: 'fuel', units: cans } : null;
+  const thirst = Math.ceil(TRUCK.needsFuel - v.fuel);
+  return thirst > 0 && lx > -long ? { work: 'fuel', units: Math.min(cans, thirst) } : null;
 }
 
 function secondsFor(s: GameState, work: Work): number {

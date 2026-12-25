@@ -2,10 +2,11 @@
 const WORTH = 6;
 
 /**
- * Marks every list of a page that goes on below its lower edge; the style sheet lets it fade out there. Phones show
+ * Marks every list of a page that goes on beyond its edge; the style sheet lets it fade out there. Phones show
  * no bar beside a list until somebody pulls it, so nothing else would tell that there is more.
  */
 export function markMore(page: HTMLElement): void {
   for (const e of page.querySelectorAll<HTMLElement>('.scroll, .menu'))
-    e.classList.toggle('more', e.scrollHeight - e.clientHeight - e.scrollTop > WORTH);
+    // A list that begins at its lower end counts upwards from there, with a minus.
+    e.classList.toggle('more', e.scrollHeight - e.clientHeight - Math.abs(e.scrollTop) > WORTH);
 }

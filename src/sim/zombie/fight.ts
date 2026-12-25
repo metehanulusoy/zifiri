@@ -10,7 +10,7 @@ import type { Sim } from '../sim.ts';
 import { ZState, type Person } from '../state.ts';
 import { DT } from '../time.ts';
 import { hurtVehicle } from '../vehicle.ts';
-import { face, walker } from './steer.ts';
+import { carOf, face, walker } from './steer.ts';
 
 /** Half the length of a car: that much closer counts as touching. */
 const CAR = 15;
@@ -56,6 +56,8 @@ function atGoal(sim: Sim, i: number): boolean {
     const dy = Math.abs(ey - z.y[i]);
     return goal <= TILES ? dy < r && dx < 13 : dx < r && dy < 13;
   }
+  const car = carOf(sim, goal);
+  if (car) return (car.x - z.x[i]) ** 2 + (car.y - z.y[i]) ** 2 < (r + CAR + PLAYER.radius) ** 2;
   const st = structureAt(sim, -goal - 1);
   if (!st) {
     z.goal[i] = 0;
@@ -95,8 +97,10 @@ function hit(sim: Sim, i: number, def: ZombieDef): void {
     return;
   }
   if (goal < 0) {
+    const car = carOf(sim, goal);
     const st = structureAt(sim, -goal - 1);
-    if (st) hurtStructure(sim, st, def.breaks);
+    if (car) hurtVehicle(sim, car, def.breaks);
+    else if (st) hurtStructure(sim, st, def.breaks);
     return;
   }
   // The prey had a third of a second to step back or roll away.

@@ -17,7 +17,7 @@ export const people = {
   'role.doctor': 'Doktor',
   'role.doctor.d': 'Günde bir yaralıyı ayağa kaldırır, revirde antibiyotik yapar.',
   'role.marksman': 'Nişancı',
-  'role.marksman.d': 'Nöbette daha uzağa, iki kat sert ateş eder.',
+  'role.marksman.d': 'Nöbette daha uzağa ateş eder, iki kat hasar verir.',
   'role.radio': 'Telsizci',
   'role.radio.d': 'Dalganın yönünü erkenden bildirir, kuleden tahliye çağırır.',
   'role.stranger': 'Yolcu',
@@ -30,7 +30,7 @@ export const people = {
   'job.craft': 'Üretim',
   'job.craft.d': 'Sandıktaki malzemeden günde bir kez işe yarar bir şey yapar.',
   'job.scavenge': 'Yağma',
-  'job.scavenge.d': 'Sabah çıkar, akşam seçtiğin bölgeden eşyayla döner. Bölge tehlikeliyse yaralanabilir.',
+  'job.scavenge.d': 'Sabah çıkar, akşama seçtiğin bölgeden eşyayla döner. Bölge tehlikeliyse yaralanabilir.',
   'job.rest': 'Dinlenme',
   'job.rest.d': 'Yarası daha çabuk kapanır, morali biraz düzelir.',
 

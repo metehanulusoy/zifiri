@@ -63,7 +63,7 @@ export class Air {
   /** Four seconds before a wave the wood holds its breath. */
   silence(st: Stage, seconds: number): void {
     this.hush = Math.max(this.hush, seconds);
-    if (this.chirped > 1.5) st.words.tell('hush', 85, 6, 0.4, st.clock);
+    if (this.chirped > 1.5) st.words.tell('hush', 85, 6);
     this.chirped = 0;
   }
 

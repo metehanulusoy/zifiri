@@ -60,8 +60,8 @@ describe('food', () => {
       for (const key of all) expect(hasText(key), `${lang} ${key}`).toBe(true);
     }
     setLang('tr');
-    expect(t('say.food', { what: '@food.bakery.0' })).toBe('Köy ekmeği çıktı.');
+    expect(t('say.food', { what: '@food.bakery.0' })).toBe('Köy ekmeği buldun, yiyeceğe eklendi.');
     setLang('en');
-    expect(t('say.food', { what: '@food.bakery.0' })).toBe('Found a village loaf.');
+    expect(t('say.food', { what: '@food.bakery.0' })).toBe('Found a village loaf, added to your food.');
   });
 });

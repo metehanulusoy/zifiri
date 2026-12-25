@@ -93,7 +93,8 @@ describe('radio, tower and lab', () => {
     play(sim, 5, QUEST);
     use(sim, TOWER.hold / 2, QUEST);
     expect(s.story.flags.tower).toBeUndefined();
-    const seen = use(sim, TOWER.hold, QUEST);
+    // What was done before a blow counts.
+    const seen = use(sim, TOWER.hold / 2 + 0.1, QUEST);
     expect(s.story.flags.tower).toBe(1);
     expect(countIn(s.player.slots, 'metal')).toBe(10);
     expect(countIn(s.player.slots, 'parts')).toBe(1);

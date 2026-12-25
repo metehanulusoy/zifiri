@@ -5,10 +5,11 @@ import { t } from '../../i18n/index.ts';
 import { canEase } from '../../sim/ease.ts';
 import { desk } from '../art/desk.ts';
 import { panel } from '../art/panel.ts';
-import { fill, h, setAttr } from '../dom.ts';
+import { button, fill, h, setAttr } from '../dom.ts';
 import { percent } from '../format.ts';
 import { scaleFor } from '../scale.ts';
 import { keysPage, type KeysPage } from '../pages/keys.ts';
+import { thumbsPage } from '../pages/thumbs.ts';
 import { caps, closeButton, screen } from '../parts/bits.ts';
 import { slider } from '../parts/choice.ts';
 import { flip, notice, pushRow, tape } from '../parts/controls.ts';
@@ -33,6 +34,8 @@ export const makeSettings: MakeScreen = ui => {
   const { settings: st } = ui.app;
   let tab = last;
   let keys: KeysPage | null = null;
+  /** Who plays on the glass is told about the buttons there first. */
+  const thumbs = ui.input.device === 'touch';
   const glass = ui.input.device === 'touch' || matchMedia('(any-pointer: coarse)').matches;
   const shakes = canShake(glass);
   const apply = (): void => ui.app.settingsChanged();
@@ -241,6 +244,12 @@ export const makeSettings: MakeScreen = ui => {
           })
         : null,
     ),
+    // Who wants to take a game along looks for it here first.
+    group(
+      'menu.saves',
+      notice('set.saves'),
+      ui.app.sim ? null : button(t('set.saves.go'), () => ui.open('slots'), { kind: 'paper', key: 'saves' }),
+    ),
   ];
 
   const body = h('div', { class: 'desk-body', at: { role: 'tabpanel' } });
@@ -258,7 +267,7 @@ export const makeSettings: MakeScreen = ui => {
         },
       },
       h('span', { class: 'pilot', at: { 'aria-hidden': 'true' } }),
-      caps('set.tab.' + id),
+      caps(id === 'keys' && thumbs ? 'set.tab.glass' : 'set.tab.' + id),
     ),
   );
 
@@ -267,7 +276,7 @@ export const makeSettings: MakeScreen = ui => {
     keys = null;
     tabs.forEach((b, i) => setAttr(b, 'aria-selected', TABS[i] === tab ? 'true' : 'false'));
     if (tab === 'keys') {
-      keys = keysPage(ui);
+      keys = thumbs ? thumbsPage(ui) : keysPage(ui);
       fill(body, keys.el);
       return;
     }

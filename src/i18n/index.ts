@@ -34,6 +34,12 @@ export function hasText(key: string): boolean {
   return key in LANGS[lang];
 }
 
+/** The hint as it is true for these hands: under thumbs, or for somebody who keeps the key down while working. */
+export function hintKey(tip: string, touch: boolean, holds: boolean): string {
+  const own = [holds && tip + '.hold', touch && tip + '.touch'];
+  return own.find(key => key && hasText(key)) || tip;
+}
+
 /** Capitals that respect the Turkish dotted and dotless i. */
 export function upper(text: string): string {
   return text.toLocaleUpperCase(lang);

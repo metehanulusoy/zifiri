@@ -35,7 +35,7 @@ export function armLength(sim: Sim): number {
 }
 
 /** Help must not know more than the eyes: nobody behind a wall, nobody far off in the dark. */
-function isSeen(sim: Sim, i: number, d: number): boolean {
+export function isSeen(sim: Sim, i: number, d: number): boolean {
   const { player: p, zombies: z } = sim.s;
   if (d > DARK && lightSeen(sim, z.x[i], z.y[i]) < DIM) return false;
   return sees(sim.world, p.x, p.y, z.x[i], z.y[i]);

@@ -141,8 +141,7 @@ function bark(st: Stage, e: number): void {
     return;
   }
   if (!st.voices.play('dog', x, y, { take: st.rng.int(3), rank: 60, mute: true })) return;
-  const { u, v, d } = st.look(x, y);
-  st.words.point('bark', 62, 4, u, v, d, 900, 0.6, st.clock);
+  st.words.point('bark', 62, 4, x, y);
 }
 
 function searchDone(st: Stage, e: number): void {
@@ -222,11 +221,10 @@ export const WORLD: Reactions = {
     const { bus, s } = st.sim;
     // Two arrows can be read. When they come from everywhere, one line says so.
     if ((s.night.waves[bus.b(e) - 1]?.ways.length ?? 0) > 3) {
-      st.words.tell('hordeAll', 90, 4, 0.6, st.clock);
+      st.words.tell('hordeAll', 90, 4);
       return;
     }
-    const { u, v, d } = st.look(bus.x(e), bus.y(e));
-    st.words.point('horde', 90, 4, u, v, d, 1000, 0.6, st.clock);
+    st.words.point('horde', 90, 4, bus.x(e), bus.y(e));
   },
   [Ev.WaveStart]: st => st.music.sting('wave'),
   [Ev.Hush](st) {

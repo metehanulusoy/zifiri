@@ -148,6 +148,29 @@
   padding-left: 0;
   text-align: left;
 }
+.book-other {
+  display: flex;
+  align-items: flex-start;
+  text-decoration: none;
+  gap: var(--5);
+  width: 100%;
+  padding: var(--3) 0;
+  text-align: left;
+  white-space: normal;
+}
+/* Only the goal in front has a golden star. */
+.book-other .sg {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.book-other:hover .sg,
+.book-other:focus-visible .sg {
+  filter: none;
+  opacity: 1;
+}
+.book-why {
+  display: block;
+}
 .book-empty {
   padding: calc(14 * var(--fp)) 0;
   max-width: calc(220 * var(--fp));

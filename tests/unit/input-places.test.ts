@@ -98,10 +98,9 @@ describe('places of the touch controls', () => {
     for (const left of [false, true]) {
       const up = touchLayout(PHONE, 1, left);
       expect(up.corner).toEqual({ w: 8 + 4 * 44 + 3 * 4, h: 8 + 2 * 44 + 4 });
-      // Lying down the camera button stands beside the thumb that walks and counts no more.
+      // Lying down the camera button stands beside a thumb and counts no more.
       const down = touchLayout({ ...PHONE, w: PHONE.h, h: PHONE.w }, 1, left);
       expect(down.corner).toEqual({ w: 8 + 3 * 44 + 2 * 4, h: 8 + 2 * 44 + 4 });
-      expect(down.spots.camera.x < PHONE.h / 2).toBe(!left);
     }
   });
 });

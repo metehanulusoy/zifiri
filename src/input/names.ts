@@ -41,6 +41,17 @@ export function buttonName(id: ButtonId, action: ActionId | null, { mode, words,
   return touchName(action ?? 'turnRight', mode === 'place', false);
 }
 
+/** The one word that stands under a large button on the first day. */
+export function plateName(id: ButtonId, action: ActionId | null, scene: Scene): string {
+  if (id === 'camera') return t('touch.camera');
+  if (id === 'light' && scene.mode !== 'drive') return t('touch.lamp');
+  if (id === 'weapon' && scene.mode === 'foot') {
+    if (action === 'reload') return t('touch.load');
+    return t(action === 'fire' ? 'ui.do.use' : scene.throws ? 'touch.throw' : 'touch.shove');
+  }
+  return buttonName(id, action, scene);
+}
+
 /** The buttons that lead to a page without a button of its own: the bag first, then the shorter way round the ring. */
 function wayTo(page: number, label: (a: ActionId) => string): string {
   const back = page > RING.length / 2;

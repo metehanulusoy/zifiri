@@ -2,15 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings, type ActionId } from '../../src/app/settings.ts';
 import { LESSON_IDS } from '../../src/data/lessons.ts';
 import { QUEST_IDS, QUESTS, type QuestId } from '../../src/data/quests.ts';
-import { setLang, t } from '../../src/i18n/index.ts';
+import { hintKey, setLang, t } from '../../src/i18n/index.ts';
 import { touchLayout } from '../../src/input/layout.ts';
 import { nameFor, RING } from '../../src/input/names.ts';
 import { Camera } from '../../src/render/camera.ts';
 import type { Surface } from '../../src/render/font.ts';
+import type { Box } from '../../src/render/hud/edges.ts';
 import { drawGoal } from '../../src/render/hud/goal.ts';
 import { Hud, type HudView } from '../../src/render/hud/hud.ts';
 import { INK } from '../../src/render/hud/ink.ts';
 import { drawMorning } from '../../src/render/hud/morning.ts';
+import { touch } from '../../src/render/hud/places.ts';
+import { sizesFor } from '../../src/render/size.ts';
 import { createState, openSim } from '../../src/sim/create.ts';
 import { edgeCentre } from '../../src/sim/gridmap.ts';
 import { NOW, questView } from '../../src/sim/quest/view.ts';
@@ -56,12 +59,18 @@ describe('the control that a hint names', () => {
   it('has short words of its own on glass where a key works differently', () => {
     for (const lang of ['tr', 'en'] as const) {
       setLang(lang);
-      for (const key of ['tip.hit.touch', 'tip.sneak.touch']) {
+      for (const key of ['tip.hit.touch', 'tip.sneak.touch', 'tip.search.hold']) {
         expect(t(key)).not.toBe(key);
         expect(t(key).split(' ').length, `${lang} ${key}`).toBeLessThanOrEqual(8);
       }
     }
     setLang('tr');
+  });
+
+  it('do not ask for one press where the key has to stay down', () => {
+    expect(hintKey('tip.search', false, false)).toBe('tip.search');
+    expect(hintKey('tip.search', true, true)).toBe('tip.search.hold');
+    expect(hintKey('tip.hit', true, true)).toBe('tip.hit.touch');
   });
 });
 
@@ -227,7 +236,7 @@ describe('the goal at the upper rim', () => {
 
   it('explains the buttons for a structure in the hand only where they carry no words', () => {
     for (const touch of [false, true]) {
-      const q = lesson('night', 0, { touch, placing: true });
+      const q = lesson('grocery', 0, { touch, placing: true });
       const hud = new Hud();
       hud.resize(480, 270);
       hud.draw(q.v);
@@ -245,6 +254,24 @@ describe('the goal at the upper rim', () => {
     beside.sim.s.player.focus = { kind: 'search', x: x - 8, y, id: 0, key: '', hold: 0 } as never;
     drawGoal(beside.s, beside.v);
     expect(gold(beside, x, y)).toBe(0);
+  });
+
+  it('hangs the star beside a button that lies over its place, in the picture and at the rim', () => {
+    for (const dx of [-60, -900]) {
+      const q = lesson('board', dx);
+      const first: Box[] = [];
+      drawGoal(q.s, q.v, first);
+      expect(first).toHaveLength(1);
+      const button = first[0];
+      q.s.px.fill(0);
+      const taken = [button];
+      drawGoal(q.s, q.v, taken);
+      expect(touch(taken[1], button), `${dx}`).toBe(false);
+      let hidden = 0;
+      for (let y = Math.ceil(button[1]); y < button[3]; y++)
+        for (let x = Math.ceil(button[0]); x < button[2]; x++) if (q.s.px[y * q.s.w + x] !== 0) hidden++;
+      expect(hidden, `${dx}`).toBe(0);
+    }
   });
 
   it('leaves the star when the words have gone, until it gets dark', () => {
@@ -319,6 +346,44 @@ describe('the goal at the upper rim', () => {
         if (round.some(b => Math.hypot(x - b.x - b.w / 2, y - b.y - b.h / 2) < b.w / 2)) hidden++;
       });
       expect(hidden, id).toBe(0);
+    }
+  });
+
+  it.each([
+    [390, 664, 3],
+    [360, 640, 3],
+    [320, 568, 2],
+    [768, 1024, 2],
+  ])('leaves the player free on an upright screen of %i x %i, with letters of every size', (w, h, dpr) => {
+    const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+    for (const textSize of [0, 1, 2] as const) {
+      const first = touchLayout({ w, h, dpr, dot: 2, inset }, 1, false);
+      const { world, display } = sizesFor(w * dpr, (h - first.band) * dpr, dpr, 'standing', textSize);
+      const css = display / dpr;
+      const { band, corner } = touchLayout({ w, h, dpr, dot: css, inset }, 1, false);
+      const tall = h - band;
+      for (const id of FIRST) {
+        const q = lesson(id, 0, {
+          touch: true,
+          css,
+          corner: { w: Math.ceil(corner.w / css), h: Math.ceil(corner.h / css) },
+          key: a => name('touch', a),
+        });
+        const { cam, sim } = q.v;
+        Object.assign(cam, { w: Math.ceil((w * dpr) / world), h: Math.ceil((tall * dpr) / world) });
+        cam.follow(sim.s.player.x, sim.s.player.y, 0, 0, 1, true);
+        const hud = new Hud();
+        hud.resize(Math.ceil(w / css), Math.ceil(tall / css));
+        hud.draw(q.v);
+        const { goal, signs } = hud.rooms!;
+        const [x, y, k] = [hud.s.w / 2, hud.s.h / 2, hud.s.h / cam.h];
+        const at = `${id}, letters ${textSize}`;
+        expect(goal, at).not.toBeNull();
+        expect(touch(goal!, [x - 7 * k, y - 19 * k, x + 7 * k, y + 11 * k]), at).toBe(false);
+        for (const b of signs) expect(touch(goal!, b), at).toBe(false);
+        expect(goal![0], at).toBeGreaterThanOrEqual(0);
+        expect(goal![2], at).toBeLessThanOrEqual(hud.s.w);
+      }
     }
   });
 

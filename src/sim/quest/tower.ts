@@ -12,7 +12,8 @@ import { withinReach } from '../interact.ts';
 import { From, makeNoise } from '../noise.ts';
 import { say, tally } from '../say.ts';
 import type { Deed, Sim } from '../sim.ts';
-import type { GameState, Slots } from '../state.ts';
+import type { GameState } from '../state.ts';
+import { whereIs } from './only.ts';
 
 export const SAMPLES = ['sample1', 'sample2', 'sample3'] as const satisfies readonly ItemId[];
 
@@ -38,6 +39,7 @@ export const towerDeed: Deed = {
     return { kind: 'tower', id: 0, x: at.x, y: at.y, label, arg: '', hold: ok ? TOWER.hold : 0, rank: 1 };
   },
   during: sim => hammer(sim, TOWER.noise),
+  keeps: 'towerWork',
   done(sim) {
     const { s } = sim;
     if (s.story.flags.tower) return;
@@ -87,6 +89,7 @@ export const labDeed: Deed = {
     return { kind: 'lab', id: 0, x: at.x, y: at.y, label, arg: '', hold: ok ? LAB.hold : 0, rank };
   },
   during: sim => hammer(sim, LAB.noise),
+  keeps: 'labWork',
   done(sim) {
     const { s } = sim;
     const { slots } = s.player;
@@ -119,11 +122,6 @@ export function openLab(sim: Sim): void {
 export function mindSamples(sim: Sim): void {
   const { s } = sim;
   if (s.story.flags.antidote) return;
-  const places: Slots[] = [s.player.slots, s.drops.map(d => d.stack)];
-  for (const st of s.structures) if (st?.store) places.push(st.store);
-  for (const v of s.vehicles) places.push(v.store);
-  for (const b of s.boxes.values()) places.push(b.items);
-  for (const r of s.relics) places.push(r.slots);
   for (const id of SAMPLES)
-    if (s.story.flags[id] && !places.some(slots => countIn(slots, id) > 0)) delete s.story.flags[id];
+    if (s.story.flags[id] && countIn(s.player.slots, id) === 0 && !whereIs(sim, id)) delete s.story.flags[id];
 }

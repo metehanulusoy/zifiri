@@ -1,5 +1,6 @@
 import { achievements } from './achievements.ts';
 import { animals } from './animals.ts';
+import { breach } from './breach.ts';
 import { build } from './build.ts';
 import { clock } from './clock.ts';
 import { combat } from './combat.ts';
@@ -68,6 +69,7 @@ export const SYSTEMS: readonly System[] = [
   director,
   glare,
   waves,
+  breach,
   happenings,
   quest,
   death,

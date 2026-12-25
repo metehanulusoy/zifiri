@@ -62,7 +62,9 @@ export const fields: System = {
       // Noise the player makes himself is covered by the field that leads to him.
       if (from !== From.Lure && sim.flow.player.leadsTo(bus.x(e), bus.y(e), 40)) return;
       lureAt = s.tick;
-      sim.flow.lure.aim(source(sim), bus.x(e), bus.y(e));
+      // No way leads into the lake: whatever rings in there is looked for on the shore.
+      const { x, y } = sim.flow.base.nearest(bus.x(e), bus.y(e));
+      sim.flow.lure.aim(source(sim), x, y);
     },
   },
 };

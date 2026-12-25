@@ -38,6 +38,9 @@ export interface QuestDef {
 
 const q = (part: QuestDef['part'], wait: number, key = ''): QuestDef => ({ part, wait, key });
 
+/** Whoever has just done one of these wants to know what comes next. */
+const STORY_WAIT = 0.5;
+
 export const QUESTS: Record<QuestId, QuestDef> = {
   move: q('first', 3, 'up'),
   light: q('first', 3, 'light'),
@@ -51,19 +54,22 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   power: q('first', 5, 'interact'),
   beam: q('first', 5, 'interact'),
   night: q('first', 4),
-  battery: q('story', 8),
-  tyre: q('story', 8),
-  drive: q('story', 8, 'interact'),
-  people: q('story', 8),
-  radio: q('story', 8, 'build'),
-  tower: q('story', 8, 'interact'),
-  operator: q('story', 8),
-  samples: q('story', 8),
-  lab: q('story', 8, 'interact'),
-  home: q('story', 8, 'build'),
+  battery: q('story', STORY_WAIT),
+  tyre: q('story', STORY_WAIT),
+  drive: q('story', STORY_WAIT, 'interact'),
+  people: q('story', STORY_WAIT),
+  radio: q('story', STORY_WAIT, 'build'),
+  tower: q('story', STORY_WAIT, 'interact'),
+  operator: q('story', STORY_WAIT),
+  samples: q('story', STORY_WAIT),
+  lab: q('story', STORY_WAIT, 'interact'),
+  home: q('story', STORY_WAIT, 'build'),
   last: q('story', 4),
   onward: q('endless', 6),
 };
+
+/** Cans in the tank that last a whole night with everything switched on. */
+export const NIGHT_CANS = 3;
 
 /** Numbers the steps are measured with. Pixels and seconds. */
 export const STEP = {
@@ -74,14 +80,14 @@ export const STEP = {
   /** A sleeper this close is one to sneak past, and so long one has to stay low. */
   sleeper: 130,
   low: 1.2,
-  /** With nobody asleep within this distance there is nobody to sneak past. */
-  alone: 260,
   /** Further than this from the station the lesson in its garage is over. */
   left: 300,
   /** So close to the broken window the player can use a hint about it. */
   window: 160,
   /** Seconds a hint stays; afterwards it never comes back. */
   shows: 14,
+  /** So many seconds of a new day belong to the line about the night. See render/hud/morning.ts. */
+  morning: 7,
   /** Ticks between two looks at the current step. */
   every: 6,
 } as const;

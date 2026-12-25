@@ -215,9 +215,13 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
-/* What goes on below the edge dissolves there. A frame round the list itself would go with it, so not under one. */
+/*
+ * What goes on below the edge dissolves there. A frame round the list itself would go with it, so not under one.
+ * A finger gets no such frame: a page takes the focus when its buttons lie below the edge, and that has to show.
+ */
 .zui:not(.by-keys) .scroll.more:not(:focus-visible),
 .zui.by-keys .scroll.more:not(:focus),
+.zui.touch:not(.by-keys) .scroll.more,
 .menu.more {
   mask:
     linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 12 * var(--px)) no-repeat,
@@ -260,7 +264,8 @@
   outline-offset: calc(1.5 * var(--px));
 }
 .zui .scr:focus,
-.zui.by-keys .scr:focus {
+.zui.by-keys .scr:focus,
+.zui.touch:not(.by-keys) .scroll:focus {
   outline: none;
 }
 

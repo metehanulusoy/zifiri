@@ -4,7 +4,7 @@
  */
 import { defaultSettings } from '../src/app/settings.ts';
 import { def, SOUND_IDS, type BusName, type SoundId } from '../src/audio/bank.ts';
-import { CaptionDesk } from '../src/audio/captions.ts';
+import { CaptionDesk, type Caption } from '../src/audio/captions.ts';
 import type { Layer } from '../src/audio/compose.ts';
 import { Conductor } from '../src/audio/conductor.ts';
 import { Sound } from '../src/audio/index.ts';
@@ -14,6 +14,7 @@ import { STINGS } from '../src/audio/stings.ts';
 import { Store } from '../src/audio/store.ts';
 import { Voices } from '../src/audio/voices.ts';
 import { setLang, t } from '../src/i18n/index.ts';
+import { DIRECTIONS, directionOf } from '../src/ui/captions.ts';
 import { createWorld } from '../src/world/grid.ts';
 import { renderLayer, renderScene, renderSound, renderSting } from './audio-render.ts';
 import { SCENES, type Play, type SceneName } from './audio-scenes.ts';
@@ -38,6 +39,8 @@ const voices = new Voices(store, desk, 48);
 const music = new Conductor(store);
 const world = createWorld(1);
 const nowhere = new Float32Array(1);
+const told = (c: Caption): string =>
+  c.angle === null ? t(c.key) : `${t(c.key)} ${t(DIRECTIONS[directionOf(c.angle)])}`;
 const settings = defaultSettings('en');
 let ctx: AudioContext | null = null;
 let mixer: Mixer | null = null;
@@ -203,7 +206,7 @@ async function live(name: SceneName, seconds: number): Promise<Record<string, nu
   let cost = 0;
   let worst = 0;
   let frames = 0;
-  let words = 0;
+  const words = new Set<Caption>();
   await new Promise<void>(done => {
     const frame = (): void => {
       const at = performance.now();
@@ -218,7 +221,7 @@ async function live(name: SceneName, seconds: number): Promise<Record<string, nu
       cost += spent;
       if (++frames > 60) worst = Math.max(worst, spent);
       play.sim.bus.clear();
-      words += sound.captions().length;
+      for (const c of sound.captions()) words.add(c);
       if (time < seconds) requestAnimationFrame(frame);
       else done();
     };
@@ -244,7 +247,7 @@ async function live(name: SceneName, seconds: number): Promise<Record<string, nu
     made,
     takes,
     mood,
-    words,
+    words: words.size,
     menu: menu.mood,
     after: after.mood,
   };
@@ -270,8 +273,7 @@ function frame(at: number): void {
       beat = 0;
       music.tick();
     }
-    for (const c of desk.take())
-      info.textContent = `${t(c.key)} ${c.args.where ? t(String(c.args.where).slice(1)) : ''}`;
+    for (const c of desk.standing) info.textContent = told(c);
   }
   if (!playing) return;
   const { sound, play } = playing;
@@ -280,7 +282,6 @@ function frame(at: number): void {
   sound.update(play.sim, dt, { x: p.x, y: p.y, angle: 0 });
   play.sim.bus.clear();
   const s = sound.stats();
-  for (const c of sound.captions())
-    info.textContent = `${t(c.key)} ${c.args.where ? t(String(c.args.where).slice(1)) : ''} · ${s.voices} voices, music: ${s.mood}`;
+  for (const c of sound.captions()) info.textContent = `${told(c)} · ${s.voices} voices, music: ${s.mood}`;
 }
 requestAnimationFrame(frame);

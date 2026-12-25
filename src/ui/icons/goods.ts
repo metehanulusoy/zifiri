@@ -206,20 +206,20 @@ NNNNNNNNNNNNNf
 .5555544
 ..444444`,
   food: `
-...444444
-.4455555544
-4555444455543
-4455555555443
-3444444444432
-RRRRRRRRRRRRb
-RRcccccccRRRb
-RcccBBBcccRRb
-RccBBBBBccRRb
-RccBBBBBccRRb
-RcccBBBcccRRb
-RRcccccccRRBb
-4444444444432
-.33333333332`,
+......l...www
+.4445.Gl.wopow
+.45554lG.woopw
+.RRRRbGl.wpoow
+.RcBcblGlwoowU
+.RcccbGlGwoopw
+ccscscscscscso
+csssssssssssow
+csssssssssssow
+cssssssssssoow
+csssssssssooow
+cssssssssoooow
+cssssssssoooww
+.sooooooooowww`,
   meal: `
 .....'...'
 ....'...'

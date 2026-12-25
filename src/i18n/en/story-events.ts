@@ -38,7 +38,7 @@ export const events: Record<keyof typeof reference, string> = {
   'event.trader.here': 'The pedlar is here and has laid out his wares. He will not stay long.',
   'event.trader.leave': 'The pedlar has packed up. Safe travels to him.',
   'event.trader.short': 'That does not cover it. Add a little.',
-  'event.trader.deal': 'Done. Use it in good health.',
+  'event.trader.deal': 'Done. May it serve you well.',
   'event.trader.closed': 'The pedlar has packed up his wares.',
   'event.do.trade': 'Trade',
 
@@ -48,12 +48,12 @@ export const events: Record<keyof typeof reference, string> = {
     "Slumped against a wall, one leg tied up with a scarf. “Don't leave me here.” Two hands reach out to you.",
   'event.stranger.sick':
     "Slumped against a wall, one leg tied up with a scarf. “Don't leave me here.” One hand never comes out of the jacket.",
-  'event.stranger.warn': 'Somebody is calling out: is anyone there? ({region})',
+  'event.stranger.warn': 'A voice calls out: is anyone there? Look here: {region}.',
   'event.stranger.gone': 'The traveller has gone quiet. Up and gone, perhaps.',
 
   'event.fuse': 'Blown fuse',
   'event.fuse.d': 'Go to the generator and change the fuse by hand.',
-  'event.fuse.warn': 'The lamps are flickering. The fuse is having a hard time.',
+  'event.fuse.warn': 'The lamps are flickering. The fuse will not take much more.',
   'event.fuse.now': 'The fuse has blown. Change it by hand at the generator.',
 
   'event.fog': 'Night of fog',
@@ -83,9 +83,8 @@ export const events: Record<keyof typeof reference, string> = {
 
   'event.safe': "The co-op's safe",
   'event.safe.d': 'It wants three digits. Each one is on a slip of paper in a different house.',
-  'event.safe.known': 'From the slips you know: {d0} {d1} {d2}',
-  'event.safe.warn':
-    "A slip fell out of the duty log: the co-op's safe is still there, and they split its code between three houses.",
+  'event.safe.known': 'Digits you have found: {d0} {d1} {d2}',
+  'event.safe.warn': "A slip fell out of the notebook: three houses hold the code of the co-op's safe.",
   'event.safe.no': 'The handle did not move. Wrong code.',
   'event.safe.yes': 'The safe is open.',
   'event.safe.o0': 'Turn the handle',
@@ -93,15 +92,16 @@ export const events: Record<keyof typeof reference, string> = {
   'event.do.safe': 'Enter the code',
 
   'event.fire': 'Fire',
-  'event.fire.d': 'A quarter is burning. Stay away from it, its light calls everything there is.',
+  'event.fire.d': 'Part of the town is burning. Stay away from it, the light draws everything that walks.',
   'event.fire.warn': 'Smoke is rising: {region}. It will catch once it gets dark.',
   'event.fire.now': 'Fire: {region}. The sky has turned orange.',
-  'event.fire.after': 'The fire is out. Not so many of them left there: {region}.',
+  'event.fire.after': 'The fire is out. Fewer of them are left there: {region}.',
 
   'event.dog': 'Stray dog',
   'event.dog.d': 'Feed it and it comes to the base. At night it hears them long before you do.',
-  'event.dog.warn': 'A dog is barking: {region}. It sounds hungry.',
-  'event.dog.joined': 'The dog has finished its meal and set off for the base. From now on it keeps the door.',
+  'event.dog.warn': 'A dog is barking, and it sounds hungry: {region}.',
+  'event.dog.joined':
+    'The dog has finished its meal and set off for the base. From now on it hears them before you do.',
   'event.do.feed': 'Feed it',
   'event.do.feedNeed': 'The dog is hungry, you have no food',
 
@@ -112,6 +112,7 @@ export const events: Record<keyof typeof reference, string> = {
 
   'event.do.tower': 'Repair the tower',
   'event.do.towerNeed': 'The tower needs 20 metal and 8 parts',
+  'event.goal.done': 'Crossed off in the notebook: {goal}',
   'event.tower.done': 'The tower is on the air. With the radio operator at the base, a helicopter can be called.',
 
   'event.do.sample': 'Take the sample',
@@ -150,7 +151,7 @@ export const events: Record<keyof typeof reference, string> = {
   'event.radio.day.3':
     'Highland here. The sky will turn red this evening, and red makes them wild. Close your windows well.',
   'event.radio.day.4':
-    'Coast here. The lamp on your tower is out and we cannot find you. Get the tower on the air and we send a helicopter.',
+    'Coast here. The lamp on your tower is out and we cannot find you. Get the tower on the air and we will send a helicopter.',
   'event.radio.day.5':
     'Highland here. We heard a bell in the forest last night, and no sheep with it. If you see the shepherd, keep away.',
   'event.radio.day.6':

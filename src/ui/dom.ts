@@ -3,7 +3,7 @@ export type Child = Node | string | number | null | undefined | false;
 
 export interface Props {
   class?: string;
-  /** Attributes; `true` writes an empty one, `false` leaves it out. */
+  /** Attributes; `true` writes an empty one, of the aria family the word, `false` leaves it out. */
   at?: Record<string, string | number | boolean | undefined>;
   data?: Record<string, string | number>;
   css?: Record<string, string>;
@@ -20,7 +20,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   const p: Props = typeof props === 'string' ? { class: props } : props;
   if (p.class) e.className = p.class;
   for (const [k, v] of Object.entries(p.at ?? {}))
-    if (v !== false && v !== undefined) e.setAttribute(k, v === true ? '' : String(v));
+    if (v !== false && v !== undefined) e.setAttribute(k, v === true && !k.startsWith('aria-') ? '' : String(v));
   for (const [k, v] of Object.entries(p.data ?? {})) e.dataset[k] = String(v);
   for (const [k, v] of Object.entries(p.css ?? {})) e.style.setProperty(k, v);
   if (p.click) e.addEventListener('click', p.click as EventListener);

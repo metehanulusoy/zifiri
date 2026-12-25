@@ -2,15 +2,17 @@ import { hash2f } from '../../core/rng.ts';
 import { ITEMS, type ItemGroup } from '../../data/items.ts';
 import type { Color } from '../../data/palette.ts';
 import { BUILD, STRUCTURES, type StructureKind } from '../../data/structures.ts';
+import type { Sim } from '../../sim/sim.ts';
 import type { Drop, GameState, Shot, Structure, Vehicle } from '../../sim/state.ts';
 import { EDGE_IS_WALL, MAP, TILE, type World } from '../../world/grid.ts';
 import { FLAG } from '../color.ts';
 import { PLAYER } from '../models/looks.ts';
 import * as Small from '../models/small.ts';
-import { lying, type Held } from '../models/person.ts';
+import { lying } from '../models/person.ts';
 import * as S from '../models/structures.ts';
 import { bicycle, truck, type TruckParts } from '../models/vehicles.ts';
 import type { Vox } from '../vox.ts';
+import { Shade, type Behind } from './behind.ts';
 import type { Cast } from './cast.ts';
 import { bodyOf, heldOf, idle } from './figure.ts';
 import type { Library } from './library.ts';
@@ -148,6 +150,19 @@ export function shownAt(w: World, st: Structure, cos: number, sin: number): { x:
   return at;
 }
 
+/** So near he knows where the things stand that he can use, in units of the world: four tiles. */
+const HANDY = 64;
+/** Nobody has to look for what only hurts. */
+const TRAPS: readonly StructureKind[] = ['barbed', 'spikes'];
+
+/** Has the player this place within a few steps, and in the same house? */
+export function handy({ s, world }: Sim, x: number, y: number): boolean {
+  const { player: p } = s;
+  const house = (px: number, py: number): number =>
+    world.building[Math.floor(py / TILE) * MAP + Math.floor(px / TILE)];
+  return Math.hypot(x - p.x, y - p.y) < HANDY && house(x, y) === house(p.x, p.y);
+}
+
 const THINGS: Record<Shot['kind'], () => Vox> = {
   arrow: Small.arrow,
   acid: Small.spittle,
@@ -171,23 +186,21 @@ export class Things {
     x: number,
     y: number,
     lift = 0,
-    flags: number = FLAG.SHADE,
+    behind: Behind | null = null,
   ): void {
-    cast.add(
-      this.lib.view(s.name, s.make, s.angle + view, s.views),
-      this.lib.palette(s.name, s.make),
-      x,
-      y,
-      lift,
-      flags,
-    );
+    const sprite = this.lib.view(s.name, s.make, s.angle + view, s.views);
+    const pal = this.lib.palette(s.name, s.make);
+    cast.add(sprite, pal, x, y, lift, FLAG.SHADE);
+    behind?.add(sprite, pal, x, y, lift, Shade.Thing);
   }
 
-  structure(cast: Cast, w: World, st: Structure, view: number, shake: number): void {
+  /** `behind` is given for what the player can use from where he is: that shows through whatever hides it. */
+  structure(cast: Cast, w: World, st: Structure, view: number, shake: number, behind: Behind | null): void {
     const { x, y } = shownAt(w, st, Math.cos(view), Math.sin(view));
     const wobble = shake > 0 ? Math.sin(shake * 60) * 1.4 : 0;
     // Things people built are swept clean: no snow on them.
-    this.put(cast, shapeOf(st), view, x + wobble, y);
+    const shown = STRUCTURES[st.kind].place === 'edge' || TRAPS.includes(st.kind) ? null : behind;
+    this.put(cast, shapeOf(st), view, x + wobble, y, 0, shown);
     if (st.kind === 'turret') {
       const on = st.powered && st.fuel > 0;
       const make = (): Vox => S.turretHead(on);
@@ -217,25 +230,22 @@ export class Things {
     return shape;
   }
 
-  drop(cast: Cast, d: Drop, view: number): void {
+  drop(cast: Cast, d: Drop, view: number, behind: Behind | null): void {
     const { id } = d.stack;
     const { group } = ITEMS[id];
     const turn = hash2f(d.x, d.y, 3) * 6.28;
     const held = heldOf(id);
-    if (group === 'weapon') this.held(cast, held, view, d.x, d.y, turn);
-    else if (id === 'wood')
-      this.put(cast, { name: 'firewood', make: Small.firewood, angle: turn, views: 16 }, view, d.x, d.y);
+    const put = (name: string, make: () => Vox): void =>
+      this.put(cast, { name, make, angle: turn, views: 16 }, view, d.x, d.y, 0, behind);
+    if (group === 'weapon') put(`lying${held}`, () => lying(held));
+    else if (id === 'wood') put('firewood', Small.firewood);
     else {
       const band = BANDS[group];
       const boxed = group === 'ammo' || group === 'medical' || group === 'quest';
-      const name = `${boxed ? 'box' : 'sack'}${band}`;
-      const make = (): Vox => (boxed ? Small.box(group === 'medical' ? 'snow' : 'oak', band) : Small.sack(band));
-      this.put(cast, { name, make, angle: turn, views: 16 }, view, d.x, d.y);
+      put(`${boxed ? 'box' : 'sack'}${band}`, () =>
+        boxed ? Small.box(group === 'medical' ? 'snow' : 'oak', band) : Small.sack(band),
+      );
     }
-  }
-
-  private held(cast: Cast, held: Held, view: number, x: number, y: number, angle: number): void {
-    this.put(cast, { name: `lying${held}`, make: () => lying(held), angle, views: 16 }, view, x, y);
   }
 
   shot(cast: Cast, s: Shot, x: number, y: number, view: number, time: number): void {

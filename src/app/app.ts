@@ -3,20 +3,19 @@ import { GAME } from '../data/game.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { WEAPONS } from '../data/weapons.ts';
 import { getLang, setLang } from '../i18n/index.ts';
-import { createInput, onAway, onMenu, onTap, thumbRoom, watchGame } from '../input/index.ts';
+import { createInput, onAway, onMenu, onTap, slotOrders, thumbRoom, watchGame } from '../input/index.ts';
 import { Screen } from '../render/screen.ts';
 import { Stock, type StageView } from '../render/stage.ts';
 import { Ev } from '../sim/bus.ts';
 import { isSteady } from '../sim/combat.ts';
-import { createState, openSim, type NewGame } from '../sim/create.ts';
+import type { NewGame } from '../sim/create.ts';
 import { fireGlow } from '../sim/happenings/show.ts';
 import { obey, step, SYSTEMS } from '../sim/index.ts';
 import { quantise, type Command, type InputFrame } from '../sim/input.ts';
 import type { Sim } from '../sim/sim.ts';
 import { isFinal, nightLength, Part } from '../sim/time.ts';
-import { Sound, wordsOf } from '../audio/index.ts';
+import { Sound } from '../audio/index.ts';
 import { Interface } from '../ui/interface.ts';
-import { generateTown } from '../world/town.ts';
 import type { Address } from './address.ts';
 import { ticksAt } from './address.ts';
 import { Backdrop } from './backdrop.ts';
@@ -28,6 +27,7 @@ import { isHunted, lean, shakeHands } from './feel.ts';
 import { Governor } from './governor.ts';
 import { keepSettings, loadSettings } from './keep.ts';
 import { Keeper } from './keeper.ts';
+import { found, onward, reopen } from './open.ts';
 import { pace } from './pace.ts';
 import { fillScreen, stayAwake } from './phone.ts';
 import { Placer } from './placer.ts';
@@ -156,7 +156,7 @@ export class Game implements App {
   private async visit(a: Address): Promise<void> {
     const { equip } = await import('../sim/kit.ts');
     const seed = a.seed ?? 1234;
-    const sim = this.found({ seed, mode: 'story', difficulty: 'normal', day: a.day });
+    const sim = found({ cap: this.cap, seed, mode: 'story', difficulty: 'normal', day: a.day });
     if (a.hour !== null) sim.s.t = ticksAt(a.hour, nightLength(sim.s));
     equip(sim, a.day);
     // Whoever lives here already is no news. Else the first picture decides whether it is heard of.
@@ -179,7 +179,7 @@ export class Game implements App {
       // One picture, so that "loading" is on the screen before the town is built.
       await pause();
       await pause();
-      const sim = this.found(options);
+      const sim = found({ cap: this.cap, ...options });
       clearSuspend(slot);
       this.enter(sim, slot);
       await this.autoSave();
@@ -193,26 +193,26 @@ export class Game implements App {
     this.busy = true;
     void fillScreen(this.settings.fullScreen);
     try {
-      const found = await this.saves.read(slot);
-      if (!found) return false;
+      const kept = await this.saves.read(slot);
+      if (!kept) return false;
       await pause();
-      const { state } = found;
-      state.cap = this.cap;
-      const sim = openSim(state, generateTown(state.seed, state.town), SYSTEMS, false);
-      this.enter(sim, slot);
-      if (found.repaired) this.ui.say('say.repaired');
+      this.enter(reopen(kept.state, this.cap), slot);
+      if (kept.repaired) this.ui.say('say.repaired');
       return true;
     } finally {
       this.busy = false;
     }
   }
 
-  private get cap(): number {
-    return this.small ? CROWD.small : CROWD.large;
+  async goOn(): Promise<void> {
+    const sim = onward(this.sim);
+    if (!sim) return;
+    this.enter(sim, this.slot);
+    await this.autoSave();
   }
 
-  private found(o: NewGame): Sim {
-    return openSim(createState({ cap: this.cap, ...o }), generateTown(o.seed), SYSTEMS, true);
+  private get cap(): number {
+    return this.small ? CROWD.small : CROWD.large;
   }
 
   /** Puts a game on the screen. */
@@ -284,7 +284,8 @@ export class Game implements App {
   private arrange(): void {
     const touch = this.input.device === 'touch' && this.sim !== null;
     const room = touch ? thumbRoom() : { band: 0, corner: { w: 0, h: 0 } };
-    this.screen.arrange({ touch, textSize: this.settings.textSize, ...room });
+    const { textSize, holdWork: holds } = this.settings;
+    this.screen.arrange({ touch, holds, textSize, ...room });
   }
 
   snapshot(width: number, height: number): HTMLCanvasElement {
@@ -329,7 +330,7 @@ export class Game implements App {
   private tapped(x: number, y: number): boolean {
     const slot = this.screen.slotAt(x, y);
     if (slot < 0) return false;
-    this.send({ type: 'slot', i: slot });
+    if (this.sim) for (const c of slotOrders(this.sim, slot)) this.send(c);
     return true;
   }
 
@@ -419,7 +420,8 @@ export class Game implements App {
       // Standing still is something the sound notices by itself, when nobody calls.
       if (!this.paused)
         this.sound.update(sim, dt, { x: stage.cam.midX, y: stage.cam.midY, angle: stage.cam.angle });
-      for (const c of this.sound.captions(settings.subtitles === 'all')) this.ui.say(c.key, wordsOf(c));
+      const words = this.sound.captions(settings.subtitles === 'all');
+      this.ui.hear(settings.subtitles === 'off' ? [] : words);
       this.loop.hold(stage.fx.hold);
       this.debug?.draw(this, sim, stage, dt);
     }
